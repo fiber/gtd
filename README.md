@@ -429,6 +429,68 @@ curl -H "Authorization: Bearer $(cat ~/.gtd-token)" -H 'Content-Type: applicatio
      -d '{"text":"call the plumber about the quote"}' https://example.org/gtd/api/v1/capture
 ```
 
+### Documents that live elsewhere
+
+Some documents have a home that is not gtd: the design notes in a repository, the
+pages an agent maintains under `docs/`, a handbook a team edits. gtd can follow them.
+Each Markdown file becomes a note that is a copy of the file: it is found by search,
+shows up as related, can be linked, filed, restricted and discussed, and it changes
+when the file does. It is not edited in gtd: its page says where it comes from, and
+"change it there".
+
+The machine that has the files sends them. gtd clones nothing, fetches nothing and
+holds no access to any repository.
+
+```sh
+gtd docs sync -source handbook ~/work/handbook/docs       # a name, and a directory
+gtd docs sync -source handbook -dry-run ~/work/handbook/docs   # what would happen
+gtd docs list                                             # sources, counts, last sync, where from
+gtd docs remove -source handbook                          # its notes stay, as ordinary notes
+gtd docs remove -source handbook -trash                   # … or go to the trash
+```
+
+`-space`, `-project` and `-area` say where new notes go (default: your personal
+space, unsorted), `-restrict local|no_ai|private` marks them (see "What may leave").
+They are remembered for the source. Running it again is cheap: only what changed is
+sent, and a run that finds nothing writes nothing.
+
+- In a git work tree the files are the ones git tracks or would track, so
+  `.gitignore` holds; elsewhere the directory is walked. Only `*.md`; empty files,
+  files over 1 MB and files that are not text are skipped and listed.
+- Relative links between the documents become links between the notes; a link to
+  something that is not a document of the source stays as it is. Images and files up
+  to 5 MB that a document shows are attached.
+- A renamed file stays the same note if its content did not change in the same step;
+  otherwise it is one document gone and one new.
+- A file that is gone is not deleted in gtd: its note is archived, says since when it
+  follows nothing, and is yours to edit from then on.
+
+From a machine that is not the server (a laptop, a build job), use a token that may
+do this and nothing else. It cannot read or change anything of yours but the notes
+of your sources:
+
+```sh
+gtd token add -docs -label "docs from the laptop" > ~/.gtd-docs-token    # on the server, once
+gtd docs sync -source handbook -server https://example.org -token-file ~/.gtd-docs-token ~/work/handbook/docs
+```
+
+To keep gtd current without thinking of it, a git hook in the repository
+(`.git/hooks/post-commit`, executable; the same lines work as `post-merge` after a pull):
+
+```sh
+#!/bin/sh
+gtd docs sync -source handbook -server https://example.org \
+    -token-file ~/.gtd-docs-token "$(git rev-parse --show-toplevel)/docs" >/dev/null 2>&1 &
+```
+
+And for an agent that writes documents, one line in its instructions:
+
+> After you write or change a document under `docs/`, run
+> `gtd docs sync -source handbook -server https://example.org -token-file ~/.gtd-docs-token docs`.
+
+Settings › Document sources lists your sources with the command for each, and can
+remove one. Notes has a filter by source once there is one.
+
 ### Assistants and agents (MCP)
 
 An assistant such as Claude can work with your gtd through the Model Context

@@ -115,7 +115,9 @@ silently picked.
   SameSite=Lax, 90-day sliding. Login rate limit.
 - **Tokens:** `Authorization: Bearer gtd_<tokid>_<secret>`, with the secret's
   sha256 stored. Scopes and allowed spaces per token (COLLAB.md §6). Revocable,
-  `last_used` tracked.
+  `last_used` tracked. Scopes: `capture`, `outbox` (a link's), `mcp`, and `docs`
+  (`gtd docs`: the owner's document sources and `POST /attachments`, nothing else;
+  IMPORT.md §8). Every route is closed to a token unless its scope names it.
 - **SSH key challenge (CLI and admin):**
   1. The client requests a challenge (socket, or `POST /api/v1/auth/ssh/challenge`
      remotely), naming a user.
@@ -187,3 +189,15 @@ admins: [sven]                     # who may administer (users, spaces, backups)
 similarity: { dup_threshold: 0.92, suggest_threshold: 0.60, search_threshold: 0.30 }
 ```
 Users, spaces, tokens and templates live in Pebble, managed via CLI or the admin UI.
+
+## 11. Document sources (IMPORT.md §8)
+- A tracked note carries its marker in the item record (`tracked`), so it is written,
+  exported (`tracked:` in the item's front matter) and restored like every field.
+  There is no key beside the items that maps paths to notes: a sync scans the user's
+  spaces for the markers of its source.
+- What a source is besides its notes lives in user state under `docs` (name → space,
+  project, area, restriction, where it was read, last sync). It is not exported: after
+  a restore the source is found through its notes and the record is rebuilt by the
+  next sync, which writes no op if the files did not change.
+- A sync's ops carry `via: docs`. Only they may create an item with `tracked`, patch
+  `tracked`, or patch `title`/`body` of a note whose marker has no `gone`.

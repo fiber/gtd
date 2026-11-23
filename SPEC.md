@@ -62,6 +62,8 @@ fields: {}                          # template field values, string-encoded
 attachments: [{sha256, name, mime, size}]
 derived_from: []                    # forked notes and AI digests: source ids
 generated: false                    # AI-generated note (digest)
+tracked: null                       # notes: the file elsewhere this note follows (IMPORT.md §8):
+                                    #   {by, source, path, hash, file, commit, remote, synced, gone}
 conflict: null                      # pending merge conflict (OFFLINE.md §4)
 imported: {}                        # opaque foreign metadata from import
 body: |
@@ -72,6 +74,9 @@ Rules:
 - `id`, `space` (changed only by the move op), `created` and `original` are
   immutable. `rev`, `updated` and `updated_by` are set by `Apply` on every op.
 - Unknown keys under `imported` and `fields` are preserved.
+- A note with `tracked` and no `tracked.gone` follows a file that lives elsewhere:
+  its `title` and `body` are set by `gtd docs sync` only, and its page shows where it
+  comes from in place of Edit. `tracked` itself is set by a sync only (IMPORT.md §8).
 - Zero values are omitted in export. Export field order is fixed as above (golden tests).
 
 ## 3. Body content
@@ -516,7 +521,11 @@ reachable through a gateway").
   are served as static files.
 - `POST /login` `{user, password}` · `POST /logout` · `GET /me` · `PUT /me` (language,
   personal contexts)
-- `GET /notes?state=&project=&area=&q=` · `GET /ideas` · `GET /help`
+- `GET /notes?state=&project=&area=&source=&q=` (answers `sources` too: the document
+  sources among the notes, for the filter) · `GET /ideas` · `GET /help`
+- `GET /docs` (the user's document sources) · `GET /docs/{source}` → `{user, space,
+  entries}` · `POST /docs/{source}/sync` · `DELETE /docs/{source}[?trash=1]`
+  (IMPORT.md §8; also open to a token of scope `docs`)
 - `GET /inbox` · `GET /projects` · `GET /plan/{project}` · `GET /board?space=&area=&project=&field=`
   · `GET /areas` · `GET /pick?q=` (link picker) · `POST /render` (Markdown preview)
 - `GET|PUT /spaces/{id}/templates` (YAML) · `GET /spaces/{id}/options`
