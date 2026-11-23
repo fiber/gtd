@@ -286,8 +286,8 @@ func (v *View) SyncDocs(source string, in core.DocSync) (core.DocResult, error) 
 
 	// A restriction said for the source is raised on its notes, never lowered.
 	if src.Restrict != core.RestrictOpen {
-		for _, it := range byPath {
-			if it.Rev > 0 && core.Stricter(src.Restrict, it.Restrict) {
+		for _, p := range slices.Sorted(maps.Keys(byPath)) {
+			if it := byPath[p]; it.Rev > 0 && core.Stricter(src.Restrict, it.Restrict) {
 				patch(it, core.FieldChange{Field: "restrict", Old: mustJSON(it.Restrict), New: mustJSON(src.Restrict)})
 			}
 		}

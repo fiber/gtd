@@ -36,7 +36,7 @@ const usage = `usage: gtd [-data dir] [-user id] [-key pubkey-file] <command>
   ops tail [-space id] [-n 20]              show the last ops of a space
   export [-space id]... [-from snapshot] <dir>
   import -restore <dir>                     rebuild an empty data dir from a full export
-  token add [-label text] [-mcp [-local]] | list | rm <id>
+  token add [-label text] [-mcp [-local] | -docs] | list | rm <id>
                                             your own API tokens: capture-only, or with -mcp for an assistant
                                             (-local: the assistant runs on our own machines and may read
                                             what is restricted to local AI)
@@ -49,6 +49,9 @@ const usage = `usage: gtd [-data dir] [-user id] [-key pubkey-file] <command>
                                             capture one mail message from stdin (token from the file or $GTD_TOKEN)
   calibrate [-space id]                     similarity score distributions and cluster statistics
   import obsidian [-space id] [-dry-run] <vault>
+  docs sync -source name [-space id] [-project id] [-area id] [-restrict tier] [-dry-run] <dir>
+  docs list | remove -source name [-trash]      documents that live elsewhere and are followed
+       (from another machine: -server url -token-file f, a token of "token add -docs")
                                             import an Obsidian vault as unsorted notes
   snapshot create [-label l] | list | prune | verify [name]...
   restore <snapshot>                        replace the database with a snapshot (daemon stopped)
@@ -105,6 +108,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	if args[0] == "agent" {
 		// It talks to a server with a link's code, from anywhere.
 		return cmdAgent(args[1:], stdout, stderr)
+	}
+	if args[0] == "docs" && g.data == "" && len(args) > 1 {
+		// With a token it syncs from a machine that has the files and no data directory.
+		return cmdDocs(g, args[1], args[2:], stdout, stderr)
 	}
 	if g.data == "" {
 		return errors.New("no data directory: set -data or GTD_DATA")
@@ -193,6 +200,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 			return err
 		}
 		return cmdToken(g, s, rest, stdout)
+	case "docs":
+		s, rest, err := sub()
+		if err != nil {
+			return err
+		}
+		return cmdDocs(g, s, rest, stdout, stderr)
 	case "space":
 		s, rest, err := sub()
 		if err != nil {

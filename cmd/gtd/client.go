@@ -91,6 +91,7 @@ func socketPath(dir string) string { return filepath.Join(dir, "gtd.sock") }
 type client struct {
 	http  *http.Client
 	token string
+	base  string // of a server reached over the network with an API token (gtd docs); "" for the daemon
 	close func()
 }
 
@@ -162,7 +163,11 @@ func (c *client) login(g globals) error {
 // send performs a request and returns the response of a 2xx status. Any other
 // status becomes the error the server reported.
 func (c *client) send(method, path, contentType string, body io.Reader) (*http.Response, error) {
-	req, err := http.NewRequest(method, "http://gtd"+path, body)
+	base := c.base
+	if base == "" {
+		base = "http://gtd"
+	}
+	req, err := http.NewRequest(method, base+path, body)
 	if err != nil {
 		return nil, err
 	}

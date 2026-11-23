@@ -6,7 +6,7 @@ title: Setting up
 state: unsorted
 rev: 3
 created: "2025-01-02T03:04:05Z"
-updated: "2026-11-19T08:00:19Z"
+updated: "2026-11-19T08:00:20Z"
 updated_by: robin
 original: "# Setting up\n\nBack to the [overview](../README.md).\n\n![the parts](../img/parts.png)\n\n```\n[not a link](README.md)\n```\n"
 source:

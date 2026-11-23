@@ -138,9 +138,9 @@ func read(fsys fs.FS, files []string, maxNote int64) (*Vault, error) {
 	var err error
 	if files != nil {
 		for _, p := range files {
-			info, serr := fs.Stat(fsys, p)
+			info, serr := fs.Lstat(fsys, p)
 			if serr != nil || !info.Mode().IsRegular() {
-				continue // listed and not there (deleted but not yet committed), or not a file
+				continue // listed and not there (deleted but not yet committed), or not a file (a link is not followed)
 			}
 			if err = add(p, info); err != nil {
 				break

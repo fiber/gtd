@@ -41,21 +41,28 @@ func cmdToken(g globals, sub string, args []string, stdout io.Writer) error {
 	}
 	switch sub {
 	case "add":
-		label, assistant, local := "", false, false
+		label, assistant, local, docs := "", false, false, false
 		args, err := flags("token add", args, func(fs *flag.FlagSet) {
 			fs.StringVar(&label, "label", "", "")
 			fs.BoolVar(&assistant, "mcp", false, "")
 			fs.BoolVar(&local, "local", false, "")
+			fs.BoolVar(&docs, "docs", false, "")
 		})
 		if err != nil {
 			return err
 		}
-		if err := want("token add", args, 0, "[-label text] [-mcp [-local]]"); err != nil {
+		if err := want("token add", args, 0, "[-label text] [-mcp [-local] | -docs]"); err != nil {
 			return err
+		}
+		if assistant && docs {
+			return errors.New("gtd token add: -mcp or -docs, not both: one token, one job")
 		}
 		scope := "capture"
 		if assistant {
 			scope = "mcp" // for an assistant on the MCP endpoint: read, capture, comment
+		}
+		if docs {
+			scope = "docs" // for `gtd docs` on another machine: sync the owner's document sources
 		}
 		var t token
 		if err := c.do("POST", "/api/v1/me/tokens", map[string]any{"label": label, "scopes": []string{scope}, "local": local && assistant}, &t); err != nil {
