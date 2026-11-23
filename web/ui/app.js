@@ -15,6 +15,8 @@ import './item.js';
 import './board.js';
 import './admin.js';
 import './more.js';
+import './people.js';
+import './ask.js';
 import { newNote } from './notes.js';
 
 const NAV = [
@@ -215,6 +217,8 @@ class App extends LitElement {
     if (p === '/clarify') return html`<gtd-clarify .item=${q.get('item') || ''}></gtd-clarify>`;
     if ((m = p.match(/^\/process\/([^/]+)$/))) return html`<gtd-process .item=${m[1]}></gtd-process>`;
     if (p === '/engage') return html`<gtd-engage></gtd-engage>`;
+    if (p === '/people') return html`<gtd-people></gtd-people>`;
+    if ((m = p.match(/^\/people\/([^/]+)$/))) return html`<gtd-person .name=${decodeURIComponent(m[1])}></gtd-person>`;
     if (p === '/projects') return html`<gtd-projects></gtd-projects>`;
     if ((m = p.match(/^\/p\/([^/]+)$/))) return html`<gtd-plan .project=${m[1]}></gtd-plan>`;
     if ((m = p.match(/^\/i\/([^/]+)$/))) return html`<gtd-note .itemId=${m[1]}></gtd-note>`;

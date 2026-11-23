@@ -121,6 +121,7 @@ class Notes extends View {
         <div class="tabs">${tab('notes')}${tab('ideas')}</div>
         <button class="primary" @click=${() => this.run(() => newNote('', this.project))}>${t('note.new')}</button>
       </header>
+      ${this.tab === 'ideas' ? nothing : html`<gtd-ask></gtd-ask>`}
       ${this.tab === 'ideas' ? this.ideasTab() : this.notesTab()}`;
   }
 }

@@ -126,6 +126,14 @@ how many have none and offers **Give them a place**: one tap each for place, tim
 and energy. With an AI model set up, **✦ Suggest** there marks proposals with a dot
 for you to accept.
 
+**People** (the button on Engage, or the "Waiting for …" chip of an action) lists
+everyone you have something to talk about with. A person's page shows what you want to
+raise with them, what you are waiting for, what they are waiting for from you, and what
+changed since you last talked. After a conversation, type or paste your notes there,
+tick what is settled and save: the notes become a note of yours, the ticked items are
+done, and the page remembers when you talked. A name counts once, however it is
+capitalised and whichever space it is written in.
+
 Opening an action and pressing **Back** returns you to the list as you left it.
 Changes on an action's page are stored as you make them.
 
