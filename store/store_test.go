@@ -431,6 +431,11 @@ func TestIsolation(t *testing.T) {
 			_, err := v.Import(sp, []ImportNote{{Path: "a.md", Hash: "h", Item: core.Item{ID: v.s.NewID(), Title: "intruder"}}})
 			return err
 		},
+		"SyncDocs": func(v *View, sp string) error { // a source of one's own, in the space
+			_, err := v.SyncDocs("iso", core.DocSync{Space: sp, Notes: []core.DocNote{{Path: "a.md", Hash: "h", File: "f",
+				Item: core.Item{ID: v.s.NewID(), Title: "intruder"}}}})
+			return err
+		},
 		"Move": func(v *View, sp string) error { // a capture from the own inbox into the space
 			id := v.s.NewID()
 			if _, err := v.Apply(v.user, createOp(core.Item{ID: id, Kind: core.KindCapture, Title: "to move"})); err != nil {
@@ -445,7 +450,8 @@ func TestIsolation(t *testing.T) {
 		},
 	}
 	// Methods that take no space: they must only ever return the user's own data.
-	unscoped := []string{"User", "Spaces", "Grep", "Notifications", "Capture", "CaptureOnce", "Find", "Blob", "Dismiss"}
+	unscoped := []string{"User", "Spaces", "Grep", "Notifications", "Capture", "CaptureOnce", "Find", "Blob", "Dismiss",
+		"DocSources", "DocEntries", "RemoveDocs"} // a user's own sources, found through the spaces they are a member of
 	typ := reflect.TypeOf(&View{})
 	for i := 0; i < typ.NumMethod(); i++ {
 		name := typ.Method(i).Name
@@ -467,8 +473,8 @@ func TestIsolation(t *testing.T) {
 			t.Errorf("%s leaks existence: non-member %q, missing space %q", name, errNonMember, errNoSpace)
 		}
 	}
-	if got := s.spaces["net"].seq; got != seq+4 {
-		t.Errorf("space seq moved from %d to %d, want exactly dana's four ops (create, import marker, imported note, arriving move)", seq, got)
+	if got := s.spaces["net"].seq; got != seq+5 {
+		t.Errorf("space seq moved from %d to %d, want exactly dana's five ops (create, import marker, imported note, tracked note, arriving move)", seq, got)
 	}
 	for _, sp := range jo.Spaces() {
 		if sp.ID != "jo" {

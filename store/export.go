@@ -81,6 +81,7 @@ type itemFM struct {
 	Generated    bool              `yaml:"generated,omitempty" json:"generated,omitempty"`
 	Confidential bool              `yaml:"confidential,omitempty" json:"confidential,omitempty"`
 	Restrict     string            `yaml:"restrict,omitempty" json:"restrict,omitempty"`
+	Tracked      *core.Tracked     `yaml:"tracked,omitempty" json:"tracked,omitempty"`
 	Conflict     any               `yaml:"conflict,omitempty" json:"conflict,omitempty"`
 	Imported     map[string]any    `yaml:"imported,omitempty" json:"imported,omitempty"`
 }
@@ -93,8 +94,9 @@ var fmOrder = func() map[string]int {
 	keys := strings.Fields(`id space kind title state rev created updated updated_by original source ai_generated
 		area project parent more_areas also_for builds_on context owner delegated_by waiting_on contact blocked_by
 		defer_until target due energy time repeat
-		template fields attachments derived_from generated confidential restrict conflict imported
-		via ref by sha256 name mime size`)
+		template fields attachments derived_from generated confidential restrict tracked conflict imported
+		via ref by sha256 name mime size
+		path hash file commit remote synced gone`)
 	m := map[string]int{}
 	for i, k := range keys {
 		m[k] = i

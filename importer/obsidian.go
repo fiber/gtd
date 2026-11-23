@@ -16,6 +16,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/oklog/ulid/v2"
 	"gopkg.in/yaml.v3"
@@ -78,6 +79,7 @@ type Report struct {
 	BadMetadata  []string `json:"bad_frontmatter,omitempty"`
 	Unreferenced []string `json:"unreferenced_files,omitempty"`
 	Largest      []string `json:"largest_notes,omitempty"` // "path (bytes)", the 10 largest
+	Skipped      []string `json:"skipped,omitempty"`       // "path: why": too large, or not text
 }
 
 var (
@@ -88,37 +90,42 @@ var (
 // Read walks the vault: all *.md files except under dot directories
 // (.obsidian, .trash). Every other file is remembered for links to it.
 func Read(fsys fs.FS) (*Vault, error) {
+	return read(fsys, nil, 0)
+}
+
+// ReadDocs reads the Markdown documents of a source (docs.go): the given
+// files (for example what git tracks in a directory), or with files nil
+// everything found by walking as Read does. A Markdown file larger than
+// maxNote bytes, or one that is not text, is left out and listed in the
+// report.
+func ReadDocs(fsys fs.FS, files []string, maxNote int64) (*Vault, error) {
+	return read(fsys, files, maxNote)
+}
+
+func read(fsys fs.FS, files []string, maxNote int64) (*Vault, error) {
 	v := &Vault{Files: map[string]int64{}, fsys: fsys, byPath: map[string]*Note{}, byName: map[string][]*Note{},
 		fileName: map[string][]string{}, used: map[string]bool{}}
-	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			if p != "." && strings.HasPrefix(d.Name(), ".") {
-				return fs.SkipDir
-			}
-			return nil
-		}
-		if strings.HasPrefix(d.Name(), ".") || !d.Type().IsRegular() {
-			return nil
-		}
-		info, err := d.Info()
-		if err != nil {
-			return err
-		}
+	add := func(p string, info fs.FileInfo) error {
 		if !strings.EqualFold(path.Ext(p), ".md") {
 			v.Files[p] = info.Size()
 			v.fileName[strings.ToLower(path.Base(p))] = append(v.fileName[strings.ToLower(path.Base(p))], p)
+			return nil
+		}
+		v.Report.Found++
+		if maxNote > 0 && info.Size() > maxNote {
+			v.Report.Skipped = append(v.Report.Skipped, fmt.Sprintf("%s: %d bytes, more than %d", p, info.Size(), maxNote))
 			return nil
 		}
 		raw, err := fs.ReadFile(fsys, p)
 		if err != nil {
 			return err
 		}
-		v.Report.Found++
 		if len(bytes.TrimSpace(raw)) == 0 {
 			v.Empty = append(v.Empty, p)
+			return nil
+		}
+		if maxNote > 0 && (bytes.IndexByte(raw, 0) >= 0 || !utf8.Valid(raw)) {
+			v.Report.Skipped = append(v.Report.Skipped, p+": not text")
 			return nil
 		}
 		n := v.parse(p, raw, info.ModTime())
@@ -127,7 +134,39 @@ func Read(fsys fs.FS) (*Vault, error) {
 		v.byPath[key] = n
 		v.byName[path.Base(key)] = append(v.byName[path.Base(key)], n)
 		return nil
-	})
+	}
+	var err error
+	if files != nil {
+		for _, p := range files {
+			info, serr := fs.Stat(fsys, p)
+			if serr != nil || !info.Mode().IsRegular() {
+				continue // listed and not there (deleted but not yet committed), or not a file
+			}
+			if err = add(p, info); err != nil {
+				break
+			}
+		}
+	} else {
+		err = fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() {
+				if p != "." && strings.HasPrefix(d.Name(), ".") {
+					return fs.SkipDir
+				}
+				return nil
+			}
+			if strings.HasPrefix(d.Name(), ".") || !d.Type().IsRegular() {
+				return nil
+			}
+			info, err := d.Info()
+			if err != nil {
+				return err
+			}
+			return add(p, info)
+		})
+	}
 	if err != nil {
 		return nil, err
 	}
