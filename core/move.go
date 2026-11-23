@@ -37,7 +37,20 @@ func Movable(it *Item) error {
 // MoveSet returns the items that move when the item id does, in an order in
 // which they can arrive: projects before what is in them, blockers before
 // what they block.
+//
+// Nothing that is restricted to "no sharing" moves: it stays in its space
+// (restrict.go). The error names the item and why it is restricted.
 func MoveSet(st *State, id string) ([]*Item, error) {
+	set, err := moveSet(st, id)
+	for _, it := range set {
+		if r := Effective(st, it); !r.Allows(ExitShare) {
+			return nil, &Restricted{Item: it.ID, Restriction: r, Exit: ExitShare}
+		}
+	}
+	return set, err
+}
+
+func moveSet(st *State, id string) ([]*Item, error) {
 	root := st.Item(id)
 	if root == nil {
 		return nil, fmt.Errorf("%w: item %s", ErrNotFound, id)

@@ -133,10 +133,14 @@ type Item struct {
 	// Confidential: a note whose text is shown only after the reader has
 	// unlocked it, and never to a machine (search, similarity, AI, MCP see
 	// its title only). It is discretion, not encryption.
-	Confidential bool            `json:"confidential,omitempty"`
-	Conflict     json.RawMessage `json:"conflict,omitempty"`
-	Imported     map[string]any  `json:"imported,omitempty"`
-	Body         string          `json:"body,omitempty"`
+	Confidential bool `json:"confidential,omitempty"`
+	// Restrict is the item's own mark of what may leave (restrict.go):
+	// "" (cloud AI allowed), "local", "no_ai" or "private". What holds for
+	// the item is the strictest of this and what it inherits (Effective).
+	Restrict string          `json:"restrict,omitempty"`
+	Conflict json.RawMessage `json:"conflict,omitempty"`
+	Imported map[string]any  `json:"imported,omitempty"`
+	Body     string          `json:"body,omitempty"`
 }
 
 type FieldChange struct {
@@ -188,7 +192,12 @@ type Space struct {
 	// AI says which generation backends may read this space's text: "off"
 	// (none), "local" (only one that runs on the operator's machines; the
 	// default, also when empty) or "any" (also a cloud model).
-	AI        string     `json:"ai,omitempty" yaml:"ai,omitempty"`
+	AI string `json:"ai,omitempty" yaml:"ai,omitempty"`
+	// Terms are the space's protected terms (customer names, domains,
+	// contract numbers): an item that mentions one is raised to TermsTier
+	// ("local" when empty; restrict.go).
+	Terms     []string   `json:"terms,omitempty" yaml:"terms,omitempty"`
+	TermsTier string     `json:"terms_tier,omitempty" yaml:"terms_tier,omitempty"`
 	Templates []Template `json:"templates,omitempty" yaml:"templates,omitempty"`
 	Created   time.Time  `json:"created" yaml:"-"`
 }

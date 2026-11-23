@@ -16,7 +16,6 @@ import (
 	"sync"
 	"syscall"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/fiber/gtd/core"
@@ -614,16 +613,7 @@ func (s *Server) knownPeople(v *store.View, user string) []string {
 
 // mentions says whether a title names someone: the name as a whole word,
 // upper and lower case alike. "Kim" is in "1:1 with Kim", not in "Kimono".
-func mentions(title, name string) bool {
-	t, n := []rune(strings.ToLower(title)), []rune(strings.ToLower(name))
-	word := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
-	for i := 0; i+len(n) <= len(t); i++ {
-		if string(t[i:i+len(n)]) == string(n) && (i == 0 || !word(t[i-1])) && (i+len(n) == len(t) || !word(t[i+len(n)])) {
-			return true
-		}
-	}
-	return false
-}
+func mentions(title, name string) bool { return core.Mentions(title, name) }
 
 // zoneOf resolves the zone a question is asked in: the one named, else the
 // one this user's browser named last, else UTC.

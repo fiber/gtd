@@ -332,6 +332,7 @@ var patchable = map[string]bool{
 	"derived_from": true, "generated": true, "conflict": true, "imported": true,
 	"confidential": true,
 	"more_areas":   true, "also_for": true, "builds_on": true,
+	"restrict": true,
 }
 
 func preparePatch(cur *Item, op *Op) error {
@@ -733,6 +734,14 @@ func validate(ws *State, it *Item) error {
 	}
 	if it.Confidential && it.Kind != KindNote {
 		return bad("only a note can be confidential, not a %s", it.Kind)
+	}
+	if it.Restrict != RestrictOpen {
+		if tierRank(it.Restrict) < 0 {
+			return bad("restriction %q (want \"\", %q, %q or %q)", it.Restrict, RestrictLocal, RestrictNoAI, RestrictPrivate)
+		}
+		if it.Kind != KindCapture && it.Kind != KindAction && it.Kind != KindProject && it.Kind != KindNote {
+			return bad("a %s has no restriction: captures, actions, projects and notes have", it.Kind)
+		}
 	}
 	if it.Contact != "" {
 		switch {
