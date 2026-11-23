@@ -66,6 +66,9 @@ type prop struct {
 // MaxContacts, and the rest was left out.
 func Parse(r io.Reader) (contacts []Contact, cut bool, err error) {
 	br := bufio.NewReaderSize(r, 64<<10)
+	if b, _ := br.Peek(3); len(b) == 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF {
+		br.Discard(3) // a byte-order mark, as some exporters write it
+	}
 	var cur []prop
 	in, seen := false, false
 	var pending string

@@ -766,3 +766,7 @@ details.person-known summary { cursor: pointer; font-weight: 650; font-size: .88
 details.person-known .field { margin: 8px 0; }
 .contact-card .changed { color: var(--faint); font-size: .8rem; margin-left: auto; }
 .dialog.appointment h2 { margin: 0; font-size: 1.25rem; letter-spacing: -.03em; text-transform: none; color: var(--text); font-weight: 800; }
+
+/* The appointment dialog: people are tapped, not typed */
+.dialog.appointment .people-pick { margin-bottom: 6px; max-height: 9.5em; overflow-y: auto; }
+.dialog.appointment .people-pick .chip.pick:not(.on) { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); }

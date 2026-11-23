@@ -119,3 +119,12 @@ func TestHostile(t *testing.T) {
 		t.Errorf("binary: %v", err)
 	}
 }
+
+// TestByteOrderMark: a file that starts with a UTF-8 byte-order mark is read
+// like any other.
+func TestByteOrderMark(t *testing.T) {
+	got, _, err := Parse(strings.NewReader("\ufeffBEGIN:VCARD\r\nVERSION:3.0\r\nFN:Kim Example\r\nEND:VCARD\r\n"))
+	if err != nil || len(got) != 1 || got[0].Name != "Kim Example" {
+		t.Fatalf("with a byte-order mark: %v %+v", err, got)
+	}
+}

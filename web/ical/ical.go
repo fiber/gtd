@@ -119,8 +119,13 @@ func unfold(r io.Reader) ([]string, error) {
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 0, 64<<10), 4<<20)
 	var out []string
-	for sc.Scan() {
+	for first := true; sc.Scan(); first = false {
 		s := strings.TrimRight(sc.Text(), "\r")
+		if first {
+			// Some exporters start the file with a byte-order mark. It is
+			// not part of the first line's name.
+			s = strings.TrimPrefix(s, "\ufeff")
+		}
 		if len(s) > 0 && (s[0] == ' ' || s[0] == '\t') && len(out) > 0 {
 			out[len(out)-1] += s[1:]
 			continue

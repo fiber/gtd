@@ -39,11 +39,35 @@ export const whenOf = (e) => (e.all_day ? dayOf(e.start) : `${dayOf(e.start)}, $
 // belongs to, for this one or for every time it repeats; and make what you
 // want to have for it. It lies over the page and goes away when done.
 class Appointment extends View {
-  static properties = { event: {}, projects: { state: true }, busy: { state: true } };
+  static properties = { event: {}, projects: { state: true }, busy: { state: true }, known: { state: true }, picked: { state: true } };
 
   async reload() {
     const list = await this.run(() => store.projects());
     this.projects = (list || []).filter((p) => p.state === 'active' || p.state === 'someday');
+    // The people to tap: everyone gtd knows for this user.
+    const people = await this.run(() => store.people());
+    this.known = (people?.people || people || []).map((p) => p.name);
+  }
+
+  // picked is null until the user touches the people: then gtd goes by the
+  // calendar's list or the title, as before. Tapping starts from who is
+  // shown on the appointment now.
+  current() {
+    return this.picked ?? (this.event.who || []).map((c) => c.name);
+  }
+
+  toggle(name) {
+    const now = this.current();
+    const has = now.some((n) => n.toLowerCase() === name.toLowerCase());
+    this.picked = has ? now.filter((n) => n.toLowerCase() !== name.toLowerCase()) : [...now, name];
+  }
+
+  addTyped(ev) {
+    if (ev.key !== 'Enter' && ev.key !== ',') return;
+    ev.preventDefault();
+    const name = ev.target.value.trim();
+    ev.target.value = '';
+    if (name && !this.current().some((n) => n.toLowerCase() === name.toLowerCase())) this.picked = [...this.current(), name];
   }
 
   close(changed) { this.dispatchEvent(new CustomEvent('close', { detail: !!changed })); }
@@ -51,11 +75,14 @@ class Appointment extends View {
   async save(ev) {
     ev.preventDefault();
     const f = ev.target;
-    const typed = f.people.value.split(',').map((x) => x.trim()).filter(Boolean);
+    // A name still in the field counts too; untouched people stay as said before.
+    const typed = f.other.value.trim();
+    let people = this.picked ?? (this.event.named ? this.current() : null);
+    if (typed) people = [...(people ?? this.current()), typed];
     this.busy = true;
     const res = await this.run(() => store.tagAppointment({
       ...ref(this.event), scope: f.scope ? f.scope.value : 'one',
-      people: typed.length ? typed : null, project: f.project.value,
+      people, project: f.project.value,
     }));
     this.busy = false;
     if (res) this.close(true);
@@ -72,14 +99,18 @@ class Appointment extends View {
   render() {
     const e = this.event;
     if (!e) return nothing;
-    const names = (e.who || []).map((c) => c.name);
     return html`
       <div class="overlay" @click=${(ev) => { if (ev.target === ev.currentTarget) this.close(); }}>
         <form class="dialog appointment" @submit=${(ev) => this.save(ev)} @keydown=${(ev) => { if (ev.key === 'Escape') this.close(); }}>
           <h2>${e.title || t('day.untitled')}</h2>
           <p class="subject">${whenOf(e)} · ${e.calendar}</p>
           <div class="field"><label>${t('appoint.people')}</label>
-            <input type="text" name="people" autocomplete="off" .value=${e.named ? names.join(', ') : ''} placeholder=${names.length ? names.join(', ') : t('appoint.people_none')}>
+            <div class="chips people-pick">
+              ${[...new Set([...(this.known || []), ...this.current()])].map((n) => html`
+                <button type="button" class="chip pick ${this.current().some((x) => x.toLowerCase() === n.toLowerCase()) ? 'on' : ''}"
+                  @click=${() => this.toggle(n)}>${n}</button>`)}
+            </div>
+            <input type="text" name="other" autocomplete="off" placeholder=${t('appoint.people_other')} @keydown=${(ev) => this.addTyped(ev)}>
             <small>${t(e.listed ? 'appoint.people_hint_listed' : 'appoint.people_hint')}</small></div>
           <div class="field"><label>${t('appoint.project')}</label>
             <select name="project">

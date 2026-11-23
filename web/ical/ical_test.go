@@ -289,3 +289,13 @@ func TestDuration(t *testing.T) {
 		}
 	}
 }
+
+// TestByteOrderMark: a file that starts with a UTF-8 byte-order mark, as
+// some municipal exporters write it, is a calendar like any other.
+func TestByteOrderMark(t *testing.T) {
+	feed := "\ufeffBEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:1\r\nSUMMARY:Paper\r\nDTSTART;VALUE=DATE:20261201\r\nDTEND;VALUE=DATE:20261202\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+	cal, err := Parse(strings.NewReader(feed))
+	if err != nil || len(cal.Events) != 1 || cal.Events[0].Summary != "Paper" {
+		t.Fatalf("with a byte-order mark: %v %+v", err, cal)
+	}
+}
