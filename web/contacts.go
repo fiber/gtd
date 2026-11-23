@@ -27,7 +27,8 @@ import (
 // and are not offered through MCP, birthdays in list_events excepted.
 
 const (
-	contactsKey     = "contacts" // user state
+	mutedKey        = "birthdays-muted" // user state: whose birthday is not shown
+	contactsKey     = "contacts"        // user state
 	maxContactsFile = 10 << 20
 	lookupMax       = 20
 )
@@ -137,10 +138,13 @@ type contactLink struct {
 }
 
 type contactCard struct {
-	Name     string        `json:"name"`
-	Org      string        `json:"org,omitempty"`
-	Birthday string        `json:"birthday,omitempty"` // "YYYY-MM-DD" or "--MM-DD"
-	Links    []contactLink `json:"links"`
+	Name     string `json:"name"`
+	Org      string `json:"org,omitempty"`
+	Birthday string `json:"birthday,omitempty"` // "YYYY-MM-DD" or "--MM-DD"
+	// Changed: the month the address book last changed this entry
+	// ("YYYY-MM"), where the file says so. Shown, not judged.
+	Changed string        `json:"changed,omitempty"`
+	Links   []contactLink `json:"links"`
 }
 
 // Teams deep links, as Microsoft documents them ("Deep link to a workflow in
@@ -196,8 +200,13 @@ func cardOf(c *vcard.Contact) *contactCard {
 		return nil
 	}
 	card := &contactCard{Name: c.Name, Org: c.Org, Birthday: c.Birthday, Links: []contactLink{}}
+	if len(c.Changed) == 10 {
+		card.Changed = c.Changed[:7]
+	}
+	// Every number of the card, in the card's order: the preferred one,
+	// mobile ones, the rest.
 	for _, p := range c.Phones {
-		if href := telHref(p.Number); href != "" && p.Kind != "fax" {
+		if href := telHref(p.Number); href != "" {
 			card.Links = append(card.Links, contactLink{Kind: "phone", Label: p.Number, Note: p.Kind, Href: href})
 		}
 	}
@@ -250,7 +259,15 @@ func (s *Server) contactsSummary(user string) map[string]any {
 			birthdays++
 		}
 	}
-	res := map[string]any{"count": len(b.Contacts), "birthdays": birthdays, "cut": b.Cut}
+	muted := 0
+	if m := s.muted(user); len(m) > 0 {
+		for _, c := range b.Contacts { // only those that are still in the list
+			if c.Birthday != "" && m[mutedBirthday(c)] {
+				muted++
+			}
+		}
+	}
+	res := map[string]any{"count": len(b.Contacts), "birthdays": birthdays, "muted": muted, "cut": b.Cut}
 	if !b.Imported.IsZero() {
 		res["imported"] = b.Imported
 	}
@@ -334,6 +351,67 @@ func (s *Server) lookupContacts(w http.ResponseWriter, r *http.Request, a actor)
 
 // ---- birthdays ----
 
+// A birthday can be muted: an address book of thirty years holds people
+// one no longer congratulates. What is muted is the user's own, by the
+// contact's name and day, so that it holds across a new upload.
+func mutedBirthday(c vcard.Contact) string {
+	if len(c.Birthday) < 5 {
+		return ""
+	}
+	return strings.ToLower(c.Name) + "|" + c.Birthday[len(c.Birthday)-5:]
+}
+
+func (s *Server) muted(user string) map[string]bool {
+	m := map[string]bool{}
+	s.st.GetUserState(user, mutedKey, &m)
+	return m
+}
+
+// muteBirthday hides one contact's birthday, or shows it again.
+//
+//	PUT /people/{name}/birthday {show: false|true}
+func (s *Server) muteBirthday(w http.ResponseWriter, r *http.Request, a actor) error {
+	var in struct {
+		Show bool `json:"show"`
+	}
+	if err := body(r, &in); err != nil {
+		return err
+	}
+	name := strings.TrimSpace(r.PathValue("name"))
+	lookup := name
+	if f := s.persons(a.user).People[strings.ToLower(name)]; f.Contact != "" {
+		lookup = f.Contact
+	}
+	c := s.book(a.user).find(lookup)
+	if c == nil || c.Birthday == "" {
+		return &keyError{http.StatusBadRequest, "err.person_contact", "contact"}
+	}
+	m := s.muted(a.user)
+	if in.Show {
+		delete(m, mutedBirthday(*c))
+	} else {
+		m[mutedBirthday(*c)] = true
+	}
+	if err := s.st.PutUserState(a.user, mutedKey, m); err != nil {
+		return err
+	}
+	v, err := s.st.View(a.user)
+	if err != nil {
+		return err
+	}
+	return reply(w, s.personExtra(v, a.user, name))
+}
+
+// unmuteBirthdays shows every birthday again.
+//
+//	DELETE /me/contacts/muted
+func (s *Server) unmuteBirthdays(w http.ResponseWriter, r *http.Request, a actor) error {
+	if err := s.st.DeleteUserState(a.user, mutedKey); err != nil {
+		return err
+	}
+	return reply(w, s.contactsSummary(a.user))
+}
+
 // birthdays are the user's contacts who have their birthday in [from, to),
 // each as an all-day entry of its day in loc. Someone born on 29 February
 // is congratulated on the 28th in a year that has none. Age is what they
@@ -344,6 +422,7 @@ func (s *Server) birthdays(user string, from, to time.Time, loc *time.Location) 
 		return nil
 	}
 	var out []dayEvent
+	muted := s.muted(user)
 	day := time.Date(from.In(loc).Year(), from.In(loc).Month(), from.In(loc).Day(), 0, 0, 0, 0, loc)
 	for n := 0; day.Before(to) && n < 400; n++ {
 		next := day.AddDate(0, 0, 1)
@@ -354,6 +433,9 @@ func (s *Server) birthdays(user string, from, to time.Time, loc *time.Location) 
 		for _, key := range keys {
 			for _, i := range b.byDay[key] {
 				c := b.Contacts[i]
+				if muted[mutedBirthday(c)] {
+					continue
+				}
 				e := dayEvent{Start: day, End: next, AllDay: true, Title: c.Name, Birthday: true, Person: c.Name}
 				if y, err := strconv.Atoi(c.Birthday[:4]); err == nil && len(c.Birthday) == 10 && y < day.Year() {
 					e.Age = day.Year() - y

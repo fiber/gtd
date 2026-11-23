@@ -5,6 +5,7 @@
 import { store } from './store.js';
 import { t, fmtAgo, fmtClock, fmtDate } from './i18n.js';
 import { View, html, nothing, toast, privacy } from './widgets.js';
+import { whoChips, editButton } from './appoint.js';
 
 // The browser's time zone and day: appointments are read where the user is.
 const zone = () => {
@@ -23,7 +24,7 @@ function span(e) {
 // <gtd-day>: the appointments of today, and tomorrow's in one line. It is
 // not there at all for someone without a calendar.
 class Day extends View {
-  static properties = { data: { state: true }, hidden_: { state: true } };
+  static properties = { data: { state: true }, hidden_: { state: true }, editing: { state: true } };
 
   connectedCallback() {
     super.connectedCallback();
@@ -40,6 +41,11 @@ class Day extends View {
     try {
       this.data = await store.day({ tz: zone() });
     } catch { /* the day's lists do not depend on the calendar */ }
+  }
+
+  closeEdit(changed) {
+    this.editing = null;
+    if (changed) this.reload();
   }
 
   // when says how long an appointment takes of this day: its times, "all
@@ -74,11 +80,11 @@ class Day extends View {
         <span class="what">${this.hidden_ ? html`<span class="veiled">${t('day.private')}</span>` : html`
           <span class="title">${e.title || t('day.untitled')}</span>
           ${e.location ? html`<span class="place">${e.location}</span>` : nothing}
-          ${e.person ? html`<a class="chip link" href=${'people/' + encodeURIComponent(e.person)} title=${t('people.open', { name: e.person })}>${e.person}</a>` : nothing}
+          ${whoChips(e)}
           ${e.join ? html`<a class="chip link join" href=${e.join} target="_blank" rel="noopener">${t('day.join')}</a>` : nothing}`}
           ${e.free ? html`<span class="chip">${t('day.free')}</span>` : nothing}
         </span>
-        <span class="chip calendar">${e.calendar}</span>
+        <span class="tail"><span class="chip calendar">${e.calendar}</span>${this.hidden_ ? nothing : editButton(e, (x) => { this.editing = x; })}</span>
       </li>`;
   }
 
@@ -94,6 +100,7 @@ class Day extends View {
             : d.tomorrow.map((e) => (e.birthday ? t('day.birthday_of', { name: e.title })
               : `${e.all_day ? '' : span(e) + ' '}${e.title || t('day.untitled')}`)).join(' · ')}</p>` : nothing}
         ${d.stale ? html`<p class="stale">${t('day.stale')}</p>` : nothing}
+        ${this.editing ? html`<gtd-appointment .event=${this.editing} @close=${(e) => this.closeEdit(e.detail)}></gtd-appointment>` : nothing}
       </section>`;
   }
 }
@@ -102,11 +109,24 @@ customElements.define('gtd-day', Day);
 // <gtd-calendars>: the user's calendar feeds, in Settings. A feed's address
 // is like a password: it is sent once and never shown again.
 class Calendars extends View {
-  static properties = { feeds: { state: true }, busy: { state: true } };
+  static properties = { feeds: { state: true }, busy: { state: true }, mine: { state: true }, suggest: { state: true } };
+
+  // take keeps what the server says about the calendars: the list, the
+  // addresses that are the user's own, and the one it takes for theirs.
+  take(res) {
+    this.feeds = res.feeds;
+    this.mine = res.mine || [];
+    this.suggest = res.suggest || '';
+  }
 
   async reload() {
     const res = await this.run(() => store.calendars());
-    if (res) this.feeds = res.feeds;
+    if (res) this.take(res);
+  }
+
+  async setMine(list) {
+    const res = await this.run(() => store.setMyMails(list));
+    if (res) this.take(res);
   }
 
   async add(e) {
@@ -116,7 +136,7 @@ class Calendars extends View {
     const res = await this.run(() => store.addCalendar(f.name.value, f.url.value));
     this.busy = false;
     if (!res) return;
-    this.feeds = res.feeds;
+    this.take(res);
     f.reset();
     const made = res.feeds[res.feeds.length - 1];
     toast(made.error ? t('calendar.added_failing') : t('calendar.added', { n: made.events }), !!made.error);
@@ -133,7 +153,7 @@ class Calendars extends View {
     const res = await this.run(() => store.calendarFile(file, f.name.value));
     this.busy = false;
     if (!res) return;
-    this.feeds = res.feeds;
+    this.take(res);
     f.reset();
     toast(t('calendar.added', { n: res.feeds[res.feeds.length - 1].events }));
   }
@@ -146,7 +166,7 @@ class Calendars extends View {
     const res = await this.run(() => store.calendarFile(file, '', f.id));
     this.busy = false;
     if (!res) return;
-    this.feeds = res.feeds;
+    this.take(res);
     toast(t('calendar.file_replaced', { n: res.feeds.find((x) => x.id === f.id)?.events || 0 }));
   }
 
@@ -162,12 +182,12 @@ class Calendars extends View {
     this.busy = true;
     const res = await this.run(() => store.refreshCalendar(f.id));
     this.busy = false;
-    if (res) this.feeds = res.feeds;
+    if (res) this.take(res);
   }
 
   async remove(f) {
     const res = await this.run(() => store.removeCalendar(f.id));
-    if (res) this.feeds = res.feeds;
+    if (res) this.take(res);
   }
 
   render() {
@@ -180,6 +200,7 @@ class Calendars extends View {
           <span class="meta"><span class="chip">${f.file ? t('calendar.file') : f.host}</span>
             <small>${f.file ? this.covers(f) : f.fetched ? t('calendar.status', { n: f.events, ago: fmtAgo(f.fetched) }) : t('calendar.never')}</small>
             ${f.used_up ? html`<small class="error">${t('calendar.file_used_up')}</small>` : nothing}
+            ${f.events ? html`<small>${f.people ? t('calendar.people_listed', { n: f.people }) : t('calendar.people_none')}</small>` : nothing}
             ${f.error ? html`<small class="error">${t('calendar.err.' + f.error)}</small>` : nothing}
             ${f.unknown ? html`<small>${t(f.unknown === 1 ? 'calendar.unknown_one' : 'calendar.unknown', { n: f.unknown })}</small>` : nothing}
             ${f.zones ? html`<small>${t(f.zones === 1 ? 'calendar.zones_one' : 'calendar.zones', { n: f.zones })}</small>` : nothing}</span></span>
@@ -187,6 +208,13 @@ class Calendars extends View {
             ? html`<label class="button">${t('calendar.file_replace')}<input type="file" accept=".ics,text/calendar" hidden ?disabled=${this.busy} @change=${(e) => this.replaceFile(f, e)}></label>`
             : html`<button ?disabled=${this.busy} @click=${() => this.again(f)}>${t('calendar.again')}</button>`}
             <button @click=${() => this.remove(f)}>${t('action.remove')}</button></span></div>`)}
+      ${feeds.some((f) => f.people) || (this.mine || []).length ? html`
+        <div class="field"><label>${t('calendar.mine')}</label>
+          <input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" .value=${(this.mine || []).join(', ')}
+            @change=${(e) => this.setMine(e.target.value.split(',').map((x) => x.trim()).filter(Boolean))}>
+          <small>${t('calendar.mine_hint')}</small>
+          ${this.suggest ? html`<div class="suggest"><span>${t('calendar.mine_suggest')}</span>
+            <button type="button" class="chip pick" @click=${() => this.setMine([...(this.mine || []), this.suggest])}>${this.suggest}</button></div>` : nothing}</div>` : nothing}
       <form class="password" @submit=${(e) => this.add(e)}>
         <div class="field"><label>${t('calendar.name')}</label>
           <input type="text" name="name" required maxlength="40" placeholder=${t('calendar.name_example')}></div>

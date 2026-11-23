@@ -15,7 +15,14 @@ export function birthday(b) {
     .format(new Date(y, m - 1, d));
 }
 
-const kindOf = (note) => ({ cell: t('contact.kind_cell'), work: t('contact.kind_work'), home: t('contact.kind_home') })[note] || '';
+const kindOf = (note) => ({ cell: t('contact.kind_cell'), work: t('contact.kind_work'), home: t('contact.kind_home'), fax: t('contact.kind_fax') })[note] || '';
+
+// changed shows "2009-03" as a month and a year: when the address book last
+// touched the entry. An old entry looks its age; gtd judges nothing.
+function changed(ym) {
+  const [y, m] = ym.split('-').map(Number);
+  return new Intl.DateTimeFormat(store.me.lang, { month: 'long', year: 'numeric' }).format(new Date(y, m - 1, 1));
+}
 
 // link is one way to reach the contact. Calling and writing leave gtd for
 // the phone, the mail program or Teams; a website opens beside it.
@@ -51,6 +58,7 @@ export function contactCard(card, open) {
         ${open ? html`<a class="name" href=${'people/' + encodeURIComponent(card.name)}>${card.name}</a>` : html`<span class="name">${card.name}</span>`}
         ${card.org ? html`<span class="org">${card.org}</span>` : nothing}
         ${card.birthday ? html`<span class="chip birthday">${t('contact.birthday', { day: birthday(card.birthday) })}</span>` : nothing}
+        ${card.changed ? html`<span class="changed">${t('contact.changed', { when: changed(card.changed) })}</span>` : nothing}
       </header>
       ${lines.length ? lines.map((line) => html`<div class="reach-line">${line.map(link)}</div>`) : html`<p class="none">${t('contact.nothing')}</p>`}
     </section>`;
@@ -141,7 +149,9 @@ class Contacts extends View {
       <h2>${t('contacts.title')}</h2>
       <p><small>${t('contacts.about')}</small></p>
       ${i && i.count ? html`<p class="notice">${t('contacts.status', { n: i.count, b: i.birthdays, ago: fmtAgo(i.imported) })}
-        ${i.cut ? html` ${t('contacts.cut')}` : nothing}</p>` : nothing}
+        ${i.cut ? html` ${t('contacts.cut')}` : nothing}
+        ${i.muted ? html` ${t(i.muted === 1 ? 'contacts.muted_one' : 'contacts.muted', { n: i.muted })}
+          <button class="link" @click=${async () => { const res = await this.run(() => store.unmuteBirthdays()); if (res) this.info = res; }}>${t('contacts.unmute')}</button>` : nothing}</p>` : nothing}
       <div class="buttons">
         <label class="button ${this.busy ? 'busy' : ''}">${this.busy ? t('contacts.reading') : t(i && i.count ? 'contacts.replace' : 'contacts.upload')}
           <input type="file" accept=".vcf,text/vcard,text/x-vcard" hidden ?disabled=${this.busy} @change=${(e) => this.upload(e)}></label>

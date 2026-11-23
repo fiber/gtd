@@ -71,8 +71,12 @@ const changed = (detail) => window.dispatchEvent(new CustomEvent('gtd-changed', 
 export const store = {
   me: null, // {user, lang, spaces, today, presets, server}
 
+  // The server is told where the user is (the browser's time zone), so that
+  // days and appointments are read there also on pages that do not say so.
   async loadMe() {
-    this.me = await get('/me');
+    let tz = '';
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { /* then the server keeps what it knows */ }
+    this.me = await get('/me' + query({ tz }));
     return this.me;
   },
   async login(user, password) {
@@ -126,6 +130,22 @@ export const store = {
     return res;
   },
   lookupContacts: (q) => get('/contacts' + query({ q })),
+  setPersonMails: (name, mails) => put(`/people/${encodeURIComponent(name)}/mails`, { mails }),
+  setPersonContact: (name, contact) => put(`/people/${encodeURIComponent(name)}/contact`, { contact }),
+  setMyMails: (mails) => put('/me/mails', { mails }),
+  showBirthday: (name, show) => put(`/people/${encodeURIComponent(name)}/birthday`, { show }),
+  unmuteBirthdays: () => request('DELETE', '/me/contacts/muted'),
+  tagAppointment: (tag) => put('/appointments/tag', tag),
+  async prepareFor(ref) {
+    const res = await post('/appointments/prepare', ref);
+    if (res.made) changed({});
+    return res;
+  },
+  async notesFor(ref) {
+    const res = await post('/appointments/notes', ref);
+    if (res.made) changed({});
+    return res;
+  },
   proposeSteps: (project) => post(`/projects/${encodeURIComponent(project)}/steps`, {}),
   async addSteps(project, steps) {
     const res = await post(`/projects/${encodeURIComponent(project)}/steps`, { add: steps });

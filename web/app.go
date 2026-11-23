@@ -189,6 +189,14 @@ func (s *Server) initApp() {
 	m.HandleFunc("GET /api/v1/agents", s.user(s.agents))
 	m.HandleFunc("GET /api/v1/day", s.user(s.day))
 	m.HandleFunc("GET /api/v1/weeks", s.user(s.weeks))
+	m.HandleFunc("PUT /api/v1/people/{name}/mails", s.user(s.personFact))
+	m.HandleFunc("PUT /api/v1/people/{name}/contact", s.user(s.personFact))
+	m.HandleFunc("PUT /api/v1/me/mails", s.user(s.myMails))
+	m.HandleFunc("PUT /api/v1/people/{name}/birthday", s.user(s.muteBirthday))
+	m.HandleFunc("DELETE /api/v1/me/contacts/muted", s.user(s.unmuteBirthdays))
+	m.HandleFunc("PUT /api/v1/appointments/tag", s.user(s.tagAppointment))
+	m.HandleFunc("POST /api/v1/appointments/prepare", s.user(s.makeFor))
+	m.HandleFunc("POST /api/v1/appointments/notes", s.user(s.makeFor))
 	m.HandleFunc("GET /api/v1/me/contacts", s.user(s.contacts))
 	m.HandleFunc("POST /api/v1/me/contacts", s.user(s.contacts))
 	m.HandleFunc("DELETE /api/v1/me/contacts", s.user(s.contacts))
@@ -548,6 +556,9 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request, a actor) error {
 	v, err := s.st.View(a.user)
 	if err != nil {
 		return err
+	}
+	if tz := r.URL.Query().Get("tz"); tz != "" {
+		s.zoneOf(a.user, tz) // remembered for pages that do not name it; a zone nobody knows is ignored
 	}
 	u := s.st.User(a.user)
 	contexts := u.PersonalContexts
@@ -1066,6 +1077,7 @@ func (s *Server) plan(w http.ResponseWriter, r *http.Request, a actor) error {
 			p.Suggested = append(p.Suggested, brief(st, n, s.today(), nil))
 		}
 	}
+	p.Appointments = s.forProject(v, a.user, it.ID)
 	return reply(w, p)
 }
 

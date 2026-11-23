@@ -7,6 +7,7 @@ import { store } from './store.js';
 import { t, fmtAgo, fmtDay } from './i18n.js';
 import { View, html, nothing, row, back, go, toast } from './widgets.js';
 import { contactCard } from './contacts.js';
+import { whoChips, whenOf } from './appoint.js';
 
 const personLink = (name) => 'people/' + encodeURIComponent(name);
 
@@ -157,6 +158,52 @@ class Person extends View {
       </section>`;
   }
 
+  // The small calls ahead with this person: occasions to raise something.
+  calls(d) {
+    if (!(d.calls || []).length) return nothing;
+    return html`
+      <section class="next-calls"><h2>${t('people.calls')}</h2>
+        ${d.calls.map((e) => html`<div class="row"><span class="row-main"><span class="title">${e.title || t('day.untitled')}</span>
+          <span class="meta"><span class="ages">${whenOf(e)}</span>${whoChips({ ...e, who: (e.who || []).filter((c) => c.name.toLowerCase() !== d.name.toLowerCase()) })}
+            ${e.join ? html`<a class="chip link join" href=${e.join} target="_blank" rel="noopener">${t('day.join')}</a>` : nothing}</span></span></div>`)}
+      </section>`;
+  }
+
+  async setMails(list) {
+    const res = await this.run(() => store.setPersonMails(this.name, list));
+    if (res) this.data = { ...this.data, ...res };
+  }
+
+  async setContact(name) {
+    const res = await this.run(() => store.setPersonContact(this.name, name));
+    if (res) this.data = { ...this.data, ...res };
+  }
+
+  // How a calendar knows this person: the mail addresses pinned to them, and
+  // which of the user's contacts they are.
+  known(d) {
+    const mails = d.mails || [];
+    return html`
+      <details class="fields person-known" ?open=${mails.length > 0 || (d.offer || []).length > 0 || d.birthday === 'muted'}>
+        <summary>${t('people.known')}</summary>
+        <div class="field"><label>${t('people.mails')}</label>
+          <div class="chips">${mails.map((m) => html`<span class="chip">${m}
+            <button class="x" aria-label=${t('action.remove')} @click=${() => this.setMails(mails.filter((x) => x !== m))}>×</button></span>`)}</div>
+          ${(d.offer || []).length ? html`<div class="suggest"><span>${t('people.mails_offer')}</span>
+            ${d.offer.map((m) => html`<button type="button" class="chip pick" @click=${() => this.setMails([...mails, m])}>${m}</button>`)}</div>` : nothing}
+          <input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder=${t('people.mails_add')}
+            @change=${(e) => { const v = e.target.value.trim(); e.target.value = ''; if (v) this.setMails([...mails, v]); }}>
+          <small>${t('people.mails_hint')}</small></div>
+        ${d.birthday ? html`<div class="field"><label>${t('people.birthday')}</label>
+          <label class="check"><input type="checkbox" .checked=${d.birthday === 'shown'}
+            @change=${async (e) => { const res = await this.run(() => store.showBirthday(this.name, e.target.checked)); if (res) this.data = { ...this.data, ...res }; }}>
+            <span>${t('people.birthday_show')}</span></label></div>` : nothing}
+        ${store.me.contacts ? html`<div class="field"><label>${t('people.is_contact')}</label>
+          <gtd-contact-pick .value=${d.is_contact || ''} @pick=${(e) => this.setContact(e.detail)}></gtd-contact-pick>
+          <small>${t('people.is_contact_hint')}</small></div>` : nothing}
+      </details>`;
+  }
+
   render() {
     const d = this.data;
     if (!d) return nothing;
@@ -173,6 +220,8 @@ class Person extends View {
         </span>
       </header>
       ${contactCard(d.card)}
+      ${this.calls(d)}
+      ${this.known(d)}
       <p class="hint">${d.talked ? t('people.last_talked', { day: fmtDay(d.talked), ago: fmtAgo(d.talked) }) : t('people.never_talked')}</p>
       ${this.brief ? html`<div class="notice briefing"><label>✦ ${t('people.briefing')}</label>
         <div class="body" .innerHTML=${this.brief.html}></div>

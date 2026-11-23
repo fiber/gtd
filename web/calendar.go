@@ -306,6 +306,9 @@ type calFeedView struct {
 	Error   string     `json:"error,omitempty"`
 	// An uploaded file: what days it covers, so that the user sees when a
 	// year's plan runs out. Open: something in it repeats without an end.
+	// People: on how many appointments the calendar lists who takes part.
+	// A published feed may leave that out.
+	People int    `json:"people"`
 	File   bool   `json:"file,omitempty"`
 	First  string `json:"first,omitempty"` // YYYY-MM-DD
 	Last   string `json:"last,omitempty"`  // the last day it has something on
@@ -330,6 +333,7 @@ func (s *Server) calViews(user string) []calFeedView {
 		}
 		if d.cal != nil {
 			v.Events, v.Unknown, v.Zones = len(d.cal.Events), d.cal.Unknown, d.cal.ZoneWarnings
+			v.People = d.cal.WithPeople()
 		}
 		if d.cal != nil && f.File {
 			if first, last, open, ok := d.cal.Span(loc); ok {
@@ -360,7 +364,7 @@ func (s *Server) calendarFeeds(w http.ResponseWriter, r *http.Request, a actor) 
 		if err := s.calendarFile(r, a.user, feeds, at); err != nil {
 			return err
 		}
-		return reply(w, map[string]any{"feeds": s.calViews(a.user)})
+		return s.replyFeeds(w, a.user)
 	}
 	switch {
 	case r.Method == "GET":
@@ -404,8 +408,19 @@ func (s *Server) calendarFeeds(w http.ResponseWriter, r *http.Request, a actor) 
 			s.st.DeleteUserState(a.user, calFileKey(id))
 		}
 		s.cals.drop(a.user, id)
+		s.dropCalTags(a.user, id)
 	}
-	return reply(w, map[string]any{"feeds": s.calViews(a.user)})
+	return s.replyFeeds(w, a.user)
+}
+
+// replyFeeds answers with the user's calendars, the addresses that are the
+// user's own, and the one gtd would take for theirs.
+func (s *Server) replyFeeds(w http.ResponseWriter, user string) error {
+	mine := s.persons(user).Mine
+	if mine == nil {
+		mine = []string{}
+	}
+	return reply(w, map[string]any{"feeds": s.calViews(user), "mine": mine, "suggest": s.suggestMine(user)})
 }
 
 // calendarFile adds a calendar from an uploaded .ics file, or (at >= 0)
@@ -500,6 +515,28 @@ type dayEvent struct {
 	// (contacts.go). Title is their name; Age is what they turn, if known.
 	Birthday bool `json:"birthday,omitempty"`
 	Age      int  `json:"age,omitempty"`
+
+	// Which appointment this is, for saying something about it: its
+	// calendar, the UID the calendar gave it, and when it starts.
+	Cal     string `json:"cal,omitempty"`
+	UID     string `json:"uid,omitempty"`
+	At      int64  `json:"at,omitempty"`
+	Repeats bool   `json:"repeats,omitempty"`
+	// What the user's work knows about it (appoint.go): who of their people
+	// it is with, how many others, whether it is a small call, the project
+	// it belongs to, and what was made for it.
+	Who          []whoChip `json:"who,omitempty"`
+	Others       int       `json:"others,omitempty"`
+	Small        bool      `json:"small,omitempty"`
+	Listed       bool      `json:"listed,omitempty"` // the calendar lists its participants
+	Project      string    `json:"project,omitempty"`
+	ProjectTitle string    `json:"project_title,omitempty"`
+	Tagged       string    `json:"tagged,omitempty"` // "one" or "series": the user said something about it
+	Named        bool      `json:"named,omitempty"`  // … namely who it is with
+	Prep         string    `json:"prep,omitempty"`   // the action made to prepare for it
+	Notes        string    `json:"notes,omitempty"`  // the note made for it
+
+	people []ical.Participant
 }
 
 // appointments returns what the user's feeds hold in [from, to), in loc:
@@ -517,8 +554,13 @@ func (s *Server) appointments(user string, from, to time.Time, loc *time.Locatio
 			continue
 		}
 		for _, o := range d.cal.Occurrences(from, to, loc) {
+			uid := o.UID
+			if uid == "" {
+				uid = "t:" + o.Summary // a calendar that gives no UID: its title has to do
+			}
 			events = append(events, dayEvent{Start: o.Start.In(loc), End: o.End.In(loc), AllDay: o.AllDay, Title: o.Summary,
-				Location: o.Location, Calendar: f.Name, Free: o.Transparent, Join: o.Join})
+				Location: o.Location, Calendar: f.Name, Free: o.Transparent, Join: o.Join,
+				Cal: f.ID, UID: uid, Repeats: o.Recurring, people: o.People})
 		}
 	}
 	events = append(events, s.birthdays(user, from, to, loc)...)
@@ -632,17 +674,9 @@ func (s *Server) day(w http.ResponseWriter, r *http.Request, a actor) error {
 		if err != nil {
 			return err
 		}
-		people := s.knownPeople(v, a.user)
-		for _, list := range [][]dayEvent{today, tomorrow} {
-			for i := range list {
-				if list[i].Birthday {
-					continue // it names its person already
-				}
-				if at := slices.IndexFunc(people, func(n string) bool { return mentions(list[i].Title, n) }); at >= 0 {
-					list[i].Person = people[at]
-				}
-			}
-		}
+		d := s.dresser(v, a.user)
+		d.dress(today)
+		d.dress(tomorrow)
 	}
 	return reply(w, map[string]any{"date": from.Format(time.DateOnly), "tz": loc.String(), "from": from, "to": next,
 		"feeds": feeds, "stale": stale, "events": today, "tomorrow": tomorrow})
@@ -699,7 +733,7 @@ func (s *Server) weeks(w http.ResponseWriter, r *http.Request, a actor) error {
 			}
 		})
 	}
-	people := s.knownPeople(v, a.user)
+	dress := s.dresser(v, a.user)
 	days := make([]weekDay, 14)
 	feeds, stale := 0, false
 	for i := range days {
@@ -707,14 +741,7 @@ func (s *Server) weeks(w http.ResponseWriter, r *http.Request, a actor) error {
 		date := from.Format(time.DateOnly)
 		events, n, old := s.appointments(a.user, from, from.AddDate(0, 0, 1), loc)
 		feeds, stale = n, stale || old
-		for j := range events {
-			if events[j].Birthday {
-				continue
-			}
-			if at := slices.IndexFunc(people, func(name string) bool { return mentions(events[j].Title, name) }); at >= 0 {
-				events[j].Person = people[at]
-			}
-		}
+		dress.dress(events)
 		if events == nil {
 			events = []dayEvent{}
 		}

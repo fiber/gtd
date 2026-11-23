@@ -3,6 +3,7 @@
 import { store } from './store.js';
 import { t, fmtTime } from './i18n.js';
 import { View, html, nothing, row, meta, go, back, toast, select, contextLabel } from './widgets.js';
+import { whoChips, whenOf, openMade } from './appoint.js';
 
 // tree orders briefs depth-first by parent and returns [brief, depth] pairs.
 function tree(list, rootParent = '') {
@@ -268,6 +269,13 @@ class Plan extends View {
       ${pl.suggested.length ? html`
         <h2>${t('plan.belong_here')}</h2>
         ${pl.suggested.map((n) => row(n, { actions: html`<button @click=${() => this.fileHere(n)}>${t('plan.file_here')}</button>` }))}` : nothing}
+      ${(pl.appointments || []).length ? html`
+        <h2>${t('plan.appointments')}</h2>
+        ${pl.appointments.map((e) => html`<div class="row appointment"><span class="row-main"><span class="title">${e.title || t('day.untitled')}</span>
+          <span class="meta"><span class="ages">${whenOf(e)}</span>${whoChips({ ...e, project: '' })}
+            ${e.join ? html`<a class="chip link join" href=${e.join} target="_blank" rel="noopener">${t('day.join')}</a>` : nothing}</span></span>
+          <span class="row-actions"><button @click=${() => openMade(this, e, false)}>${t(e.prep ? 'appoint.prep_open' : 'appoint.prep')}</button>
+            <button @click=${() => openMade(this, e, true)}>${t(e.notes ? 'appoint.notes_open' : 'appoint.notes')}</button></span></div>`)}` : nothing}
       <h2>${t('plan.notes')}</h2>
       ${pl.notes.map((n) => row(n, { noProject: true }))}
       <button @click=${() => this.newNote()}>${t('note.new')}</button>

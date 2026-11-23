@@ -44,7 +44,7 @@ func sendFile(t *testing.T, c *client, path, name, content string, fields map[st
 	return res.StatusCode, string(data)
 }
 
-const testContacts = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Kim Lee\r\nORG:Example Works\r\nBDAY:1985-11-24\r\n" +
+const testContacts = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Kim Lee\r\nORG:Example Works\r\nBDAY:1985-11-24\r\nREV:2009-03-01T12:00:00Z\r\n" +
 	"TEL;TYPE=CELL:+49 30 0000 0001\r\nTEL;TYPE=WORK:(030) 0000-0002\r\nTEL;TYPE=WORK,FAX:030 0000-0009\r\nEMAIL:kim.lee@example.org\r\n" +
 	"URL:https://example.org/kim\r\nNOTE:secret note about Kim\r\nADR:;;1 Example Street;Town;;00000;Nowhere\r\nEND:VCARD\r\n" +
 	"BEGIN:VCARD\r\nVERSION:3.0\r\nN:;;;;\r\nORG:Firewood Example Ltd.\r\nTEL:+49 30 0000 0005\r\nURL:www.firewood.example.org/order\r\n" +
@@ -55,6 +55,7 @@ const testContacts = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Kim Lee\r\nORG:Example Wo
 
 type cardRes struct {
 	Name, Org, Birthday string
+	Changed             string
 	Links               []struct{ Kind, Label, Note, Href string }
 }
 
@@ -118,8 +119,11 @@ func TestContacts(t *testing.T) {
 	// A person's page carries the card, with the links built here.
 	var person struct{ Card *cardRes }
 	robin.ok("GET", "/api/v1/people/kim%20lee", nil, &person)
-	if person.Card == nil || person.Card.Name != "Kim Lee" || person.Card.Org != "Example Works" || person.Card.Birthday != "1985-11-24" {
+	if person.Card == nil || person.Card.Name != "Kim Lee" || person.Card.Org != "Example Works" || person.Card.Birthday != "1985-11-24" || person.Card.Changed != "2009-03" {
 		t.Fatalf("the person's card: %+v", person.Card)
+	}
+	if l := person.Card.Links; len(l) < 3 || l[0].Note != "cell" || l[1].Note != "work" || l[2].Note != "fax" {
+		t.Errorf("the numbers' order: %+v", l)
 	}
 	got := map[string]string{}
 	for _, l := range person.Card.Links {
@@ -128,6 +132,7 @@ func TestContacts(t *testing.T) {
 	want := map[string]string{
 		"phone +49 30 0000 0001 cell":     "tel:+493000000001",
 		"phone (030) 0000-0002 work":      "tel:03000000002",
+		"phone 030 0000-0009 fax":         "tel:03000000009",
 		"mail kim.lee@example.org ":       "mailto:kim.lee@example.org",
 		"teams_call kim.lee@example.org ": "https://teams.microsoft.com/l/call/0/0?users=kim.lee%40example.org",
 		"teams_chat kim.lee@example.org ": "https://teams.microsoft.com/l/chat/0/0?users=kim.lee%40example.org",
@@ -305,6 +310,38 @@ func TestBirthdays(t *testing.T) {
 	get(robin, "?tz=Europe/Berlin&date=2028-02-29")
 	if len(day.Events) != 2 || day.Events[0].Age != 28 {
 		t.Errorf("the age on a leap day: %+v", day.Events)
+	}
+
+	// A birthday can be muted, by the person's page; it stays muted across a
+	// new upload, and Settings can bring them all back.
+	var extra struct{ Birthday string }
+	robin.ok("GET", "/api/v1/people/Kim%20Lee", nil, &extra)
+	if extra.Birthday != "shown" {
+		t.Errorf("Kim's birthday on the page: %q", extra.Birthday)
+	}
+	robin.ok("PUT", "/api/v1/people/Kim%20Lee/birthday", map[string]bool{"show": false}, &extra)
+	get(robin, "?tz=Europe/Berlin")
+	if extra.Birthday != "muted" || len(day.Events) != 0 {
+		t.Errorf("after muting: %q, %+v", extra.Birthday, day.Events)
+	}
+	var sum struct{ Birthdays, Muted int }
+	sendFile(t, robin, "/api/v1/me/contacts", "all.vcf", testContacts, nil, &sum)
+	get(robin, "?tz=Europe/Berlin")
+	if sum.Muted != 1 || sum.Birthdays != 3 || len(day.Events) != 0 {
+		t.Errorf("after a new upload: %+v, %+v", sum, day.Events)
+	}
+	if code, body := robin.do("PUT", "/api/v1/people/Alex%20Two/birthday", map[string]bool{"show": false}, nil); code != 400 {
+		t.Errorf("muting someone without a birthday: %d %s", code, body)
+	}
+	robin.ok("PUT", "/api/v1/people/Dana%20Roe/birthday", map[string]bool{"show": false}, nil)
+	robin.ok("PUT", "/api/v1/people/Dana%20Roe/birthday", map[string]bool{"show": true}, &extra)
+	if extra.Birthday != "shown" {
+		t.Errorf("shown again: %q", extra.Birthday)
+	}
+	robin.ok("DELETE", "/api/v1/me/contacts/muted", nil, &sum)
+	get(robin, "?tz=Europe/Berlin")
+	if sum.Muted != 0 || len(day.Events) != 1 {
+		t.Errorf("after bringing them back: %+v, %+v", sum, day.Events)
 	}
 
 	// The Calendar page has it on its day.

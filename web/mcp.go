@@ -686,7 +686,7 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 		},
 		{
 			Name:        "list_events",
-			Description: "The appointments in the user's calendars for a span of days (at most 14): the fixed points of a day, read from the calendar feeds the user subscribed to, and the birthdays of the user's contacts (birthday: true, title is the name, turns is the age where known). You can only read them: nothing here creates or changes an appointment. An appointment is a fact of the day, not a task.",
+			Description: "The appointments in the user's calendars for a span of days (at most 14): the fixed points of a day, read from the calendar feeds the user subscribed to, and the birthdays of the user's contacts (birthday: true, title is the name, turns is the age where known). An appointment may say who of the user's people it is with (people), how many others take part, whether it is a small call (up to four people with the user: an occasion to raise something with one of them) and which of the user's projects it belongs to. You can only read them: nothing here creates or changes an appointment. An appointment is a fact of the day, not a task.",
 			Schema: schema(`"from":{"type":"string","description":"The first day, YYYY-MM-DD. Without it, today."},` +
 				`"to":{"type":"string","description":"The last day, YYYY-MM-DD, included. Without it, the first day."},` +
 				`"tz":{"type":"string","description":"The time zone to read days and times in, such as Europe/Berlin. Without it, the zone of the user's browser."}`),
@@ -727,6 +727,9 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 					return nil, fmt.Errorf("%w: list_events covers 1 to %d days", mcp.ErrArgs, calMaxDays)
 				}
 				events, feeds, stale := s.appointments(user, from, to, loc)
+				if v, err := s.st.View(user); err == nil {
+					s.dresser(v, user).dress(events)
+				}
 				type event struct {
 					Start    string `json:"start"` // a day for an all-day appointment, else a moment
 					End      string `json:"end"`
@@ -739,6 +742,13 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 					// of a contact is given to an assistant.
 					Birthday bool `json:"birthday,omitempty"`
 					Turns    int  `json:"turns,omitempty"`
+					// Who of the user's people it is with (names as the user
+					// calls them, never addresses), how many others, whether it
+					// is a small call, and the project the user linked it to.
+					People  []string `json:"people,omitempty"`
+					Others  int      `json:"others,omitempty"`
+					Small   bool     `json:"small_call,omitempty"`
+					Project string   `json:"project,omitempty"`
 				}
 				out := []event{}
 				for _, e := range events {
@@ -747,6 +757,10 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 					if e.Birthday {
 						x.Calendar = "Birthdays"
 					}
+					for _, c := range e.Who {
+						x.People = append(x.People, c.Name)
+					}
+					x.Others, x.Small, x.Project = e.Others, e.Small, e.ProjectTitle
 					if e.AllDay { // the last day it covers, not the midnight after
 						x.Start, x.End = e.Start.Format(time.DateOnly), e.End.AddDate(0, 0, -1).Format(time.DateOnly)
 					}

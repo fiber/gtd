@@ -6,6 +6,7 @@
 import { store } from './store.js';
 import { t, fmtClock } from './i18n.js';
 import { View, html, nothing, privacy } from './widgets.js';
+import { whoChips, editButton } from './appoint.js';
 
 const zone = () => {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; }
@@ -14,7 +15,7 @@ const dateOf = (ymd) => { const [y, m, d] = ymd.split('-').map(Number); return n
 const fmt = (ymd, opts) => new Intl.DateTimeFormat(store.me.lang, opts).format(dateOf(ymd));
 
 class Calendar extends View {
-  static properties = { data: { state: true }, hidden_: { state: true } };
+  static properties = { data: { state: true }, hidden_: { state: true }, editing: { state: true } };
 
   connectedCallback() {
     super.connectedCallback();
@@ -58,9 +59,9 @@ class Calendar extends View {
         <span class="when">${this.when(e, day)}</span>
         ${this.hidden_ ? html`<span class="veiled">${t('day.private')}</span>` : html`
           <span class="title">${e.title || t('day.untitled')}</span>
-          ${e.person ? html`<a class="chip link" href=${'people/' + encodeURIComponent(e.person)}>${e.person}</a>` : nothing}
-          ${e.join ? html`<a class="chip link join" href=${e.join} target="_blank" rel="noopener">${t('day.join')}</a>` : nothing}`}
-        <span class="cal">${e.calendar}</span>
+          <span class="chips-line">${whoChips(e)}
+            ${e.join ? html`<a class="chip link join" href=${e.join} target="_blank" rel="noopener">${t('day.join')}</a>` : nothing}</span>`}
+        <span class="cal">${e.calendar}${this.hidden_ ? nothing : editButton(e, (x) => { this.editing = x; })}</span>
       </li>`;
   }
 
@@ -95,7 +96,9 @@ class Calendar extends View {
             <small>${fmt(w[0].date, { day: 'numeric', month: 'short' })} – ${fmt(w[6].date, { day: 'numeric', month: 'short' })}</small></h2>
           <div class="cal-grid">${w.map((day) => this.day(day, d.today))}</div>
         </section>`)}
-      <p class="hint">${t('calendar.read_only')}</p>`;
+      <p class="hint">${t('calendar.read_only')}</p>
+      ${this.editing ? html`<gtd-appointment .event=${this.editing}
+        @close=${(e) => { this.editing = null; if (e.detail) this.reload(); }}></gtd-appointment>` : nothing}`;
   }
 }
 customElements.define('gtd-calendar', Calendar);

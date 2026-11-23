@@ -161,6 +161,13 @@ With your contacts uploaded (Settings › Contacts), **Today** also says whose b
 it is, and an action can name a contact: its page then has their number, address and
 website one tap away, and for a colleague a Teams call.
 
+An appointment shows who of your people it is with as initials (`MB`), and everyone
+else as a count (`+13`). On a small call, up to four people with you, the chip also
+says how many things you have to raise with that person. The "…" on an appointment
+lets you say whom it is with and which project it belongs to; a project's plan page
+then lists it, with **Prepare** and **Notes**. To let a calendar know your people,
+open the person and pin their mail address under "How calendars know them".
+
 **Today** is the short list to look at first in the morning: what is due or has its
 target today (or is overdue), and what came back today because you deferred it or
 because it repeats. It ignores the three questions above.

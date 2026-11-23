@@ -579,6 +579,9 @@ type Plan struct {
 	Warnings []core.Warning `json:"warnings"`
 	// Suggested are loose notes that might belong to the root project.
 	Suggested []Brief `json:"suggested"`
+	// Appointments of the next two weeks that the viewer linked to the root
+	// project (appoint.go). They are the viewer's own: calendars are per user.
+	Appointments []dayEvent `json:"appointments"`
 }
 
 func plan(st *core.State, root *core.Item, today string) *Plan {
