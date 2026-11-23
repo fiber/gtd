@@ -198,8 +198,9 @@ next comes by: once a minute over SSH, at once over HTTPS (see below).
    can compare with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on work.
 
 From then on home accepts only that host key, and the token lets home do two things
-on work: capture into your inbox, and collect what you sent to `home` there. Links
-are between two servers and one person; nothing is passed on to a third server.
+on work: capture into your inbox, and collect what you sent to `home` there. A link
+is between two servers and two accounts (both yours, or yours and someone else's, see
+below); nothing is passed on to a third server.
 
 **Over HTTPS**, for when SSH is not possible, for example from behind a company
 proxy. Say home can reach `https://work.example/gtd/`:
@@ -223,6 +224,23 @@ then on accepts the code only from home, and only sealed; Settings shows the key
 fingerprint on both sides, so you can compare them. A code that leaks later is of no
 use to anyone else. If home is set up anew (new key), remove the link on work and
 add it again.
+
+**Handing something to someone on another server.** A link does not have to lead to
+your own account. If Dana runs her own gtd, she adds a link on her server (named
+after you) and gives you the code; you add a link on yours, named "Dana". Then:
+
+- On an action's page, **Hand over to Dana** (or pick Dana at Clarify's "Who does
+  it?"). The action stays with you, waiting for Dana, and arrives in her inbox marked
+  "from" you. It is hers to clarify, file and prioritize; you see none of that.
+- What either of you writes in the item's thread is added to the other's copy.
+- When Dana finishes it, drops it, or hands it back with a reason, your copy gets a
+  line in its thread and you are told under "From others". Your action does not
+  change by itself: you decide what happens next.
+
+Only the text of the action, its files, the thread and the outcome travel, over the
+same link as captures and queued the same way. Files in comments, mentions and links
+to other items stay where they are. A server on a version before this takes a
+hand-over as a plain capture and returns nothing; notes for it wait up to 30 days.
 
 A link that this server connects to can be paused in Settings. While paused it makes
 no connection and no check; what you send to it waits until you resume.
