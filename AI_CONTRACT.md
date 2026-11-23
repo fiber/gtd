@@ -97,6 +97,15 @@ Cohesion = mean cosine to the centroid. Clusters with cohesion under 0.45 or few
 Deterministic. Recomputed per sweep session.
 
 ## 3. Generation
+
+**The gate.** Before any item's text goes to a generation backend, `core.Allows` is
+asked with the item's effective tier (SPEC §6.8) and the backend's kind
+(`Provider.Local()`): a cloud backend gets only open items, a local one also
+`local` items, none gets `no_ai` or `private`. A request about one item answers with
+the tier and the reason; a request over many leaves items out and reports
+`skipped`. Titles of restricted projects are not sent along with other items either.
+Embeddings are not behind this gate (they are an index on the server; see README for
+a remote `embed:` service).
 Provider per server (D-25, Q-1): local at work, local or cloud (Gemini, Anthropic) at
 home. Chat-style request with
 JSON-schema-constrained output if the backend supports it, else instruction plus

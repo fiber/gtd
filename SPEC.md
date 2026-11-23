@@ -45,6 +45,7 @@ parent: 01JD…                       # parent project (projects only)
 more_areas: [01JD…]                 # further areas besides `area` (actions, projects, notes; §6.7)
 also_for: [01JD…]                   # actions, notes: other projects it is also for, besides `project` (§6.7)
 builds_on: [01JD…]                  # projects: the projects it builds on (§6.7)
+restrict: ""                        # captures, actions, projects, notes: "" | local | no_ai | private (§6.8)
 context: errands                    # actions only; canonical or personal key (D-06)
 owner: sven
 delegated_by: ""
@@ -405,6 +406,25 @@ to something in the trash cannot be added; one that is trashed later is ignored
 where things are shown and counted, and falls away when the list is next set.
 A repeating action's successor and the steps made from a plan suggestion take the
 areas over (the successor also `also_for`).
+
+### 6.8 What may leave (`core/restrict.go`)
+Four ordered tiers: `""` cloud AI allowed, `local` local AI only, `no_ai` no AI,
+`private` no sharing. An item's **effective tier** is the strictest of its own
+`restrict`; the effective tier of its home project and that project's parents
+(`also_for` and `builds_on` hand nothing down); the tier of the space's protected
+terms if title, body or original mentions one as a whole word, case-insensitively
+(`Space.Terms`, `Space.TermsTier`, default `local`); the space's AI setting as a floor
+(any → open, local → `local`, off → `no_ai`); and `no_ai` for a confidential note.
+`Effective` returns the tier and the reason (own, project, term, space, confidential);
+of equal sources the first in that order is the reason.
+
+`Allows(tier, exit)` is the one gate. Exits: cloud AI (open only), local AI (open,
+`local`), share (everything but `private`). Every place where text leaves asks it per
+item: gtd's AI requests, MCP, hand-over and send to linked servers and agents, moving
+to another space. `core.Locked` (confidential, or effective tier `private`) is the one
+test for the PIN lock. Display, the user's own search, export and snapshots are not
+exits. Privacy mode in the client hides whatever the server flags as `veil` (effective
+tier not open, or confidential).
 
 ### 6.5 Date plausibility (warnings only)
 Child project target later than its parent's target. Action target earlier than any

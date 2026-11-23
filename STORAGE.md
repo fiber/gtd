@@ -140,7 +140,11 @@ silently picked.
   <dir>/spaces/<space>/items/<id>.md          frontmatter + body (SPEC §2); every
                                               item field is in the frontmatter, the
                                               lists `more_areas`, `also_for` and
-                                              `builds_on` (SPEC §6.7) only when set
+                                              `builds_on` (SPEC §6.7) only when set,
+                                              `restrict` (SPEC §6.8) likewise;
+                                              space.yaml carries `terms` and
+                                              `terms_tier`. A token's and a link's
+                                              "local" flag are user state, not exported
   <dir>/spaces/<space>/comments/<itemid>.jsonl
   <dir>/spaces/<space>/ops.jsonl
   <dir>/blobs/<aa>/<sha256>                   referenced blobs only

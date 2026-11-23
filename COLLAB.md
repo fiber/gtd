@@ -102,6 +102,16 @@ Tokens list allowed spaces explicitly. A capture-only token for a cloud AI is th
 recommended way for external assistants to drop follow-ups without reading anything.
 
 ## 7. MCP server (`mcp/`)
+
+What the user restricts for assistants of a token's kind (SPEC §6.8; a token is
+cloud unless marked local) is not left out but redacted: the entry keeps id, kind,
+state, space, dates, time, energy and `restricted: <tier>`, its title is
+`Confidential [REDACTED]`, and text, thread, excerpt, waiting-for name, agenda
+context, another owner's name and a restricted project's title are removed.
+`get_item`/`get_project` return the same entry with a note; `comment` on it is
+refused; `search` and `list_notes` with a query never return it. `capture`, `report`
+and `add_note` are unaffected. A note that is only confidential keeps its earlier
+treatment (title shown, text withheld).
 - Streamable HTTP transport at `/mcp`, bearer token auth, tools filtered by the token's
   scopes.
 - Tools:

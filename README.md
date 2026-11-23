@@ -193,10 +193,78 @@ buttons. The key is stored in the server's database, is never shown again and is
 part of an export, but whoever runs the server can read it there, like everything
 else.
 
-Each space has an AI setting (Settings › AI): **Never**, **Only a model on our own
-machines** (the default) or **Also a cloud model**. Anthropic and Gemini are cloud
-models, so until a space is set to "Also a cloud model", nothing of it is sent
-anywhere and it shows no AI buttons.
+Each space has an AI setting (Settings › What may leave): **Never**, **Only a model
+on our own machines** (the default) or **Also a cloud model**. It is the space's
+default: the least restriction of everything in it. Anthropic and Gemini are cloud
+models, so until a space is set to "Also a cloud model", nothing of it is sent to
+them.
+
+### What may leave: restrictions
+
+A policy that allows cloud AI for work but not for certain information (customer
+details, say) needs the control on the item, not only on the space. Every capture,
+action, project and note has one of four restrictions:
+
+| Restriction | Cloud AI, cloud assistant, cloud agent | AI, assistant or agent on our own machines | A person: their linked server, another space |
+|---|---|---|---|
+| **Cloud AI allowed** | yes | yes | yes |
+| **Local AI only** | no | yes | yes |
+| **No AI** | no | no | yes |
+| **No sharing** | no | no | no: it stays in its space, and behind your PIN |
+
+What holds for an item is the strictest of:
+
+- its own mark (item page › Details › Restriction, or the Restriction field in
+  Clarify);
+- the project it is in, and the projects above that one (not the projects an action
+  also counts for, and not the projects a project builds on);
+- the space's **protected terms** (Settings › What may leave: customer names, domains,
+  contract numbers, comma-separated, at most 200). An item that mentions one as a
+  whole word, upper or lower case, in its title, text or original capture is raised
+  to the tier you choose for the list (Local AI only by default);
+- the space's AI setting, as the default for everything in it;
+- for a confidential note, at least "No AI".
+
+The item's page says which tier holds and why ("Local AI only, because of the project
+Data store").
+
+Every exit asks the same gate, item by item:
+
+- **gtd's own AI buttons**: whether the model is a cloud model or runs on your own
+  machines decides. A request about one item is refused with the reason; a request
+  over many (the inbox, Engage's labels, a project's steps, the review briefing, a
+  person's briefing, Ask) leaves out what is restricted and says how many.
+- **Assistants (MCP)**: a token says where its assistant runs (Settings › Tokens, or
+  `gtd token add -mcp -local`); without that it counts as cloud. What the assistant
+  may not read it gets as an entry titled `Confidential [REDACTED]` with its id,
+  kind, state, dates and the tier, and nothing else: no title, text, thread, name or
+  file. A search never finds such an item, and the assistant cannot comment on it.
+- **Agents**: a link an agent's runner collects from has the same cloud/local setting
+  (Settings › Linked servers). Handing over to it, by the button or by "Waiting for:
+  <agent>", is refused before anything changes.
+- **People**: sending or handing over to a person's server and moving into another
+  space are refused only for "No sharing".
+
+"No sharing" also means PIN-locked, exactly like a confidential note: text, files and
+thread open only in a browser unlocked with your PIN, and behind the lock the
+restriction cannot be lowered. The Confidential tick box on a note remains the way to
+get the lock without restricting sharing.
+
+With the **Privacy** switch in the title bar on, everything that is not "Cloud AI
+allowed", and every confidential note, shows as "Confidential [REDACTED]" in lists and
+on its own page. That is for sharing your screen: display only, no PIN, the data is
+still in the browser.
+
+Be clear about what this is. **It is mechanical: it cannot judge content.** An item
+nobody marked, in an open project, that mentions no listed term, in a space set to
+"Also a cloud model", goes out. Nothing changes for what stays on your server: your
+own lists and search, export, snapshots and the similarity index. If `embed:` points
+at a remote service, texts are sent there for indexing whatever their restriction
+(only "No sharing" and confidential items are indexed by title alone); use a local
+embedding model if that matters. Tokens and agent links that existed before count as
+cloud until you say otherwise, and since spaces default to "Only a model on our own
+machines", such an assistant sees redacted entries until the token is marked as local
+or the space is opened.
 
 ### Calendars
 
