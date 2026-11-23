@@ -79,13 +79,15 @@ func TestHandOver(t *testing.T) {
 	type stepRes struct {
 		Session string
 		Step    struct {
-			Key     string
-			Options []struct{ Value, Label, Text string }
+			Key    string
+			Fields []struct {
+				Key     string
+				Options []struct{ Value, Label, Text string }
+			}
 		}
 		Done bool
 	}
-	// clarify answers Clarify's questions for a capture, one choice (and its
-	// values) per step.
+	// clarify answers Clarify's panel for a capture: a choice and the values.
 	clarify := func(c *client, id string, answers ...map[string]any) stepRes {
 		t.Helper()
 		var st stepRes
@@ -103,18 +105,19 @@ func TestHandOver(t *testing.T) {
 	var cap struct{ ID string }
 	h.ok("POST", "/api/v1/capture", map[string]any{"text": "lease for the office"}, &cap)
 	lease := cap.ID
-	st := clarify(h, lease,
-		map[string]any{"choice": "action", "values": map[string]string{"title": "lease for the office"}},
-		map[string]any{"choice": "continue", "values": map[string]string{"action": "Renew the lease for the office"}},
-		map[string]any{"choice": "no"})
-	if st.Step.Key != "who" || !slices.ContainsFunc(st.Step.Options, func(o struct{ Value, Label, Text string }) bool {
-		return o.Value == "link:work" && o.Label == "clarify.opt.hand_over" && o.Text == "work"
-	}) {
-		t.Fatalf("Who? does not offer the linked server: %+v", st.Step)
+	st := clarify(h, lease)
+	offered := false
+	for _, f := range st.Step.Fields {
+		offered = offered || f.Key == "who" && slices.ContainsFunc(f.Options, func(o struct{ Value, Label, Text string }) bool {
+			return o.Value == "link:work" && o.Label == "clarify.opt.hand_over" && o.Text == "work"
+		})
+	}
+	if st.Step.Key != "clarify" || !offered {
+		t.Fatalf("Who does not offer the linked server: %+v", st.Step)
 	}
 	var done stepRes
-	h.ok("POST", "/api/v1/wizard/clarify/"+st.Session+"/step", map[string]any{"choice": "link:work"}, &done)
-	h.ok("POST", "/api/v1/wizard/clarify/"+st.Session+"/step", map[string]any{"choice": "continue"}, &done)
+	h.ok("POST", "/api/v1/wizard/clarify/"+st.Session+"/step", map[string]any{"choice": "apply",
+		"values": map[string]string{"title": "Renew the lease for the office", "who": "link:work"}}, &done)
 	if !done.Done {
 		t.Fatalf("Clarify did not finish: %+v", done)
 	}
@@ -170,10 +173,7 @@ func TestHandOver(t *testing.T) {
 	}
 
 	// ---- the copy is organized there; only its outcome comes back ----
-	clarify(w, copyID,
-		map[string]any{"choice": "action", "values": map[string]string{"title": "Call the landlord about the lease"}},
-		map[string]any{"choice": "continue", "values": map[string]string{"action": "Call the landlord about the lease"}},
-		map[string]any{"choice": "no"}, map[string]any{"choice": "me"}, map[string]any{"choice": "continue"})
+	clarify(w, copyID, map[string]any{"choice": "apply", "values": map[string]string{"title": "Call the landlord about the lease"}})
 	if iv := item(w, copyID); iv.Kind != core.KindAction || iv.State != core.StNext || iv.FromLink != "home" {
 		t.Fatalf("the copy after Clarify: %s %s from %q", iv.Kind, iv.State, iv.FromLink)
 	}

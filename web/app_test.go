@@ -409,7 +409,7 @@ func TestGTDLoopOverHTTP(t *testing.T) {
 	}
 	var w stepRes
 	c.ok("POST", "/api/v1/wizard/clarify/start", map[string]string{}, &w)
-	if w.Item != cap.ID || w.Step.Key != "what" {
+	if w.Item != cap.ID || w.Step.Key != "clarify" || w.Step.Type != "panel" {
 		t.Fatalf("start = %+v", w)
 	}
 	session := w.Session
@@ -424,30 +424,34 @@ func TestGTDLoopOverHTTP(t *testing.T) {
 		return r
 	}
 	// A rejected answer names the field and an i18n key, and keeps the step.
-	if code, body := c.do("POST", "/api/v1/wizard/clarify/"+session+"/step", map[string]any{"choice": "action", "values": map[string]string{"title": ""}}, nil); code != 400 || !strings.Contains(body, `"err.required"`) || !strings.Contains(body, `"field":"title"`) {
+	if code, body := c.do("POST", "/api/v1/wizard/clarify/"+session+"/step", map[string]any{"choice": "apply", "values": map[string]string{"title": ""}}, nil); code != 400 || !strings.Contains(body, `"err.required"`) || !strings.Contains(body, `"field":"title"`) {
 		t.Fatalf("empty title: %d %s", code, body)
 	}
 	// Another user cannot answer in this session.
-	if code, _ := s.login("dana").do("POST", "/api/v1/wizard/clarify/"+session+"/step", map[string]any{"choice": "continue"}, nil); code != 404 {
+	if code, _ := s.login("dana").do("POST", "/api/v1/wizard/clarify/"+session+"/step", map[string]any{"choice": "apply"}, nil); code != 404 {
 		t.Errorf("foreign wizard session: %d", code)
 	}
-	// robin has a shared space; untouched, the capture stays private and
-	// Clarify goes straight on.
-	if r := answer("project", "title", "Engine survives resets", "body", "notes"); r.Step.Key != "project" {
-		t.Fatalf("the first screen did not lead to the project step: %+v", r)
+	// It is one screen. Saying that it is a project redraws the panel with
+	// the project's fields and decides nothing; so does one more step.
+	project := []string{"kind", "project", "title", "Engine survives resets", "body", "notes", "action", "Ask Dana", "context", "calls"}
+	has := func(r stepRes, option string) bool {
+		return slices.ContainsFunc(r.Step.Options, func(o struct{ Value string }) bool { return o.Value == option })
 	}
-	if r := answer("continue", "title", "Engine survives resets"); r.Step.Key != "action" {
-		t.Fatalf("after project: %+v", r)
+	if has(w, "add") {
+		t.Errorf("a single action offers another step: %+v", w.Step.Options)
 	}
-	answer("continue", "action", "Ask Dana")
-	answer("no")
-	answer("me")
-	answer("continue", "context", "calls")
-	r := answer("finish", "title", "Implement it")
+	if r := answer("change", project...); r.Done || r.Step.Key != "clarify" || !has(r, "add") {
+		t.Fatalf("the panel for a project: %+v", r)
+	}
+	if r := answer("add", append(project, "followup", "Implement it")...); r.Done || r.Step.Key != "clarify" {
+		t.Fatalf("another step: %+v", r)
+	}
+	// robin has a shared space; untouched, the capture stays private.
+	r := answer("apply", project...)
 	if !r.Done || len(r.Ops) < 4 {
 		t.Fatalf("finish: %+v", r)
 	}
-	if code, _ := c.do("POST", "/api/v1/wizard/clarify/"+session+"/step", map[string]any{"choice": "finish"}, nil); code != 404 {
+	if code, _ := c.do("POST", "/api/v1/wizard/clarify/"+session+"/step", map[string]any{"choice": "apply"}, nil); code != 404 {
 		t.Errorf("a finished session still answers: %d", code)
 	}
 	c.ok("POST", "/api/v1/wizard/clarify/start", map[string]string{}, &w)
@@ -642,7 +646,7 @@ func TestClarifyIntoSharedSpace(t *testing.T) {
 	s := newSite(t)
 	robin, dana, jo := s.login("robin"), s.login("dana"), s.login("jo")
 	project := dana.create("net", map[string]any{"kind": "project", "title": "Shared project"})
-	robin.create("robin", map[string]any{"kind": "project", "title": "Private project"})
+	private := robin.create("robin", map[string]any{"kind": "project", "title": "Private project"})
 	var cap struct{ ID string }
 	robin.ok("POST", "/api/v1/capture", map[string]any{"text": "ask about the shared thing\nwith a second line"}, &cap)
 
@@ -670,29 +674,47 @@ func TestClarifyIntoSharedSpace(t *testing.T) {
 		code, _ := c.do("POST", "/api/v1/wizard/clarify/"+w.Session+"/step", map[string]any{"choice": choice, "values": values}, &r)
 		return code, r
 	}
-	space := w.Step.Fields[len(w.Step.Fields)-1]
-	if w.Step.Key != "what" || space.Key != "space" || len(space.Options) != 2 || space.Options[0].Value != "robin" || space.Options[1].Text != "NET · Dana, Robin" {
-		t.Fatalf("first screen: %+v", w.Step)
+	field := func(r res, key string) (out struct {
+		Key     string
+		Options []struct{ Value, Text string }
+	}) {
+		for _, f := range r.Step.Fields {
+			if f.Key == key {
+				out = f
+			}
+		}
+		return out
 	}
-	// A space the user is not in is not a choice.
-	if code, _ := answer(robin, "project", "title", "Ask about the shared thing", "space", "jo"); code != 400 {
-		t.Errorf("choosing someone else's space: %d", code)
+	projects := func(r res) (offered []string) {
+		for _, o := range field(r, "project").Options {
+			offered = append(offered, o.Text)
+		}
+		return offered
 	}
-	_, r := answer(robin, "project", "title", "Ask about the shared thing", "space", "net")
-	// The project step now offers the shared space's projects, not the private ones.
-	var offered []string
-	for _, o := range r.Step.Fields[0].Options {
-		offered = append(offered, o.Text)
+	space := field(w, "space")
+	if w.Step.Key != "clarify" || len(space.Options) != 2 || space.Options[0].Value != "robin" || space.Options[1].Text != "NET · Dana, Robin" {
+		t.Fatalf("the panel: %+v", w.Step)
 	}
-	if r.Step.Key != "project" || !slices.Contains(offered, "Shared project") || slices.Contains(offered, "Private project") {
-		t.Fatalf("project step after choosing net: %s %v", r.Step.Key, offered)
+	// A space the user is not in is not a choice, to look at or to move to.
+	for _, choice := range []string{"change", "apply"} {
+		if code, _ := answer(robin, choice, "kind", "project", "title", "Ask about the shared thing", "space", "jo"); code != 400 && code != 404 {
+			t.Errorf("%s with someone else's space: %d", choice, code)
+		}
 	}
-	answer(robin, "continue", "project", project)
-	answer(robin, "continue", "action", "Ask Dana about the shared thing")
-	answer(robin, "no")
-	answer(robin, "me")
-	answer(robin, "continue")
-	_, r = answer(robin, "finish")
+	// In the private space the panel offers the private projects; with the
+	// shared space chosen, the shared space's and not the private ones.
+	if _, r := answer(robin, "change", "kind", "project", "space", "robin"); !slices.Contains(projects(r), "Private project") || slices.Contains(projects(r), "Shared project") {
+		t.Fatalf("projects while it stays private: %v", projects(r))
+	}
+	_, r := answer(robin, "change", "kind", "project", "title", "Ask about the shared thing", "space", "net")
+	if r.Step.Key != "clarify" || !slices.Contains(projects(r), "Shared project") || slices.Contains(projects(r), "Private project") {
+		t.Fatalf("projects after choosing net: %s %v", r.Step.Key, projects(r))
+	}
+	// A private project is no choice for what moves to the shared space.
+	if code, _ := answer(robin, "apply", "kind", "project", "project", private, "title", "Ask Dana about the shared thing", "space", "net"); code != 400 {
+		t.Errorf("a private project for a shared action: %d", code)
+	}
+	_, r = answer(robin, "apply", "kind", "project", "project", project, "title", "Ask Dana about the shared thing", "space", "net")
 	if !r.Done || len(r.Ops) < 2 || r.Ops[0].Type != core.OpMove || r.Ops[0].Space != "net" {
 		t.Fatalf("finish: %+v", r)
 	}
@@ -755,8 +777,11 @@ func TestDelegationOverHTTP(t *testing.T) {
 	type res struct {
 		Session string
 		Step    struct {
-			Key     string
-			Options []struct{ Value, Text, Label string }
+			Key    string
+			Fields []struct {
+				Key     string
+				Options []struct{ Value, Text, Label string }
+			}
 		}
 		Done bool
 	}
@@ -771,21 +796,26 @@ func TestDelegationOverHTTP(t *testing.T) {
 		code, _ := robin.do("POST", "/api/v1/wizard/clarify/"+w.Session+"/step", map[string]any{"choice": choice, "values": values}, &r)
 		return code, r
 	}
-	answer("action", "title", "Export fails for files over 2 GB", "space", "net")
-	answer("continue", "action", "Fix the export of files over 2 GB")
-	_, r := answer("no")
+	// With the shared space chosen, "Who" offers its other members.
+	_, r := answer("change", "title", "Fix the export of files over 2 GB", "space", "net")
 	var who []string
-	for _, o := range r.Step.Options {
-		who = append(who, o.Value+"="+o.Text+o.Label)
+	for _, f := range r.Step.Fields {
+		if f.Key == "who" {
+			for _, o := range f.Options {
+				who = append(who, o.Value+"="+o.Text+o.Label)
+			}
+		}
 	}
-	if r.Step.Key != "who" || !slices.Equal(who, []string{"me=clarify.opt.me", "member:dana=Dana", "person=clarify.opt.person"}) {
-		t.Fatalf("who step: %s %v", r.Step.Key, who)
+	if r.Step.Key != "clarify" || !slices.Equal(who, []string{"me=clarify.opt.me", "member:dana=Dana", "person=clarify.opt.person"}) {
+		t.Fatalf("who: %s %v", r.Step.Key, who)
 	}
-	if code, _ := answer("member:jo"); code != 400 {
+	if code, _ := answer("apply", "title", "Fix the export of files over 2 GB", "space", "net", "who", "member:jo"); code != 400 {
 		t.Errorf("delegating to someone outside the space: %d", code)
 	}
-	answer("member:dana")
-	if _, r := answer("continue", "target", "2026-11-30"); !r.Done {
+	if code, _ := answer("apply", "title", "Fix the export of files over 2 GB", "space", "robin", "who", "member:dana"); code != 400 {
+		t.Errorf("delegating what stays private: %d", code)
+	}
+	if _, r := answer("apply", "title", "Fix the export of files over 2 GB", "space", "net", "who", "member:dana", "target", "2026-11-30"); !r.Done {
 		t.Fatalf("not done: %+v", r)
 	}
 
@@ -1482,6 +1512,25 @@ func TestCaptureForSpace(t *testing.T) {
 	}
 	if got := space(cap.ID); got != "net" {
 		t.Errorf("Clarify proposes space %q, want net", got)
+	}
+	// The panel opens on that space: its members are offered at once.
+	var hinted struct {
+		Step struct {
+			Fields []struct {
+				Key     string
+				Options []struct{ Value string }
+			}
+		}
+	}
+	robin.ok("POST", "/api/v1/wizard/clarify/start", map[string]string{"item": cap.ID}, &hinted)
+	member := false
+	for _, f := range hinted.Step.Fields {
+		for _, o := range f.Options {
+			member = member || f.Key == "who" && o.Value == "member:dana"
+		}
+	}
+	if !member {
+		t.Errorf("the panel for a capture meant for net does not offer its members: %+v", hinted.Step.Fields)
 	}
 	robin.ok("POST", "/api/v1/capture", map[string]any{"text": "a private thought"}, &cap)
 	if got := space(cap.ID); got != "robin" {

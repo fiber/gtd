@@ -8,7 +8,7 @@ import { View, html, nothing, chips, dateField, select, go } from './widgets.js'
 class Wizard extends View {
   static properties = {
     kind: {}, item: {}, cancel: {}, skip: { type: Number }, step: { state: true }, values: { state: true }, error: { state: true },
-    left: { state: true }, busy: { state: true },
+    busy: { state: true },
   };
 
   connectedCallback() {
@@ -29,7 +29,6 @@ class Wizard extends View {
   }
   disconnectedCallback() {
     super.disconnectedCallback();
-    clearInterval(this._timer);
     document.removeEventListener('keydown', this._keys);
   }
 
@@ -46,32 +45,50 @@ class Wizard extends View {
     this.show(res.step);
   }
 
-  show(step) {
+  // show draws a step. With typed (the values before a redraw of the same
+  // step), what the user typed meanwhile stays; what the server decides, the
+  // choices of live fields and what they bring along, is taken from the step.
+  show(step, typed) {
     this.step = step;
     this.error = null;
-    this.values = Object.fromEntries((step.fields || []).map((f) => [f.key, f.value || '']));
-    clearInterval(this._timer);
-    this.left = step.data?.timer || 0;
-    if (this.left) {
-      this._timer = setInterval(() => { if (this.left > 0) this.left -= 1; }, 1000);
-    }
+    this.values = Object.fromEntries((step.fields || []).map((f) => [f.key,
+      typed && !f.live && ['text', 'textarea'].includes(f.type) && f.key in typed ? typed[f.key] : f.value || '']));
+    this._focus = !typed;
   }
 
   updated(changed) {
-    if (changed.has('step') && this.step) this.querySelector('input[type=text], textarea')?.focus();
+    if (changed.has('step') && this.step && this._focus) this.querySelector('input[type=text], textarea')?.focus();
   }
 
   set(key, value) {
     this.values = { ...this.values, [key]: value };
+    if ((this.step.fields || []).find((f) => f.key === key)?.live) this.redraw();
+  }
+
+  // A live field changed: other fields depend on it. The server says what
+  // the step looks like with the values so far. One request after the other,
+  // and an answer waits for the last one.
+  redraw() {
+    const session = this.session;
+    this._redraw = (this._redraw || Promise.resolve()).then(async () => {
+      if (session !== this.session || !this.step) return;
+      try {
+        const res = await store.wizardStep(this.kind, session, { choice: 'change', values: this.values });
+        if (session === this.session && res.step) this.show(res.step, this.values);
+      } catch (e) {
+        this.error = { field: e.field, text: t(e.message) };
+      }
+    });
+    return this._redraw;
   }
 
   async answer(choice) {
     if (this.busy) return;
     this.busy = true;
+    await this._redraw;
     try {
       const res = await store.wizardStep(this.kind, this.session, { choice, values: this.values });
       if (res.done) {
-        clearInterval(this._timer);
         this.step = null;
         this.dispatchEvent(new CustomEvent('finished', { detail: res }));
       } else {
@@ -116,7 +133,7 @@ class Wizard extends View {
           @input=${(e) => this.set(f.key, e.target.value)}>`;
     }
     return html`
-      <div class="field ${this.error?.field === f.key ? 'invalid' : ''}" data-key=${f.key}>
+      <div class="field ${this.error?.field === f.key ? 'invalid' : ''}" data-key=${f.key} data-type=${f.type}>
         <label>${t(f.label)}${f.required ? ' *' : ''}</label>
         ${f.suggest?.length ? html`<div class="suggest"><span>${t('wizard.suggested')}</span>
           ${chips(f.suggest, v, (x) => this.set(f.key, x === v ? '' : x))}</div>` : nothing}
@@ -127,10 +144,9 @@ class Wizard extends View {
   }
 
   // What the step shows besides the question: the original capture, its
-  // attachments, what was already done, the plan so far, the timer.
+  // attachments, what was already done, the plan so far.
   data(d) {
     if (!d) return nothing;
-    const clock = `${Math.floor(this.left / 60)}:${String(this.left % 60).padStart(2, '0')}`;
     return html`
       ${d.original ? html`<pre class="original">${d.original}</pre>` : nothing}
       ${d.similar ? html`<div class="similar"><label>${t('wizard.similar')}</label>
@@ -156,7 +172,6 @@ class Wizard extends View {
           <span class="meta"><span class="chip">${t('areas.projects', { n: x.projects })}</span>
             ${x.projects ? nothing : html`<span class="chip stuck">${t('areas.no_projects')}</span>`}</span></a>`)}</div>` : nothing}
       ${d.links ? html`<p class="facts">${d.links.map((l) => html`<a class="button" href=${l.href}>${t(l.label)}</a> `)}</p>` : nothing}
-      ${d.timer ? html`<p class="timer ${this.left === 0 ? 'over' : ''}">${clock}</p>` : nothing}
       ${d.done ? html`<ul class="donelist">${d.done.map((x) => html`<li>✓ ${x}</li>`)}</ul>` : nothing}
       ${d.after ? html`<ol class="afterlist">${d.after.map((x) => html`<li>${x}</li>`)}</ol>` : nothing}
       ${d.people ? html`<datalist id="wizard-people">${d.people.map((p) => html`<option value=${p}></option>`)}</datalist>` : nothing}`;
@@ -165,29 +180,40 @@ class Wizard extends View {
   render() {
     const s = this.step;
     if (!s) return nothing;
+    // A panel is a form beside what it is about: the subject's data on one
+    // side, the fields and buttons on the other (below it on a narrow screen).
+    const panel = s.type === 'panel';
+    const form = s.type !== 'choice';
+    const d = s.data || {};
+    const subject = s.subject ? html`<p class="subject">${d.item
+      ? html`<a href=${'i/' + d.item} target="_blank" rel="noopener">${s.subject}</a>` : s.subject}
+      ${d.left > 1 ? html`<small> · ${t('review.left', { n: d.left - 1 })}</small>` : nothing}</p>` : nothing;
+    const about = { original: d.original, similar: d.similar, attachments: d.attachments };
     return html`
       <form class="wizard step-${s.type}" data-step=${s.key} @submit=${(e) => { e.preventDefault(); this.answer(s.options[0].value); }}>
-        <div class="frame-head"><span>${t('wizard.title.' + this.kind)}</span><span>${s.data?.total ? t('wizard.progress', { index: s.data.index, total: s.data.total })
-          : s.data?.phases ? t('wizard.progress', { index: s.data.phase, total: s.data.phases }) : ''}</span></div>
-        ${s.data?.phases ? html`<div class="progressbar"><span style=${`width:${Math.round((100 * (s.data.phase - 1)) / s.data.phases)}%`}></span></div>` : nothing}
+        <div class="frame-head"><span>${t('wizard.title.' + this.kind)}</span><span>${d.total ? t('wizard.progress', { index: d.index, total: d.total })
+          : d.phases ? t('wizard.progress', { index: d.phase, total: d.phases }) : ''}</span></div>
+        ${d.phases ? html`<div class="progressbar"><span style=${`width:${Math.round((100 * (d.phase - 1)) / d.phases)}%`}></span></div>` : nothing}
         <div class="frame-body">
+        ${panel ? html`<div class="about">${d.original ? nothing : subject}${this.data(about)}</div>` : nothing}
+        <div class="answer">
         <h1>${t(s.question)}</h1>
-        ${s.subject ? html`<p class="subject">${s.data?.item
-          ? html`<a href=${'i/' + s.data.item} target="_blank" rel="noopener">${s.subject}</a>` : s.subject}
-          ${s.data?.left > 1 ? html`<small> · ${t('review.left', { n: s.data.left - 1 })}</small>` : nothing}</p>` : nothing}
-        ${this.data(s.data)}
-        ${(s.fields || []).map((f) => this.field(f))}
+        ${panel ? nothing : subject}
+        ${this.data(panel ? { done: d.done, people: d.people } : s.data)}
+        <div class="fields">${(s.fields || []).map((f) => this.field(f))}</div>
+        ${panel ? this.data({ after: d.after }) : nothing}
         ${this.error && !s.fields?.some((f) => f.key === this.error.field) ? html`<p class="error">${this.error.text}</p>` : nothing}
-        <div class="buttons ${s.type}">
+        <div class="buttons ${form ? 'form' : 'choice'}">
           ${s.options.map((o, i) => html`
-            <button type=${s.type === 'form' && i === 0 ? 'submit' : 'button'} ?disabled=${this.busy} data-value=${o.value}
+            <button type=${form && i === 0 ? 'submit' : 'button'} ?disabled=${this.busy} data-value=${o.value}
               class=${(s.preselect ? o.value === s.preselect : i === 0) ? 'primary' : ''}
               title=${s.options.length > 1 && i < 9 ? t('wizard.key', { n: i + 1 }) : nothing}
-              @click=${s.type === 'form' && i === 0 ? null : () => this.answer(o.value)}>${label(o)}</button>`)}
+              @click=${form && i === 0 ? null : () => this.answer(o.value)}>${label(o)}</button>`)}
         </div>
         ${this.cancel ? html`<p class="leave">
           ${s.key !== this.first ? html`<button type="button" class="quiet" @click=${() => this.start()}>${t('wizard.restart')}</button>` : nothing}
           <a class="button quiet" href=${this.cancel}>${t('wizard.cancel')}</a></p>` : nothing}
+        </div>
         </div>
       </form>`;
   }
