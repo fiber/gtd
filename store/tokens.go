@@ -33,12 +33,15 @@ const (
 
 // Token is a stored API token. The secret is not in it.
 type Token struct {
-	ID       string    `json:"id"`
-	Label    string    `json:"label,omitempty"`
-	Link     string    `json:"link,omitempty"` // the linked server this token is for
-	Peer     string    `json:"peer,omitempty"` // the sealing key of the server that uses it, once seen
-	Hash     string    `json:"hash"`
-	Scopes   []string  `json:"scopes"`
+	ID     string   `json:"id"`
+	Label  string   `json:"label,omitempty"`
+	Link   string   `json:"link,omitempty"` // the linked server this token is for
+	Peer   string   `json:"peer,omitempty"` // the sealing key of the server that uses it, once seen
+	Hash   string   `json:"hash"`
+	Scopes []string `json:"scopes"`
+	// Local: the assistant that uses this token runs on our own machines.
+	// Without it, it counts as a cloud assistant (core/restrict.go).
+	Local    bool      `json:"local,omitempty"`
 	Created  time.Time `json:"created"`
 	LastUsed time.Time `json:"last_used,omitzero"`
 }
@@ -102,6 +105,20 @@ func (s *Store) PinToken(user, id, peer string) (string, error) {
 	}
 	t.Peer = peer
 	return peer, s.db.Set(key, mustJSON(t), pebble.Sync)
+}
+
+// SetTokenLocal says whether the assistant using a token runs on our own
+// machines.
+func (s *Store) SetTokenLocal(user, id string, local bool) (Token, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var t Token
+	key := []byte(tokenPrefix(user) + id)
+	if err := getJSON(s.db, key, &t); err != nil {
+		return t, fmt.Errorf("%w: token %s of user %q", core.ErrNotFound, id, user)
+	}
+	t.Local = local
+	return t, s.db.Set(key, mustJSON(t), pebble.Sync)
 }
 
 // DeleteToken revokes a token.

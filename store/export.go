@@ -80,6 +80,7 @@ type itemFM struct {
 	DerivedFrom  []string          `yaml:"derived_from,omitempty" json:"derived_from,omitempty"`
 	Generated    bool              `yaml:"generated,omitempty" json:"generated,omitempty"`
 	Confidential bool              `yaml:"confidential,omitempty" json:"confidential,omitempty"`
+	Restrict     string            `yaml:"restrict,omitempty" json:"restrict,omitempty"`
 	Conflict     any               `yaml:"conflict,omitempty" json:"conflict,omitempty"`
 	Imported     map[string]any    `yaml:"imported,omitempty" json:"imported,omitempty"`
 }
@@ -92,7 +93,7 @@ var fmOrder = func() map[string]int {
 	keys := strings.Fields(`id space kind title state rev created updated updated_by original source ai_generated
 		area project parent more_areas also_for builds_on context owner delegated_by waiting_on contact blocked_by
 		defer_until target due energy time repeat
-		template fields attachments derived_from generated confidential conflict imported
+		template fields attachments derived_from generated confidential restrict conflict imported
 		via ref by sha256 name mime size`)
 	m := map[string]int{}
 	for i, k := range keys {
@@ -208,6 +209,8 @@ type spaceYAML struct {
 	People    []string        `yaml:"people,omitempty"`
 	Contexts  []string        `yaml:"contexts,omitempty"`
 	AI        string          `yaml:"ai,omitempty"`
+	Terms     []string        `yaml:"terms,omitempty"`
+	TermsTier string          `yaml:"terms_tier,omitempty"`
 	Templates []core.Template `yaml:"templates,omitempty"`
 }
 
@@ -315,7 +318,7 @@ func exportSpace(snap pebble.Reader, rec *core.Space, put func(string, []byte) e
 	ms := ManifestSpace{ID: rec.ID}
 	dir := "spaces/" + rec.ID + "/"
 	y, err := yaml.Marshal(spaceYAML{ID: rec.ID, Name: rec.Name, Kind: rec.Kind,
-		Created: rec.Created.Format(time.RFC3339Nano), Members: rec.Members, People: rec.People, Contexts: rec.Contexts, AI: rec.AI, Templates: rec.Templates})
+		Created: rec.Created.Format(time.RFC3339Nano), Members: rec.Members, People: rec.People, Contexts: rec.Contexts, AI: rec.AI, Terms: rec.Terms, TermsTier: rec.TermsTier, Templates: rec.Templates})
 	if err != nil {
 		return ms, err
 	}

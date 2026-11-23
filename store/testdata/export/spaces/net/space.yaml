@@ -7,6 +7,10 @@ members:
     - robin
 people:
     - Kim
+terms:
+    - Northwind
+    - NW-4711
+terms_tier: no_ai
 templates:
     - key: edge_hypothesis
       kind: project

@@ -172,8 +172,15 @@ func fixture(t testing.TB, dir string) *Store {
 		createOp(core.Item{ID: shared, Kind: core.KindAction, Title: "Check the import", Project: found, AlsoFor: []string{proj},
 			Owner: "robin", Area: area2, MoreAreas: []string{area}, Contact: "Kim Example"}),
 		createOp(core.Item{ID: secret, Kind: core.KindNote, Title: "Kept to myself", Body: "not for lists\n", Confidential: true}),
-		createOp(core.Item{ID: both, Kind: core.KindNote, State: core.StFiled, Title: "How the import works", Body: "for both projects\n", Project: found, AlsoFor: []string{proj}}),
+		createOp(core.Item{ID: both, Kind: core.KindNote, State: core.StFiled, Title: "How the import works", Body: "for both projects\n", Project: found, AlsoFor: []string{proj}, Restrict: core.RestrictNoAI}),
 	))
+	// What may leave (core/restrict.go): an item's own mark, and the
+	// space's protected terms with the tier they raise to.
+	must(robin.Apply("net", patchOp(must(robin.Item("net", shared)), "restrict", core.RestrictPrivate)))
+	check0(s.UpdateSpace("net", func(sp *core.Space) error {
+		sp.Terms, sp.TermsTier = []string{"Northwind", "NW-4711"}, core.RestrictNoAI
+		return nil
+	}))
 	must(robin.Apply("net", patchOp(must(robin.Item("net", proj)), "builds_on", []string{found})))
 	return s
 }
