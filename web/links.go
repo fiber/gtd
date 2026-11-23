@@ -29,9 +29,10 @@ import (
 
 // Linked servers (Q-9). A user links their account on another gtd server, and
 // Clarify can then send a capture to that server's inbox instead of keeping it.
-// Only captures travel, only on the user's tap, and only into the user's own
-// inbox on the other side. Nothing is shared, synced or passed on to a third
-// server.
+// Captures travel, only on the user's tap, and only into the inbox of the
+// account the link belongs to on the other side. An action can also be handed
+// over that way and then keeps a thread with its copy (handover.go). Nothing
+// is shared, synced or passed on to a third server.
 //
 // The channel is SSH. Servers are not assumed to reach each other both ways:
 // a link is dialed by one side only.
@@ -70,6 +71,7 @@ func (l Link) active() bool { return l.dials() && !l.Off }
 type outEntry struct {
 	Link string `json:"link"`
 	Item string `json:"item"`
+	Hand bool   `json:"hand,omitempty"` // handed over: the item stays here, waiting (handover.go)
 }
 
 const defaultTarget = "127.0.0.1:8640"
@@ -218,8 +220,14 @@ func (s *Server) links(w http.ResponseWriter, r *http.Request, a actor) error {
 				}
 			}
 		}
+		s.linkMu.Lock()
 		out := slices.DeleteFunc(s.outbox(a.user), func(e outEntry) bool { return e.Link == name })
-		if err := s.st.PutUserState(a.user, "outbox", out); err != nil {
+		err := s.st.PutUserState(a.user, "outbox", out)
+		if err == nil {
+			err = s.st.PutUserState(a.user, "outnotes", slices.DeleteFunc(s.outNotes(a.user), func(n linkNote) bool { return n.Link == name }))
+		}
+		s.linkMu.Unlock()
+		if err != nil {
 			return err
 		}
 	}
@@ -269,6 +277,7 @@ type outItem struct {
 	ID          string            `json:"id"`
 	Text        string            `json:"text"`
 	Attachments []core.Attachment `json:"attachments,omitempty"`
+	Hand        bool              `json:"hand,omitempty"` // handed over: the sender waits for it
 }
 
 // outboxFor answers a linked server (actor.link): what waits for it, one
@@ -282,11 +291,14 @@ func (s *Server) outboxFor(w http.ResponseWriter, r *http.Request, a actor) erro
 		return err
 	}
 	waiting := s.outbox(a.user)
+	is := func(id string) func(outEntry) bool {
+		return func(e outEntry) bool { return e.Link == a.link && e.Item == id }
+	}
 	mine := func(id string) (*core.Item, error) {
-		if !slices.Contains(waiting, outEntry{a.link, id}) {
+		if !slices.ContainsFunc(waiting, is(id)) {
 			return nil, fmt.Errorf("%w: capture %s in the outbox for %q", core.ErrNotFound, id, a.link)
 		}
-		return v.Item(a.user, id)
+		return v.Find(id) // a handed-over action may be in a shared space
 	}
 	id := r.PathValue("id")
 	switch {
@@ -294,8 +306,10 @@ func (s *Server) outboxFor(w http.ResponseWriter, r *http.Request, a actor) erro
 		if _, err := mine(id); err != nil {
 			return err
 		}
-		waiting = slices.DeleteFunc(waiting, func(e outEntry) bool { return e == outEntry{a.link, id} })
-		if err := s.st.PutUserState(a.user, "outbox", waiting); err != nil {
+		s.linkMu.Lock()
+		err := s.st.PutUserState(a.user, "outbox", slices.DeleteFunc(s.outbox(a.user), is(id)))
+		s.linkMu.Unlock()
+		if err != nil {
 			return err
 		}
 		return reply(w, map[string]bool{"ok": true})
@@ -316,8 +330,12 @@ func (s *Server) outboxFor(w http.ResponseWriter, r *http.Request, a actor) erro
 		if e.Link != a.link {
 			continue
 		}
-		if it, err := v.Item(a.user, e.Item); err == nil {
-			out = append(out, outItem{ID: it.ID, Text: captureText(it), Attachments: it.Attachments})
+		if it, err := v.Find(e.Item); err == nil {
+			o := outItem{ID: it.ID, Text: captureText(it), Attachments: it.Attachments, Hand: e.Hand}
+			if e.Hand {
+				o.Text = handText(it)
+			}
+			out = append(out, o)
 		}
 	}
 	return reply(w, out)
@@ -335,11 +353,14 @@ func (s *Server) queueCapture(user, link, item string) error {
 	if !slices.ContainsFunc(s.userLinks(user), func(l Link) bool { return l.Name == link }) {
 		return fmt.Errorf("%w: linked server %q", core.ErrNotFound, link)
 	}
+	s.linkMu.Lock()
 	out := s.outbox(user)
-	if e := (outEntry{link, item}); !slices.Contains(out, e) {
-		out = append(out, e)
+	if !slices.ContainsFunc(out, func(e outEntry) bool { return e.Link == link && e.Item == item }) {
+		out = append(out, outEntry{Link: link, Item: item})
 	}
-	if err := s.st.PutUserState(user, "outbox", out); err != nil {
+	err := s.st.PutUserState(user, "outbox", out)
+	s.linkMu.Unlock()
+	if err != nil {
 		return err
 	}
 	s.wakes.wake(user, link) // if the other side listens, it comes for it now
@@ -492,16 +513,25 @@ func (s *Server) syncLink(ctx context.Context, user string, link Link) (int, err
 		if e.Link != link.Name {
 			continue
 		}
-		it, err := v.Item(user, e.Item)
+		it, err := v.Find(e.Item)
 		if err != nil {
 			continue
 		}
 		var buf bytes.Buffer
 		mw := multipart.NewWriter(&buf)
-		mw.WriteField("text", captureText(it))
-		mw.WriteField("via", "server")
-		mw.WriteField("ref", here+":"+it.ID)
-		mw.WriteField("op", linkOp(here, user, it.ID))
+		if e.Hand {
+			// The receiving server names the link itself; a server that knows
+			// no hand-over takes it as a plain capture.
+			mw.WriteField("text", handText(it))
+			mw.WriteField("via", core.ViaHandover)
+			mw.WriteField("ref", it.ID)
+			mw.WriteField("op", linkOp(here, user, "hand/"+it.ID))
+		} else {
+			mw.WriteField("text", captureText(it))
+			mw.WriteField("via", "server")
+			mw.WriteField("ref", here+":"+it.ID)
+			mw.WriteField("op", linkOp(here, user, it.ID))
+		}
 		for _, a := range it.Attachments {
 			data, err := os.ReadFile(s.st.BlobPath(a.SHA256))
 			if err != nil {
@@ -513,12 +543,15 @@ func (s *Server) syncLink(ctx context.Context, user string, link Link) (int, err
 		if _, err := c.do("POST", "/api/v1/capture", mw.FormDataContentType(), &buf); err != nil {
 			return moved, err
 		}
-		left := slices.DeleteFunc(s.outbox(user), func(x outEntry) bool { return x == e })
-		if err := s.st.PutUserState(user, "outbox", left); err != nil {
+		s.linkMu.Lock()
+		err = s.st.PutUserState(user, "outbox", slices.DeleteFunc(s.outbox(user), func(x outEntry) bool { return x == e }))
+		s.linkMu.Unlock()
+		if err != nil {
 			return moved, err
 		}
 		moved++
 	}
+	moved += s.syncNotes(c, v, user, link.Name) // after the hand-overs they are about
 
 	// What waits there comes here.
 	data, err := c.get("/api/v1/outbox")
@@ -545,8 +578,11 @@ func (s *Server) syncLink(ctx context.Context, user string, link Link) (int, err
 			}
 			atts = append(atts, core.Attachment{SHA256: sha, Name: a.Name, MIME: a.MIME, Size: size})
 		}
-		src := core.Source{Via: "server", Ref: link.Name + ":" + o.ID}
-		if _, err := v.CaptureOnce(linkOp(link.Name, user, o.ID), o.Text, "", src, atts); err != nil {
+		src, op := core.Source{Via: "server", Ref: link.Name + ":" + o.ID}, linkOp(link.Name, user, o.ID)
+		if o.Hand {
+			src.Via, op = core.ViaHandover, linkOp(link.Name, user, "hand/"+o.ID)
+		}
+		if _, err := v.CaptureOnce(op, o.Text, "", src, atts); err != nil {
 			return moved, err
 		}
 		if _, err := c.do("POST", "/api/v1/outbox/"+url.PathEscape(o.ID)+"/ack", "", nil); err != nil {

@@ -160,6 +160,11 @@ func (s *Server) initApp() {
 	m.HandleFunc("POST /api/v1/link", s.sealed)        // sealed requests of linked servers
 	m.HandleFunc("GET /api/v1/outbox/{id}/att/{sha}", s.user(s.outboxFor))
 	m.HandleFunc("POST /api/v1/outbox/{id}/ack", s.user(s.outboxFor))
+	m.HandleFunc("GET /api/v1/outbox/notes", s.user(s.linkNotes))
+	m.HandleFunc("POST /api/v1/outbox/notes", s.user(s.linkNotes))
+	m.HandleFunc("POST /api/v1/outbox/notes/ack", s.user(s.linkNotes))
+	m.HandleFunc("POST /api/v1/items/{id}/handover", s.user(s.handOver))
+	m.HandleFunc("POST /api/v1/items/{id}/handback", s.user(s.handBack))
 
 	assets := loadAssets()
 	m.HandleFunc("GET /ui/", s.static(assets))
@@ -644,8 +649,8 @@ func (s *Server) postOps(w http.ResponseWriter, r *http.Request, a actor) error 
 	}
 	for i := range in.Ops {
 		op := &in.Ops[i]
-		if op.Via == "" {
-			op.Via = "web"
+		if op.Via == "" || op.Via == core.ViaLink {
+			op.Via = "web" // what a linked server sent is marked by the server only
 		}
 		if op.Type == core.OpCreate {
 			var m map[string]json.RawMessage
@@ -1631,6 +1636,14 @@ func (s *Server) wizardStep(w http.ResponseWriter, r *http.Request, a actor) err
 	case len(ops) > 0:
 		if logged, err = v.Apply(ws.space, ops...); err != nil {
 			return err
+		}
+	}
+	if ws.kind == "clarify" && ws.clarify.HandTo != "" {
+		// The action that waits for the linked server is handed to it.
+		if id := handedItem(logged, ws.clarify.HandTo); id != "" {
+			if err := s.recordHandover(a.user, ws.clarify.HandTo, id); err != nil {
+				return err
+			}
 		}
 	}
 	return reply(w, map[string]any{"done": true, "ops": logged})

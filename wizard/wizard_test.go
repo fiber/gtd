@@ -746,3 +746,57 @@ func TestClarifyLater(t *testing.T) {
 		t.Errorf("later: outcome %q, %d ops, done %v, %v", cl.Outcome, len(ops), done, err)
 	}
 }
+
+// TestClarifyHandOver: with a linked server, "Who?" offers the person there.
+// The action then waits for that link, and the wizard says which link it is
+// handed to; the capture is not sent away.
+func TestClarifyHandOver(t *testing.T) {
+	w := newWorld(t)
+	env := NewEnv(w.st, "robin", today)
+	walk := func(answers ...Input) Clarify {
+		t.Helper()
+		cl := StartClarify(w.st.Items["c"])
+		for i, a := range answers {
+			next, ops, done, err := cl.Next(env, a, w.newID)
+			if err != nil {
+				t.Fatalf("answer %d (%q): %v", i, a.Choice, err)
+			}
+			cl = next
+			if done {
+				if err := w.apply(ops); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		return cl
+	}
+	toWho := []Input{whatAction, in("continue", "action", "Renew the lease"), in("no")}
+	if s := walk(toWho...).Step(env); s.Key != StepWho || len(s.Options) != 2 {
+		t.Fatalf("without links: %+v", s.Options)
+	}
+	env.Links = []string{"work", "club"}
+	s := walk(toWho...).Step(env)
+	var offered []string
+	for _, o := range s.Options {
+		offered = append(offered, o.Value+"/"+o.Label+"/"+o.Text)
+	}
+	if want := []string{"me/clarify.opt.me/", "link:work/clarify.opt.hand_over/work", "link:club/clarify.opt.hand_over/club", "person/clarify.opt.person/"}; !slices.Equal(offered, want) {
+		t.Fatalf("Who? offers %q, want %q", offered, want)
+	}
+	if _, _, _, err := walk(toWho...).Next(env, in("link:elsewhere"), w.newID); !errors.Is(err, core.ErrInvalid) {
+		t.Errorf("a link that does not exist: %v", err)
+	}
+	// Choosing a link and then "me" after all forgets the link.
+	back := walk(append(toWho, in("link:work"))...)
+	back.At = StepWho
+	if cl, _, _, _ := back.Next(env, in("me"), w.newID); cl.HandTo != "" || cl.WaitingOn != "" {
+		t.Errorf("after changing to me: hand_to %q waiting_on %q", cl.HandTo, cl.WaitingOn)
+	}
+	cl := walk(append(toWho, in("link:club"), in("continue", "target", "2026-12-01"))...)
+	if cl.HandTo != "club" || cl.SendTo != "" {
+		t.Errorf("hand_to %q send_to %q", cl.HandTo, cl.SendTo)
+	}
+	if got, want := w.describe(), []string{`c: action/waiting "Renew the lease" owner=robin waiting_on=club target=2026-12-01`}; !slices.Equal(got, want) {
+		t.Errorf("items:\n got %q\nwant %q", got, want)
+	}
+}

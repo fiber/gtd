@@ -64,6 +64,7 @@ type Clarify struct {
 	Complete    bool        `json:"complete,omitempty"`     // the project is finished with DoneActions
 	Duplicate   string      `json:"duplicate,omitempty"`    // the item this capture is a duplicate of
 	WaitingOn   string      `json:"waiting_on,omitempty"`
+	HandTo      string      `json:"hand_to,omitempty"`  // the linked server the action is handed to; it is then waited for
 	Delegate    string      `json:"delegate,omitempty"` // the member who gets the action
 	Context     string      `json:"context,omitempty"`
 	Defer       string      `json:"defer,omitempty"`
@@ -200,6 +201,11 @@ func (c Clarify) Step(env Env) Step {
 		s.Options = []Option{{Value: "me", Label: "clarify.opt.me"}}
 		for _, m := range env.Members {
 			s.Options = append(s.Options, Option{Value: "member:" + m.ID, Text: m.Title})
+		}
+		// Someone on a linked server: the action stays here, waiting, and
+		// arrives in their inbox.
+		for _, name := range env.Links {
+			s.Options = append(s.Options, Option{Value: "link:" + name, Label: "clarify.opt.hand_over", Text: name})
 		}
 		s.Options = append(s.Options, Option{Value: "person", Label: "clarify.opt.person"})
 	case StepPerson:
@@ -390,11 +396,13 @@ func (c Clarify) Next(env Env, in Input, newID func() string) (next Clarify, ops
 		}
 		c.At = StepAction // a project needs a next action, or it is complete
 	case StepWho:
-		c.WaitingOn, c.Delegate, c.At = "", "", StepWhen
+		c.WaitingOn, c.Delegate, c.HandTo, c.At = "", "", "", StepWhen
 		if in.Choice == "person" {
 			c.At = StepPerson
 		} else if id, ok := strings.CutPrefix(in.Choice, "member:"); ok {
 			c.Delegate = id
+		} else if name, ok := strings.CutPrefix(in.Choice, "link:"); ok {
+			c.HandTo, c.WaitingOn = name, name
 		}
 	case StepPerson:
 		if c.WaitingOn = val("waiting_on"); c.WaitingOn == "" {

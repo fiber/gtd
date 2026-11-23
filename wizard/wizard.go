@@ -96,7 +96,8 @@ type Env struct {
 	// put back a few places (the multitasking exception to "never skip").
 	Later bool
 	// Links are the names of the user's linked servers: a capture can be
-	// sent to the inbox of one of them.
+	// sent to the inbox of one of them, and an action can be handed to the
+	// person there.
 	Links     []string
 	User      string
 	Today     string // YYYY-MM-DD

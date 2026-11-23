@@ -326,6 +326,23 @@ class Note extends View {
     if (res) go('/i/' + res.ops[0].item + '?edit=1');
   }
 
+  // Hand an action to the person on a linked server. It stays here, waiting.
+  async handOver(link) {
+    if (!await this.run(() => store.handOver(this.item.id, link))) return;
+    toast(t('item.handed_over', { name: link }));
+    await this.reload();
+  }
+
+  // Give back what a linked server handed over, with the reason.
+  async handBackLink(e) {
+    e.preventDefault();
+    const why = e.target.why.value.trim();
+    if (!why) return;
+    if (!await this.run(() => store.handBackLink(this.item.id, why))) return;
+    toast(t('item.handed_back'));
+    await this.reload();
+  }
+
   async addComment(e) {
     e.preventDefault();
     const input = e.target.querySelector('textarea');
@@ -490,6 +507,7 @@ class Note extends View {
             ${it.transitions.map((s) => html`
               <button @click=${() => this.move(s)}>${this.moveLabel(s)}</button>`)}
             ${editable && it.state !== 'trashed' ? html`<button @click=${() => this.fork()}>${t('note.fork')}</button>` : nothing}
+            ${(it.hand_to || []).map((name) => html`<button @click=${() => this.handOver(name)}>${t('item.hand_over', { name })}</button>`)}
           </div>
         </header>
         ${it.state === 'trashed' ? html`<p class="notice">${t('item.in_trash')}</p>` : nothing}
@@ -512,6 +530,14 @@ class Note extends View {
             <input type="text" name="why" required placeholder=${t('item.handback_why')}>
             <button type="submit">${t('item.handback')}</button>
           </form>` : nothing}
+        ${it.hand_back ? html`
+          <form class="notice handback" @submit=${(e) => this.handBackLink(e)}>
+            <span>${t('item.delegated_to_you', { name: it.from_link })}</span>
+            <input type="text" name="why" required placeholder=${t('item.handback_why')}>
+            <button type="submit">${t('item.handback')}</button>
+          </form>` : nothing}
+        ${it.from_link && !it.hand_back ? html`<p class="notice">${t('item.delegated_to_you', { name: it.from_link })}</p>` : nothing}
+        ${it.handed_to ? html`<p class="notice">${t('item.delegated_by_you', { name: it.handed_to })}</p>` : nothing}
         ${it.delegated_by === store.me.user.id && it.owner !== store.me.user.id ? html`
           <p class="notice">${t('item.delegated_by_you', { name: it.owner })}</p>` : nothing}
         ${it.warnings.length ? html`<ul class="warnings">${it.warnings.map((w) => html`<li>${t('warning.short.' + w.Type)}</li>`)}</ul>` : nothing}
@@ -535,7 +561,8 @@ class Note extends View {
           <h2>${t('thread.title')}</h2>
           ${(this.comments || []).map((c) => html`
             <div class="comment">
-              <div class="comment-head"><b>${c.author_name}</b> <span>${fmtTime(c.ts)}</span>
+              <div class="comment-head"><b>${c.from || c.author_name}</b> <span>${fmtTime(c.ts)}</span>
+                ${c.outcome ? html`<span class="chip unblocked">${t('link.outcome.' + c.outcome)}</span>` : nothing}
                 ${c.deleted ? nothing : html`<button class="link" @click=${() => this.makeAction(c)}>${t('thread.make_action')}</button>`}</div>
               ${c.deleted ? html`<p class="empty">${t('thread.deleted')}</p>` : html`<div class="body" .innerHTML=${c.body_html}></div>`}
             </div>`)}

@@ -18,6 +18,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/fiber/gtd/ai"
@@ -55,6 +56,11 @@ type Server struct {
 	wakes wakeHub
 	// relink says that a link was added or removed, for WatchLinks.
 	relink chan struct{}
+	// linkMu guards the users' outboxes and hand-over records (user state
+	// that is read, changed and written back).
+	linkMu sync.Mutex
+	// quiet holds IDs of ops that onOps does not pass on to a linked server.
+	quiet sync.Map
 	// Admins are the users who may administer the server (config.yaml,
 	// `admins`): users, spaces, backups. Being listed is not enough: admin
 	// routes also need the SSH-key challenge, not a web session (D-21).
@@ -86,6 +92,7 @@ var (
 
 func New(st *store.Store) *Server {
 	s := &Server{st: st, mux: http.NewServeMux(), relink: make(chan struct{}, 1)}
+	st.OnOps = s.onOps
 	s.ssh = auth.NewSSH(st.Server().ID, func(user string) []string {
 		if u := st.User(user); u != nil {
 			return u.SSHKeys
@@ -164,7 +171,7 @@ func (s *Server) any(h handler) http.HandlerFunc {
 						slices.Contains(tok.Scopes, store.ScopeOutbox) && tok.Link != "" &&
 							(r.Method == "GET" && (p == "/api/v1/outbox" || strings.HasPrefix(p, "/api/v1/outbox/")) ||
 								r.Method == "POST" && strings.HasPrefix(p, "/api/v1/outbox/") && strings.HasSuffix(p, "/ack") ||
-								r.Method == "POST" && p == "/api/v1/outbox/ticket")
+								r.Method == "POST" && (p == "/api/v1/outbox/ticket" || p == "/api/v1/outbox/notes"))
 					if !ok {
 						fail(w, errScope)
 						return
@@ -551,6 +558,13 @@ func (s *Server) capture(w http.ResponseWriter, r *http.Request, a actor) error 
 	}
 	if src.Via == "" {
 		src.Via = "web"
+	}
+	if src.Via == core.ViaHandover {
+		// Only a linked server hands over, and this side says which link it is.
+		if a.link == "" || src.Ref == "" || strings.ContainsAny(src.Ref, ":/ ") || len(src.Ref) > 80 {
+			return fmt.Errorf("%w: a hand-over comes from a linked server, with the item's id there", core.ErrInvalid)
+		}
+		src.Ref = a.link + ":" + src.Ref
 	}
 	if opID != "" && (len(opID) > 80 || strings.ContainsAny(opID, "/ \x00")) {
 		return fmt.Errorf("%w: op id %q", core.ErrInvalid, opID)

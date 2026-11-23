@@ -1,0 +1,503 @@
+package web
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/fiber/gtd/core"
+	"github.com/fiber/gtd/store"
+)
+
+// Hand-over to a linked server (core/link.go). An action is given to the
+// person at the other end of a link: it stays here, waiting for them, and
+// arrives there as a capture marked with where it came from. Each side owns
+// its copy. Two things travel afterwards, over the link's outbox like the
+// captures do: what either side writes in the thread, and what became of the
+// copy (done, dropped, handed back, reopened). Both arrive as comments and
+// change nothing by themselves.
+//
+// Per user this keeps, as user state like the links themselves:
+//
+//	handed     item → link     what this user handed over (the origin side)
+//	handed-in  item → outcome  what the origin was last told about a copy
+//	outnotes   []linkNote      notes waiting to reach a linked server
+
+// linkNote is a comment or an outcome on its way to the other copy.
+type linkNote struct {
+	ID      string    `json:"id"`             // the same on every attempt
+	Link    string    `json:"link,omitempty"` // the link it waits for (not sent)
+	Origin  string    `json:"origin"`         // the item's ID on the server that handed it over
+	To      string    `json:"to"`             // which copy it is for: "origin" or "copy"
+	Kind    string    `json:"kind"`           // "comment" or "outcome"
+	Outcome string    `json:"outcome,omitempty"`
+	Text    string    `json:"text,omitempty"`
+	Queued  time.Time `json:"queued,omitzero"` // when it was queued here (not sent)
+}
+
+const (
+	noteToOrigin = "origin"
+	noteToCopy   = "copy"
+	noteComment  = "comment"
+	noteOutcome  = "outcome"
+
+	// noteKeep is how long a note waits for a server that does not take it:
+	// one that is gone, or runs a version that knows no notes.
+	noteKeep    = 30 * 24 * time.Hour
+	maxNoteText = 1 << 16
+)
+
+// fromLink says which link handed an item over, and its ID over there.
+func fromLink(it *core.Item) (link, origin string) {
+	if it.Source.Via != core.ViaHandover {
+		return "", ""
+	}
+	i := strings.LastIndex(it.Source.Ref, ":")
+	if i <= 0 {
+		return "", ""
+	}
+	return it.Source.Ref[:i], it.Source.Ref[i+1:]
+}
+
+// handText is what a handed-over action says on the other side: its title,
+// and its text if it has one.
+func handText(it *core.Item) string {
+	if body := strings.TrimSpace(it.Body); body != "" && body != it.Title {
+		return it.Title + "\n\n" + body
+	}
+	return it.Title
+}
+
+func (s *Server) handed(user string) map[string]string {
+	m := map[string]string{}
+	s.st.GetUserState(user, "handed", &m)
+	return m
+}
+
+// outNotes are the user's notes that still wait, without the ones that waited
+// too long.
+func (s *Server) outNotes(user string) []linkNote {
+	var all []linkNote
+	s.st.GetUserState(user, "outnotes", &all)
+	cut := s.st.Now().Add(-noteKeep)
+	return slices.DeleteFunc(all, func(n linkNote) bool { return n.Queued.Before(cut) })
+}
+
+// queueNote puts a note into the outbox for a link. Without that link there
+// is nowhere to send it, and it is dropped.
+func (s *Server) queueNote(user, link string, n linkNote) {
+	if !slices.ContainsFunc(s.userLinks(user), func(l Link) bool { return l.Name == link }) {
+		return
+	}
+	n.Link, n.Queued = link, s.st.Now()
+	s.linkMu.Lock()
+	all := s.outNotes(user)
+	if !slices.ContainsFunc(all, func(x linkNote) bool { return x.Link == link && x.ID == n.ID }) {
+		s.st.PutUserState(user, "outnotes", append(all, n))
+	}
+	s.linkMu.Unlock()
+	s.wakes.wake(user, link)
+	s.KickLinks()
+}
+
+// dropNotes removes delivered notes from the outbox for a link.
+func (s *Server) dropNotes(user, link string, ids []string) error {
+	s.linkMu.Lock()
+	defer s.linkMu.Unlock()
+	left := slices.DeleteFunc(s.outNotes(user), func(n linkNote) bool { return n.Link == link && slices.Contains(ids, n.ID) })
+	return s.st.PutUserState(user, "outnotes", left)
+}
+
+// wire returns the notes waiting for a link as they are sent.
+func (s *Server) wire(user, link string) []linkNote {
+	out := []linkNote{}
+	for _, n := range s.outNotes(user) {
+		if n.Link == link {
+			n.Link, n.Queued = "", time.Time{}
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// onOps looks at every logged op (store.OnOps) for what the other copy of a
+// handed-over item should hear: a comment by the user whose link it is, and
+// a change of what became of a copy. What arrived over a link is not sent
+// back.
+func (s *Server) onOps(_ string, ops []core.Op, items map[string]*core.Item) {
+	for _, op := range ops {
+		it := items[op.Item]
+		if it == nil || op.Via == core.ViaLink {
+			continue
+		}
+		if _, quiet := s.quiet.LoadAndDelete(op.ID); quiet {
+			continue
+		}
+		link, origin := fromLink(it)
+		if op.Type == core.OpComment {
+			var c core.Comment
+			if json.Unmarshal(op.Payload, &c) != nil || strings.TrimSpace(c.Body) == "" {
+				continue
+			}
+			n := linkNote{ID: "c-" + c.ID, Kind: noteComment, Text: c.Body}
+			if link != "" && op.Actor == it.Source.By {
+				n.Origin, n.To = origin, noteToOrigin
+				s.queueNote(op.Actor, link, n)
+			} else if to := s.handed(op.Actor)[it.ID]; to != "" && link == "" {
+				n.Origin, n.To = it.ID, noteToCopy
+				s.queueNote(op.Actor, to, n)
+			}
+			continue
+		}
+		if link == "" {
+			continue
+		}
+		if out := s.report(it.Source.By, it.ID, it.State); out != "" {
+			s.queueNote(it.Source.By, link, linkNote{ID: "o-" + op.ID, Origin: origin, To: noteToOrigin, Kind: noteOutcome, Outcome: out})
+		}
+	}
+}
+
+// report records what the origin of a copy is told now that the copy is in
+// state, and returns it, or "" if there is nothing new to tell.
+func (s *Server) report(user, item, state string) string {
+	s.linkMu.Lock()
+	defer s.linkMu.Unlock()
+	told := map[string]string{}
+	s.st.GetUserState(user, "handed-in", &told)
+	out := core.HandoverOutcome(told[item], state)
+	if out != "" {
+		told[item] = out
+		s.st.PutUserState(user, "handed-in", told)
+	}
+	return out
+}
+
+// setTold sets what the origin of a copy was told last, and returns what it
+// was before.
+func (s *Server) setTold(user, item, outcome string) (was string) {
+	s.linkMu.Lock()
+	defer s.linkMu.Unlock()
+	told := map[string]string{}
+	s.st.GetUserState(user, "handed-in", &told)
+	was = told[item]
+	if told[item] = outcome; outcome == "" {
+		delete(told, item)
+	}
+	s.st.PutUserState(user, "handed-in", told)
+	return was
+}
+
+// canHandOver says whether the user could hand this item to a linked server:
+// an open action that is theirs to change, that is not blocked, did not come
+// from a linked server itself, and was not handed over already.
+func (s *Server) canHandOver(user string, it *core.Item) bool {
+	if it.Kind != core.KindAction || it.Source.Via == core.ViaHandover || (it.Owner != "" && it.Owner != user) {
+		return false
+	}
+	return it.State == core.StNext || it.State == core.StWaiting || it.State == core.StSomeday
+}
+
+// handOver gives an action to a linked server: it becomes something the user
+// waits for from that link, and goes into the outbox.
+//
+//	POST /items/{id}/handover {link}
+func (s *Server) handOver(w http.ResponseWriter, r *http.Request, a actor) error {
+	var in struct {
+		Link string `json:"link"`
+	}
+	if err := body(r, &in); err != nil {
+		return err
+	}
+	v, err := s.st.View(a.user)
+	if err != nil {
+		return err
+	}
+	it, err := v.Find(r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(s.userLinks(a.user), func(l Link) bool { return l.Name == in.Link }) {
+		return fmt.Errorf("%w: linked server %q", core.ErrNotFound, in.Link)
+	}
+	if to := s.handed(a.user)[it.ID]; to != "" {
+		return fmt.Errorf("%w: item %s was handed to %q already", core.ErrConflict, it.ID, to)
+	}
+	if !s.canHandOver(a.user, it) {
+		return fmt.Errorf("%w: item %s (%s, %s) cannot be handed over: it takes an open action of yours that did not come from a linked server", core.ErrInvalid, it.ID, it.Kind, it.State)
+	}
+	var ops []core.Op
+	rev := it.Rev
+	if it.WaitingOn != in.Link {
+		c := core.FieldChange{Field: "waiting_on", New: mustJSON(in.Link)}
+		if it.WaitingOn != "" {
+			c.Old = mustJSON(it.WaitingOn)
+		}
+		ops = append(ops, core.Op{Via: "web", Type: core.OpPatch, Item: it.ID, BaseRev: rev, Changes: []core.FieldChange{c}})
+		rev++ // the rule makes a next action waiting in the same op
+	}
+	if it.State == core.StSomeday {
+		ops = append(ops, core.Op{Via: "web", Type: core.OpTransition, Item: it.ID, BaseRev: rev,
+			Changes: []core.FieldChange{{Field: "state", New: mustJSON(core.StWaiting)}}})
+	}
+	if len(ops) > 0 {
+		if _, err := v.Apply(it.Space, ops...); err != nil {
+			return err
+		}
+	}
+	if err := s.recordHandover(a.user, in.Link, it.ID); err != nil {
+		return err
+	}
+	return reply(w, map[string]string{"id": it.ID, "handed_to": in.Link})
+}
+
+// recordHandover notes that the user handed an item to a link and queues it.
+func (s *Server) recordHandover(user, link, item string) error {
+	s.linkMu.Lock()
+	m := s.handed(user)
+	m[item] = link
+	err := s.st.PutUserState(user, "handed", m)
+	if err == nil {
+		out := s.outbox(user)
+		if !slices.ContainsFunc(out, func(e outEntry) bool { return e.Link == link && e.Item == item }) {
+			err = s.st.PutUserState(user, "outbox", append(out, outEntry{Link: link, Item: item, Hand: true}))
+		}
+	}
+	s.linkMu.Unlock()
+	if err != nil {
+		return err
+	}
+	s.wakes.wake(user, link)
+	s.KickLinks()
+	return nil
+}
+
+// handedItem finds, in the ops Clarify logged, the action that waits for the
+// link: the one to hand over.
+func handedItem(logged []core.Op, link string) string {
+	for _, op := range logged {
+		switch op.Type {
+		case core.OpCreate:
+			var it core.Item
+			if json.Unmarshal(op.Payload, &it) == nil && it.Kind == core.KindAction && it.WaitingOn == link {
+				return it.ID
+			}
+		case core.OpPatch, core.OpTransition:
+			for _, c := range op.Changes {
+				var to string
+				if c.Field == "waiting_on" && json.Unmarshal(c.New, &to) == nil && to == link {
+					return op.Item
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// handBack gives a handed-over item back to the server it came from, with a
+// reason. The reason goes into the thread here, the copy is dropped (a
+// capture is trashed), and the origin is told once, with the reason.
+//
+//	POST /items/{id}/handback {why}
+func (s *Server) handBack(w http.ResponseWriter, r *http.Request, a actor) error {
+	var in struct {
+		Why string `json:"why"`
+	}
+	if err := body(r, &in); err != nil {
+		return err
+	}
+	if in.Why = strings.TrimSpace(in.Why); in.Why == "" || len(in.Why) > maxNoteText {
+		return fmt.Errorf("%w: a hand-back needs a reason (up to %d characters)", core.ErrInvalid, maxNoteText)
+	}
+	v, err := s.st.View(a.user)
+	if err != nil {
+		return err
+	}
+	it, err := v.Find(r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	link, origin := fromLink(it)
+	if link == "" || it.Source.By != a.user {
+		return fmt.Errorf("%w: item %s was not handed to you by a linked server", core.ErrInvalid, it.ID)
+	}
+	// The outcome is recorded first, so that dropping the copy does not
+	// report "dropped" as well.
+	told := s.setTold(a.user, it.ID, core.OutcomeHandedBack)
+	if told == core.OutcomeHandedBack || told == core.OutcomeDropped || told == core.OutcomeDone {
+		s.setTold(a.user, it.ID, told)
+		return fmt.Errorf("%w: item %s is closed there already (%s)", core.ErrConflict, it.ID, told)
+	}
+	why := s.st.NewID()
+	s.quiet.Store(why, true) // the reason travels with the outcome, not as a comment too
+	ops := []core.Op{{ID: why, Via: "web", Type: core.OpComment, Item: it.ID, Payload: mustJSON(core.Comment{Body: in.Why})}}
+	for _, to := range []string{core.StDropped, core.StTrashed} {
+		if slices.Contains(core.Transitions(it), to) {
+			ops = append(ops, core.Op{Via: "web", Type: core.OpTransition, Item: it.ID, BaseRev: it.Rev,
+				Changes: []core.FieldChange{{Field: "state", New: mustJSON(to)}}})
+			break
+		}
+	}
+	if _, err := v.Apply(it.Space, ops...); err != nil {
+		s.quiet.Delete(why)
+		s.setTold(a.user, it.ID, told)
+		return err
+	}
+	s.queueNote(a.user, link, linkNote{ID: "o-" + why, Origin: origin, To: noteToOrigin, Kind: noteOutcome,
+		Outcome: core.OutcomeHandedBack, Text: in.Why})
+	return reply(w, map[string]bool{"ok": true})
+}
+
+// copyOf finds the user's copy of an item a link handed over.
+func copyOf(v *store.View, user, link, origin string) *core.Item {
+	for _, sp := range v.Spaces() {
+		found, err := v.Items(sp.ID, func(it *core.Item) bool {
+			return it.Source.Via == core.ViaHandover && it.Source.Ref == link+":"+origin && it.Source.By == user
+		})
+		if err == nil && len(found) > 0 {
+			return found[0]
+		}
+	}
+	return nil
+}
+
+// applyNote adds a note from a link to the thread of the item it is about.
+// handled says that the sender may forget it: it was added, was added
+// before, or can never be (no such item here). A note this version does not
+// understand is not handled and stays queued over there; it holds up
+// nothing else.
+func (s *Server) applyNote(v *store.View, user, link string, n linkNote) (handled bool, err error) {
+	if n.Kind != noteComment && n.Kind != noteOutcome {
+		return false, nil
+	}
+	if n.ID == "" || len(n.ID) > 80 || len(n.Text) > maxNoteText {
+		return true, nil
+	}
+	var it *core.Item
+	switch n.To {
+	case noteToOrigin:
+		if s.handed(user)[n.Origin] == link {
+			it, _ = v.Find(n.Origin)
+		}
+	case noteToCopy:
+		if n.Kind == noteOutcome {
+			return false, nil // an origin reports no outcome (yet)
+		}
+		it = copyOf(v, user, link, n.Origin)
+	default:
+		return false, nil
+	}
+	if it == nil || n.Kind == noteComment && strings.TrimSpace(n.Text) == "" {
+		return true, nil
+	}
+	c := core.Comment{Body: n.Text, From: link}
+	if n.Kind == noteOutcome {
+		c.Outcome = n.Outcome
+	}
+	_, err = v.Apply(it.Space, core.Op{ID: linkOp(link, user, "note/"+n.ID), Via: core.ViaLink, Type: core.OpComment,
+		Item: it.ID, Payload: mustJSON(c)})
+	switch {
+	case errors.Is(err, core.ErrInvalid):
+		return false, nil // an outcome this version does not know
+	case err != nil:
+		return false, err
+	}
+	return true, nil
+}
+
+// linkNotes answers a linked server (actor.link): the notes that wait for
+// it, the confirmation that some arrived, or notes it delivers.
+//
+//	GET  /outbox/notes              → [note]
+//	POST /outbox/notes/ack {ids}    → {ok}
+//	POST /outbox/notes [note]       → {done: [id]}
+func (s *Server) linkNotes(w http.ResponseWriter, r *http.Request, a actor) error {
+	if a.link == "" {
+		return errScope
+	}
+	switch {
+	case r.Method == "GET":
+		return reply(w, s.wire(a.user, a.link))
+	case strings.HasSuffix(r.URL.Path, "/ack"):
+		var in struct {
+			IDs []string `json:"ids"`
+		}
+		if err := body(r, &in); err != nil {
+			return err
+		}
+		if err := s.dropNotes(a.user, a.link, in.IDs); err != nil {
+			return err
+		}
+		return reply(w, map[string]bool{"ok": true})
+	}
+	// Read leniently: a newer server may send fields this one does not know.
+	var in []linkNote
+	if err := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 4<<20)).Decode(&in); err != nil {
+		return fmt.Errorf("%w: notes: %v", core.ErrInvalid, err)
+	}
+	v, err := s.st.View(a.user)
+	if err != nil {
+		return err
+	}
+	done := []string{}
+	for _, n := range in {
+		ok, err := s.applyNote(v, a.user, a.link, n)
+		if err != nil {
+			return err
+		}
+		if ok {
+			done = append(done, n.ID)
+		}
+	}
+	return reply(w, map[string]any{"done": done})
+}
+
+// syncNotes exchanges notes with the server a link connects to. A server
+// that knows no notes refuses; then they wait here (noteKeep) and nothing
+// else is held up. It returns how many notes moved either way.
+func (s *Server) syncNotes(c *linkConn, v *store.View, user, link string) (moved int) {
+	if mine := s.wire(user, link); len(mine) > 0 {
+		if data, err := c.do("POST", "/api/v1/outbox/notes", "application/json", bytes.NewReader(mustJSON(mine))); err == nil {
+			var res struct {
+				Done []string `json:"done"`
+			}
+			if json.Unmarshal(data, &res) == nil && s.dropNotes(user, link, res.Done) == nil {
+				moved += len(res.Done)
+			}
+		}
+	}
+	data, err := c.get("/api/v1/outbox/notes")
+	if err != nil {
+		return moved
+	}
+	var theirs []linkNote
+	if json.Unmarshal(data, &theirs) != nil {
+		return moved
+	}
+	var done []string
+	for _, n := range theirs {
+		if ok, err := s.applyNote(v, user, link, n); err == nil && ok {
+			done = append(done, n.ID)
+		}
+	}
+	if len(done) > 0 {
+		in := mustJSON(map[string][]string{"ids": done})
+		if _, err := c.do("POST", "/api/v1/outbox/notes/ack", "application/json", bytes.NewReader(in)); err == nil {
+			moved += len(done)
+		}
+	}
+	return moved
+}
+
+func mustJSON(v any) json.RawMessage {
+	b, err := json.Marshal(v)
+	if err != nil {
+		panic(err)
+	}
+	return b
+}

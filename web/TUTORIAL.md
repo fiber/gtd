@@ -174,6 +174,14 @@ thought goes straight to your inbox there. If the two servers cannot talk right 
 it waits and is delivered later. The chips beside it are your shared spaces: pick
 one, and Clarify will start with that space selected.
 
+**Someone who runs their own gtd.** A link can also lead to another person's server.
+Then "Who does it?" in Clarify offers **Hand over to** with their name, and so does
+an action's page. The action stays on your **Waiting for** list; they get it in their
+inbox, marked as from you, and organize it their own way. You share the thread: a
+comment on either side shows up on the other. When they finish it, drop it or hand
+it back with a reason, your action's thread says so and you find it under "From
+others". What you do with your action then is up to you.
+
 ## Things you do again and again
 
 For "take out the trash" or "exercise three times a week", open the action and set

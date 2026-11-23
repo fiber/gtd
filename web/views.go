@@ -43,6 +43,7 @@ type Brief struct {
 	Owner        string       `json:"owner,omitempty"`
 	DelegatedBy  string       `json:"delegated_by,omitempty"`
 	WaitingOn    string       `json:"waiting_on,omitempty"`
+	FromLink     string       `json:"from_link,omitempty"` // the linked server that handed it over
 	DeferUntil   string       `json:"defer_until,omitempty"`
 	Target       string       `json:"target,omitempty"`
 	Due          string       `json:"due,omitempty"`
@@ -94,6 +95,7 @@ func brief(st *core.State, it *core.Item, today string, roll map[string]core.Rol
 		Unblocked:  core.Unblocked(it, recent(today)),
 		Resurfaced: core.Resurfaced(it, recent(today)),
 	}
+	b.FromLink, _ = fromLink(it)
 	if it.Kind == core.KindAction {
 		b.WaitsFor = named(core.OpenBlockers(st, it))
 	}
@@ -235,6 +237,13 @@ type ItemView struct {
 	Related      []Related     `json:"related"`
 	RelatedState string        `json:"related_state"`
 	Options      *SpaceOptions `json:"options"`
+	// Hand-over between linked servers (handover.go): the link this item
+	// came from (and may be handed back to), the link it was handed to, or
+	// the links it could be handed to.
+	FromLink string   `json:"from_link,omitempty"`
+	HandBack bool     `json:"hand_back,omitempty"` // it is still open: it can be handed back
+	HandedTo string   `json:"handed_to,omitempty"`
+	HandTo   []string `json:"hand_to,omitempty"`
 }
 
 // Related is an item similar to the one shown.
@@ -330,6 +339,13 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string) (*It
 		Tasks: len(wizard.TaskLines(it.Body)), Deferred: core.Deferred(it, today), Warnings: []core.Warning{},
 		Templates: []core.Template{}, Options: spaceOptions(st, v.User())}
 	iv.BodyEdit, iv.Refs = editForm(it.Body, tk)
+	if link, _ := fromLink(it); link != "" && it.Source.By == v.User() {
+		iv.FromLink = link
+		iv.HandBack = core.HandoverOutcome(core.OutcomeReopened, it.State) == ""
+	}
+	if iv.HandedTo = s.handed(v.User())[it.ID]; iv.HandedTo == "" && s.canHandOver(v.User(), it) {
+		iv.HandTo = linkNames(s.userLinks(v.User()))
+	}
 	rel := s.Embed.SimilarTo(v, it, 5, func(x *core.Item) bool { return x.Kind != core.KindCapture })
 	iv.Related, iv.RelatedState = s.related(v, rel.Hits), rel.State
 	if iv.Transitions == nil {
