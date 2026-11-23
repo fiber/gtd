@@ -148,7 +148,7 @@ class Engage extends View {
     const items = (d?.items || []).filter((b) => !this.hidden.includes(b.id));
     const shown = this.all || this.tab ? items : items.slice(0, 7);
     return html`
-      <header class="bar"><h1>${t('nav.engage')}</h1></header>
+      <header class="bar"><h1>${t('nav.engage')}</h1><a class="button" href="people">${t('people.title')}</a></header>
       <div class="tabs">${tabs.map(([k, label]) => html`
         <button class=${this.tab === k ? 'on' : ''} @click=${() => this.setTab(k)}>${t(label)}</button>`)}</div>
       ${this.tab ? nothing : html`
@@ -157,6 +157,8 @@ class Engage extends View {
           <div><label>${t('engage.time')}</label>${chips(TIMES, this.answers.time, (v) => this.answer('time', v), d?.active?.time || [])}</div>
           <div><label>${t('engage.energy')}</label>${chips(ENERGIES, this.answers.energy, (v) => this.answer('energy', v), d?.active?.energy || [])}</div>
         </div>
+        ${this.answers.context.filter((c) => c.startsWith('agenda:')).map((c) => html`
+          <a class="button agenda-link" href=${'people/' + encodeURIComponent(c.slice(7))}>${t('people.open', { name: c.slice(7) })}</a>`)}
         ${d?.unplaced ? html`<p class="notice unplaced"><span>${t(d.unplaced === 1 ? 'engage.unplaced_one' : 'engage.unplaced', { n: d.unplaced })}</span>
           <button @click=${() => this.setTab('place')}>${t('engage.place_go')}</button></p>` : nothing}`}
       ${!d ? nothing : shown.length ? shown.map((b) => row(b, { state: !!this.tab, actions: this.tab && this.tab !== 'today' ? null : this.actions(b) }))

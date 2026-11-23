@@ -137,6 +137,15 @@ or ignore. The buttons:
 - **Propose decisions** on the list above the weekly review ("Before you start"):
   the list of what has not moved needs no model; with one, each entry gets a proposed
   decision, which you take or not in the review itself.
+- **Brief me** on a person's page (Engage › People): a short briefing from what you
+  want to raise, what you wait for and what changed since you last talked. After the
+  talk, **Suggest what is settled** marks the items your notes settle and proposes
+  task lines; you tick and save.
+- **Draft a follow-up** on an action you wait for: a short message to copy into your
+  mail or chat. gtd sends nothing.
+- **Ask** on the Notes page: a question answered from your own notes, with the notes
+  it rests on. It needs the similarity index (`embed:`); only the passages of the
+  nearest notes are sent, and only from spaces that allow the model.
 
 The config is the same as nuro's: one provider and one key per server.
 

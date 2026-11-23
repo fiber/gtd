@@ -86,6 +86,18 @@ export const store = {
     return res;
   },
   reviewPrep: (ask) => (ask ? post('/review/prep', {}) : get('/review/prep')),
+  people: () => get('/people'),
+  person: (name) => get('/people/' + encodeURIComponent(name)),
+  setTalked: (name, clear) => put(`/people/${encodeURIComponent(name)}/talked`, { clear: !!clear }),
+  briefMe: (name) => post(`/people/${encodeURIComponent(name)}/brief`, {}),
+  afterTalk: (name, notes) => post(`/people/${encodeURIComponent(name)}/after`, { notes }),
+  async saveTalk(name, talk) {
+    const res = await post(`/people/${encodeURIComponent(name)}/talk`, talk);
+    changed({});
+    return res;
+  },
+  nudge: (id) => post(`/items/${encodeURIComponent(id)}/nudge`, {}),
+  ask: (question) => post('/ask', { question }),
   projects: () => get('/projects'),
   plan: (id) => get('/plan/' + encodeURIComponent(id)),
   board: (params) => get('/board' + query(params)),

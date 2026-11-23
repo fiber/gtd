@@ -246,6 +246,8 @@ type ItemView struct {
 	HandBack bool     `json:"hand_back,omitempty"` // it is still open: it can be handed back
 	HandedTo string   `json:"handed_to,omitempty"`
 	HandTo   []string `json:"hand_to,omitempty"`
+	// CanNudge: the user waits for someone on this; a follow-up can be drafted.
+	CanNudge bool `json:"can_nudge,omitempty"`
 }
 
 // Related is an item similar to the one shown.
@@ -353,6 +355,7 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string) (*It
 		iv.FromLink = link
 		iv.HandBack = core.HandoverOutcome(core.OutcomeReopened, it.State) == ""
 	}
+	iv.CanNudge = canNudge(it, v.User())
 	if iv.HandedTo = s.handed(v.User())[it.ID]; iv.HandedTo == "" && s.canHandOver(v.User(), it) {
 		iv.HandTo = linkNames(s.userLinks(v.User()))
 	}
