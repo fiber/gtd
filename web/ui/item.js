@@ -534,7 +534,8 @@ class Note extends View {
         ${store.me.pin ? html`
           <form class="notice unlock" @submit=${(e) => this.unlock(e)}>
             <span>${t('note.locked_why')}</span>
-            <input type="password" name="pin" inputmode="numeric" autocomplete="off" minlength="4" maxlength="8" required autofocus placeholder=${t('note.pin')}>
+            <input class="pin" type="text" name="note-code" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" spellcheck="false"
+              data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" minlength="4" maxlength="8" required autofocus placeholder=${t('note.pin')}>
             <button type="submit" class="primary">${t('note.unlock')}</button>
           </form>` : html`<p class="notice">${t('note.locked_no_pin')} <a href="settings">${t('nav.settings')}</a></p>`}
       </article>`;
@@ -542,7 +543,7 @@ class Note extends View {
 
   async unlock(e) {
     e.preventDefault();
-    const input = e.target.pin;
+    const input = e.target.querySelector('input.pin');
     if (await this.run(() => store.unlockNotes(input.value))) this.reload();
     else { input.value = ''; input.focus(); }
   }

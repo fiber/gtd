@@ -283,7 +283,8 @@ class Settings extends View {
         </form>
         <form class="password" @submit=${(e) => this.setPIN(e)}>
           <div class="field"><label>${t('settings.pin')}</label>
-            <input type="password" name="pin" inputmode="numeric" autocomplete="off" minlength="4" maxlength="8" pattern="[0-9]{4,8}" required
+            <input class="pin" type="text" name="pin" inputmode="numeric" autocomplete="off" autocorrect="off" spellcheck="false"
+              data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" minlength="4" maxlength="8" pattern="[0-9]{4,8}" required
               placeholder=${t(store.me.pin ? 'settings.pin_set' : 'settings.pin_new')}>
             <small>${t('settings.pin_hint')}</small></div>
           <div class="field"><label>${t('settings.password_current')}</label>

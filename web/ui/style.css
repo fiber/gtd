@@ -788,3 +788,7 @@ details.person-known .field { margin: 8px 0; }
 /* A tick box in the item's Details: box and text on one line, in the value column */
 .item-side .field .tick label.check { display: flex; align-items: center; gap: 7px; margin: 0; font-size: .86rem; font-weight: 500; color: var(--text); text-transform: none; letter-spacing: 0; cursor: pointer; }
 .item-side .field .tick input[type=checkbox] { width: auto; min-height: 0; margin: 0; flex: none; }
+
+/* A PIN is typed into a plain field drawn as dots: a password field would call up the browser's password manager each time */
+input.pin { -webkit-text-security: disc; letter-spacing: .2em; }
+input.pin::placeholder { letter-spacing: normal; }
