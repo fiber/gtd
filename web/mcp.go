@@ -492,6 +492,11 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 				if out.Text == "" {
 					out.Text = it.Original
 				}
+				if it.Confidential {
+					// The user keeps this note's text to themselves: an
+					// assistant gets its title, and is told why.
+					out.Text, thread = "(confidential: the user has not shared this note's text with assistants)", nil
+				}
 				if r := []rune(out.Text); len(r) > mcpBodyShow {
 					out.Text, out.Cut = string(r[:mcpBodyShow]), true
 				}

@@ -703,6 +703,9 @@ func (s *Server) ops(w http.ResponseWriter, r *http.Request, a actor) error {
 	if ops == nil {
 		ops = []core.Op{}
 	}
+	if st, err := v.State(space); err == nil && !s.notesOpen(r) {
+		veilOps(ops, func(id string) bool { it := st.Item(id); return it != nil && it.Confidential })
+	}
 	return reply(w, ops)
 }
 

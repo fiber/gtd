@@ -320,6 +320,7 @@ var patchable = map[string]bool{
 	"blocked_by": true, "defer_until": true, "target": true, "due": true,
 	"energy": true, "time": true, "repeat": true, "template": true, "fields": true,
 	"derived_from": true, "generated": true, "conflict": true, "imported": true,
+	"confidential": true,
 }
 
 func preparePatch(cur *Item, op *Op) error {
@@ -718,6 +719,9 @@ func validate(ws *State, it *Item) error {
 	}
 	if !validState(it.Kind, it.State) {
 		return bad("a %s has no state %q", it.Kind, it.State)
+	}
+	if it.Confidential && it.Kind != KindNote {
+		return bad("only a note can be confidential, not a %s", it.Kind)
 	}
 	if strings.TrimSpace(it.Title) == "" {
 		return bad("empty title")

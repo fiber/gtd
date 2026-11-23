@@ -668,3 +668,9 @@ h2.agent-group.s-needs_you .count, h2.agent-group.s-failed .count { background: 
 .chip.agent-status[data-status=needs_you], .chip.agent-status[data-status=failed] { background: var(--accent); color: var(--on-accent); }
 .chip.agent-status[data-status=done] { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
 .chip.generated { background: var(--accent-soft); color: var(--accent-strong); }
+
+/* Confidential notes */
+.chip.confidential { background: color-mix(in srgb, var(--warn) 16%, transparent); color: color-mix(in srgb, var(--warn) 85%, var(--text)); }
+.item.locked .locked-title { font-size: 1.6rem; letter-spacing: -.03em; margin: 8px 0 14px; }
+.notice.unlock { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.notice.unlock input { width: 9em; }

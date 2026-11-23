@@ -231,7 +231,7 @@ func (s *Server) aiLines(user string, list []agendaEntry, today string) (lines [
 		} else if days := int(s.st.Now().Sub(e.it.Updated).Hours() / 24); days >= 2 {
 			note = append(note, fmt.Sprintf("unchanged for %d days", days))
 		}
-		if x := excerpt(e.it.Body, 160); x != "" {
+		if x := excerpt(openBody(e.it), 160); x != "" {
 			note = append(note, x)
 		}
 		lines = append(lines, ai.Line{Title: e.it.Title, Note: strings.Join(note, "; ")})

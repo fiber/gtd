@@ -70,6 +70,9 @@ type Resolver struct {
 // Markdown markup removed and tokens replaced by titles and names, then the
 // template field values, import hints and the text of attached PDFs.
 func Text(it *core.Item, r Resolver) string {
+	if it.Confidential {
+		return it.Title // its text stays out of the index
+	}
 	body := reAttToken.ReplaceAllStringFunc(it.Body, func(tok string) string {
 		sha := reAttToken.FindStringSubmatch(tok)[1]
 		for _, a := range it.Attachments {

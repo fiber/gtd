@@ -143,6 +143,9 @@ func (s *Server) taskLines(w http.ResponseWriter, r *http.Request, a actor) erro
 	if err != nil {
 		return err
 	}
+	if it.Confidential {
+		return &keyError{http.StatusForbidden, "note.confidential_ai", ""} // its text goes to no model
+	}
 	lang := s.lang(r, a.user)
 	if in.Accept != nil {
 		// The user's decision: these lines go into the note. They come from

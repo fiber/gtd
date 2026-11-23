@@ -111,7 +111,7 @@ func (s *Server) ask(w http.ResponseWriter, r *http.Request, a actor) error {
 			continue
 		}
 		it := st.Item(h.ID)
-		if it == nil || it.Kind != core.KindNote || it.State == core.StTrashed || it.State == core.StArchived {
+		if it == nil || it.Kind != core.KindNote || it.State == core.StTrashed || it.State == core.StArchived || it.Confidential {
 			continue // what was put away is not asked: it is history, not how things stand
 		}
 		if _, err := s.aiFor(a.user, st.Space); err != nil {

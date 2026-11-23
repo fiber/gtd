@@ -81,6 +81,7 @@ class Notes extends View {
           <span class="title">${n.title}</span>
           ${n.excerpt ? html`<span class="excerpt">${n.excerpt}</span>` : nothing}
           <span class="meta">
+            ${n.confidential ? html`<span class="chip confidential">${t('note.confidential')}</span>` : nothing}
             ${n.state === 'unsorted' ? html`<span class="chip waiting">${t('state.unsorted')}</span>` : nothing}
             ${n.state === 'archived' ? html`<span class="chip state s-archived">${t('state.archived')}</span>` : nothing}
             ${n.project_title ? html`<span class="chip project">${n.project_title}</span>` : nothing}

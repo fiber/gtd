@@ -210,6 +210,18 @@ class Settings extends View {
       this.error = e.message;
     }
   }
+  // The PIN that opens confidential notes. Setting it asks for the password.
+  setPIN(e) {
+    e.preventDefault();
+    const f = e.target;
+    this.run(async () => {
+      await store.setPIN(f.password.value, f.pin.value);
+      f.reset();
+      toast(t('settings.pin_saved'));
+      this.requestUpdate();
+    });
+  }
+
   async changePassword(e) {
     e.preventDefault();
     const f = e.target;
@@ -254,6 +266,15 @@ class Settings extends View {
             <input type="password" name="repeat" autocomplete="new-password" required></div>
           ${this.pwError ? html`<p class="error">${t(this.pwError.key)}</p>` : nothing}
           <button type="submit">${t('settings.password_change')}</button>
+        </form>
+        <form class="password" @submit=${(e) => this.setPIN(e)}>
+          <div class="field"><label>${t('settings.pin')}</label>
+            <input type="password" name="pin" inputmode="numeric" autocomplete="off" minlength="4" maxlength="8" pattern="[0-9]{4,8}" required
+              placeholder=${t(store.me.pin ? 'settings.pin_set' : 'settings.pin_new')}>
+            <small>${t('settings.pin_hint')}</small></div>
+          <div class="field"><label>${t('settings.password_current')}</label>
+            <input type="password" name="password" autocomplete="current-password" required></div>
+          <button type="submit">${t(store.me.pin ? 'settings.pin_change' : 'settings.pin_save')}</button>
         </form>
         <div class="field"><label>${t('settings.language')}</label>
           ${select([{ id: 'en', title: 'English' }, { id: 'de', title: 'Deutsch' }], me.lang, (v) => this.setLang(v))}</div>

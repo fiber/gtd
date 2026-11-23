@@ -119,6 +119,22 @@ gtd export /backup/gtd-$(date +%F)      # a full, lossless export; `gtd import -
 
 To upgrade, replace the binary and restart the service.
 
+### Confidential notes
+
+A note can be marked **Confidential** (in its Details). Its text, files and thread
+then show only after you enter your PIN (Settings › "PIN for confidential notes";
+setting it asks for your password), for five minutes, in that browser. Everything
+else sees the title and nothing more: lists and excerpts, search (it is found by
+its title only), the similarity index, every AI request, assistants over MCP, and
+the listing of ops. Behind the lock it cannot be edited, and the mark cannot be
+taken off.
+
+It is discretion, not a vault. The text is stored like any other: whoever can read
+the server's database, a snapshot or an export can read it, and versions from
+before a note was marked stay in its history. Keep passwords and the like in a
+password manager. Each user has their own PIN; in a shared space a confidential
+note opens for every member with theirs.
+
 ### AI (optional)
 
 gtd asks a language model only when someone presses an AI button, and only with the

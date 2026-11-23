@@ -57,6 +57,7 @@ type app struct {
 	failures map[string]*failure
 	wizards  map[string]*wizardSession
 	unlocked map[string]time.Time // web session → until when administration is open
+	open     map[string]time.Time // web session → until when confidential notes are open
 	seen     map[string]time.Time // user → when their presence was last written
 }
 
@@ -84,7 +85,7 @@ type wizardSession struct {
 var reImportMap = regexp.MustCompile(`(?s)<script type="importmap">(.*?)</script>`)
 
 func (s *Server) initApp() {
-	a := &app{catalogs: map[string]map[string]string{}, failures: map[string]*failure{}, wizards: map[string]*wizardSession{}, unlocked: map[string]time.Time{}, seen: map[string]time.Time{}}
+	a := &app{catalogs: map[string]map[string]string{}, failures: map[string]*failure{}, wizards: map[string]*wizardSession{}, unlocked: map[string]time.Time{}, open: map[string]time.Time{}, seen: map[string]time.Time{}}
 	for _, lang := range []string{"en", "de"} {
 		data, err := uiFS.ReadFile("ui/i18n/" + lang + ".json")
 		if err != nil {
@@ -165,6 +166,9 @@ func (s *Server) initApp() {
 	m.HandleFunc("POST /api/v1/wizard/{kind}/{session}/step", s.user(s.wizardStep))
 	m.HandleFunc("PUT /api/v1/admin/users/{id}/password", s.admin(s.setPassword))
 	m.HandleFunc("PUT /api/v1/me/password", s.user(s.changePassword))
+	m.HandleFunc("PUT /api/v1/me/pin", s.user(s.setPIN))
+	m.HandleFunc("POST /api/v1/me/notes/unlock", s.user(s.unlockNotes))
+	m.HandleFunc("POST /api/v1/me/notes/lock", s.user(s.lockNotes))
 	m.HandleFunc("PUT /api/v1/me/ai", s.user(s.setUserAI))
 	m.HandleFunc("DELETE /api/v1/me/ai", s.user(s.setUserAI))
 	m.HandleFunc("GET /api/v1/me/links", s.user(s.links))
@@ -545,6 +549,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request, a actor) error {
 			"aliases": append([]string{}, u.Aliases...)},
 		"ai":      s.aiInfo(a.user),
 		"lang":    s.lang(r, a.user),
+		"pin":     s.hasPIN(a.user), // has a PIN for confidential notes
 		"spaces":  v.Spaces(),
 		"today":   s.today(),
 		"review":  s.reviewInfo(a.user),
@@ -614,7 +619,7 @@ func (s *Server) item(w http.ResponseWriter, r *http.Request, a actor) error {
 	if err != nil {
 		return err
 	}
-	iv, err := s.itemView(v, it, s.lang(r, a.user), s.today())
+	iv, err := s.itemView(v, it, s.lang(r, a.user), s.today(), s.notesOpen(r))
 	if err != nil {
 		return err
 	}
@@ -686,6 +691,9 @@ func (s *Server) postOps(w http.ResponseWriter, r *http.Request, a actor) error 
 			}
 		}
 	}
+	if err := s.guardOps(r, v, a.user, in.Ops); err != nil {
+		return err
+	}
 	logged, err := v.Apply(in.Space, in.Ops...)
 	if err == nil {
 		err = s.handToAgents(v, a.user, logged)
@@ -740,6 +748,9 @@ func (s *Server) comments(w http.ResponseWriter, r *http.Request, a actor) error
 	if err != nil {
 		return err
 	}
+	if s.veiled(r, it) {
+		list = nil // the thread opens with the note
+	}
 	tk := s.tokensFor(v, it, s.lang(r, a.user))
 	out := []commentView{}
 	for _, c := range list {
@@ -785,7 +796,7 @@ func (s *Server) attachment(w http.ResponseWriter, r *http.Request, a actor) err
 	}
 	sha := r.PathValue("sha")
 	att, ok := v.Blob(sha)
-	if !ok || !core.ValidSHA256(sha) {
+	if !ok || !core.ValidSHA256(sha) || !s.blobOpen(r, v, sha) {
 		return fmt.Errorf("%w: attachment %s", core.ErrNotFound, sha)
 	}
 	disposition := "attachment"
@@ -1176,7 +1187,7 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request, a actor) error {
 			if ar := q.Get("area"); ar != "" && it.Area != ar {
 				return
 			}
-			text := strings.ToLower(it.Title + "\n" + it.Body)
+			text := strings.ToLower(it.Title + "\n" + openBody(it))
 			for _, word := range words {
 				if !strings.Contains(text, word) {
 					return
@@ -1187,7 +1198,7 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request, a actor) error {
 				return
 			}
 			b := brief(st, it, today, nil)
-			b.Excerpt, b.SpaceName = excerpt(it.Body, 180), sp.Name
+			b.Excerpt, b.SpaceName = excerpt(openBody(it), 180), sp.Name
 			out = append(out, b)
 		})
 	}
@@ -1218,7 +1229,7 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request, a actor) error {
 				continue
 			}
 			// A note that has the words but another state is counted already.
-			text := strings.ToLower(it.Title + "\n" + it.Body)
+			text := strings.ToLower(it.Title + "\n" + openBody(it))
 			if !slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(text, w) }) {
 				continue
 			}
@@ -1227,7 +1238,7 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request, a actor) error {
 				continue
 			}
 			b := brief(st, it, today, nil)
-			b.Excerpt, b.SpaceName, b.Score = excerpt(it.Body, 180), st.Space.Name, h.Score
+			b.Excerpt, b.SpaceName, b.Score = excerpt(openBody(it), 180), st.Space.Name, h.Score
 			out = append(out, b)
 		}
 		res["notes"], res["meaning"] = out, map[string]string{"state": sem.State}
@@ -1251,7 +1262,7 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request, a actor) error {
 			}
 			if x := st.Item(h.ID); x != nil {
 				b := brief(st, x, today, nil)
-				b.Excerpt, b.SpaceName, b.Score = excerpt(x.Body, 180), st.Space.Name, h.Score
+				b.Excerpt, b.SpaceName, b.Score = excerpt(openBody(x), 180), st.Space.Name, h.Score
 				similar = append(similar, b)
 			}
 		}
@@ -1497,6 +1508,9 @@ func (s *Server) wizardStart(w http.ResponseWriter, r *http.Request, a actor) er
 	case "note":
 		if it, err = v.Find(in.Item); err != nil {
 			return err
+		}
+		if s.veiled(r, it) {
+			return errNoteLocked
 		}
 		ok := false
 		if ws.note, ok = wizard.StartNote(it); !ok {

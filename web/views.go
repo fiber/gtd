@@ -45,6 +45,7 @@ type Brief struct {
 	DelegatedBy  string       `json:"delegated_by,omitempty"`
 	WaitingOn    string       `json:"waiting_on,omitempty"`
 	FromLink     string       `json:"from_link,omitempty"` // the linked server that handed it over
+	Confidential bool         `json:"confidential,omitempty"`
 	DeferUntil   string       `json:"defer_until,omitempty"`
 	Target       string       `json:"target,omitempty"`
 	Due          string       `json:"due,omitempty"`
@@ -98,6 +99,7 @@ func brief(st *core.State, it *core.Item, today string, roll map[string]core.Rol
 		Resurfaced: core.Resurfaced(it, recent(today)),
 	}
 	b.FromLink, _ = fromLink(it)
+	b.Confidential = it.Confidential
 	if it.Kind == core.KindAction {
 		b.WaitsFor = named(core.OpenBlockers(st, it))
 	}
@@ -244,6 +246,7 @@ type ItemView struct {
 	// the links it could be handed to.
 	FromLink string   `json:"from_link,omitempty"`
 	HandBack bool     `json:"hand_back,omitempty"` // it is still open: it can be handed back
+	Locked   bool     `json:"locked,omitempty"`    // confidential, and not unlocked in this session: no text here
 	HandedTo string   `json:"handed_to,omitempty"`
 	HandTo   []string `json:"hand_to,omitempty"`
 	// CanNudge: the user waits for someone on this; a follow-up can be drafted.
@@ -339,7 +342,15 @@ func (s *Server) tokensFor(v *store.View, it *core.Item, lang string) tokens {
 	}
 }
 
-func (s *Server) itemView(v *store.View, it *core.Item, lang, today string) (*ItemView, error) {
+func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open bool) (*ItemView, error) {
+	locked := it.Confidential && !open
+	if locked {
+		// The page of a confidential note behind its lock: title and
+		// relations, no text, no files.
+		c := *it
+		c.Body, c.Original, c.Attachments, c.Fields = "", "", nil, nil
+		it = &c
+	}
 	st, err := v.State(it.Space)
 	if err != nil {
 		return nil, err
@@ -351,6 +362,7 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string) (*It
 		Tasks: len(wizard.TaskLines(it.Body)), Deferred: core.Deferred(it, today), Warnings: []ItemWarning{},
 		Templates: []core.Template{}, Options: spaceOptions(st, v.User())}
 	iv.BodyEdit, iv.Refs = editForm(it.Body, tk)
+	iv.Locked = locked
 	if link, _ := fromLink(it); link != "" && it.Source.By == v.User() {
 		iv.FromLink = link
 		iv.HandBack = core.HandoverOutcome(core.OutcomeReopened, it.State) == ""

@@ -222,6 +222,9 @@ export const store = {
   pauseLink: (name, off) => put('/me/links/' + encodeURIComponent(name), { off }),
   removeLink: (name) => request('DELETE', '/me/links/' + encodeURIComponent(name)),
   changePassword: (current, password) => put('/me/password', { current, password }),
+  async setPIN(password, pin) { await put('/me/pin', { password, pin }); store.me.pin = true; },
+  unlockNotes: (pin) => post('/me/notes/unlock', { pin }),
+  lockNotes: () => post('/me/notes/lock', {}),
   wizardStart: (kind, item, skip) => post(`/wizard/${kind}/start`, { item: item || '', skip: skip || 0 }),
   async wizardStep(kind, session, input) {
     const res = await post(`/wizard/${kind}/${session}/step`, input);

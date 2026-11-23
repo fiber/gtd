@@ -296,6 +296,9 @@ func mustJSON(v any) []byte {
 func (s *Store) searchText(it *core.Item) string {
 	var b strings.Builder
 	b.WriteString(it.Title)
+	if it.Confidential {
+		return strings.ToLower(b.String()) // found by its title only
+	}
 	b.WriteByte('\n')
 	b.WriteString(it.Body)
 	for _, k := range slices.Sorted(maps.Keys(it.Fields)) {
