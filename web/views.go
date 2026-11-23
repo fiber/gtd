@@ -356,6 +356,12 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string) (*It
 		iv.HandBack = core.HandoverOutcome(core.OutcomeReopened, it.State) == ""
 	}
 	iv.CanNudge = canNudge(it, v.User())
+	for _, l := range s.userLinks(v.User()) {
+		if l.Agent && !slices.Contains(iv.Options.People, l.Name) {
+			// An agent is someone to wait for: its name is offered with the people.
+			iv.Options.People = append(slices.Clone(iv.Options.People), l.Name)
+		}
+	}
 	if iv.HandedTo = s.handed(v.User())[it.ID]; iv.HandedTo == "" && s.canHandOver(v.User(), it) {
 		iv.HandTo = linkNames(s.userLinks(v.User()))
 	}

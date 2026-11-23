@@ -256,6 +256,16 @@ agent the way it is given to a person on another server (see Linked servers): it
 stays on your Waiting for list, and the agent's answer comes back into its thread.
 The runner is the other end of a link:
 
+You can have several agents, each with its own link and its own runner: name the
+links after where they work, for example `Claude@Work` on the office machine and
+`Claude@Home` on the one at home. Once a runner has collected from a link, gtd knows
+it is an agent's, and from then on **"Waiting for: Claude@Work" is enough**: setting
+an action's "Waiting for" to that name (it is offered with your people; upper and
+lower case do not matter) hands the action to that agent, exactly like "Hand over".
+A link to a person's server is never handed to by its name alone. An assistant
+connected through MCP can ask what waits for it by name (`list_waiting_for` with
+`on`).
+
 1. In Settings › Linked servers add a link, say `claude`, and leave the address
    empty. Copy the code into a file only you can read (`chmod 600`).
 2. Where the agent shall run:

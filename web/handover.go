@@ -501,3 +501,54 @@ func mustJSON(v any) json.RawMessage {
 	}
 	return b
 }
+
+// handToAgents is what makes "Waiting for: <an agent>" enough to give an
+// action to that agent: when the user sets an action's waiting-for to the
+// name of one of their links that an agent's runner collects from, the
+// action is handed over to it, as if they had pressed "Hand over". Upper and
+// lower case do not matter. A link to a person's server is never handed to
+// this way: writing a colleague's name must not send them anything.
+func (s *Server) handToAgents(v *store.View, user string, logged []core.Op) error {
+	var agents []Link
+	for _, l := range s.userLinks(user) {
+		if l.Agent {
+			agents = append(agents, l)
+		}
+	}
+	if len(agents) == 0 {
+		return nil
+	}
+	handed := false
+	for _, op := range logged {
+		var to string
+		switch op.Type {
+		case core.OpCreate:
+			var it core.Item
+			if json.Unmarshal(op.Payload, &it) == nil {
+				to = it.WaitingOn
+			}
+		case core.OpPatch:
+			for _, c := range op.Changes {
+				if c.Field == "waiting_on" {
+					json.Unmarshal(c.New, &to)
+				}
+			}
+		}
+		at := slices.IndexFunc(agents, func(l Link) bool { return to != "" && strings.EqualFold(l.Name, to) })
+		if at < 0 || op.Actor != user {
+			continue
+		}
+		it, err := v.Find(op.Item)
+		if err != nil || s.handed(user)[it.ID] != "" || !s.canHandOver(user, it) || !strings.EqualFold(it.WaitingOn, to) {
+			continue
+		}
+		if err := s.recordHandover(user, agents[at].Name, it.ID); err != nil {
+			return err
+		}
+		handed = true
+	}
+	if handed {
+		s.KickLinks()
+	}
+	return nil
+}

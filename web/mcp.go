@@ -377,10 +377,11 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 		},
 		{
 			Name:        "list_waiting_for",
-			Description: "What the user waits for from others: actions given to someone, and actions that wait for a person.",
-			Schema:      schema(propSpace + `,` + propLimit),
+			Description: "What the user waits for from others: actions given to someone, and actions that wait for a person. With \"on\", only what waits for that name: an agent the user calls by a name (for example \"Claude@Work\") finds here what they are waiting for from it.",
+			Schema:      schema(`"on":{"type":"string","description":"A name: only what the user waits for from them. Upper and lower case do not matter."},` + propSpace + `,` + propLimit),
 			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
 				var in struct {
+					On    string `json:"on"`
 					Space string `json:"space"`
 					Limit int    `json:"limit"`
 				}
@@ -392,6 +393,9 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 				}
 				if err := s.asUser(ctx, user, "GET", "/api/v1/engage?tab=waiting", nil, &out); err != nil {
 					return nil, err
+				}
+				if in.On != "" {
+					out.Items = slices.DeleteFunc(out.Items, func(b Brief) bool { return !strings.EqualFold(b.WaitingOn, in.On) })
 				}
 				return mcpCut(inSpace(briefs(out.Items), in.Space), in.Limit), nil
 			},

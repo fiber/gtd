@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -187,5 +188,67 @@ func TestAgentReports(t *testing.T) {
 		if _, _, _, code := m.call("report", args); code != -32602 {
 			t.Errorf("report with %s: code %v", name, code)
 		}
+	}
+}
+
+// TestWaitingForAnAgentHandsOver: setting "waiting for" to the name of an
+// agent's link gives the action to that agent; the name of a person's link,
+// or of nobody's, sends nothing anywhere.
+func TestWaitingForAnAgentHandsOver(t *testing.T) {
+	s := newSite(t)
+	robin := s.login("robin")
+	var links struct {
+		Links []struct{ Name, Token string }
+	}
+	code := func(name string) string {
+		robin.ok("POST", "/api/v1/me/links", map[string]string{"name": name}, &links)
+		for _, l := range links.Links {
+			if l.Name == name {
+				token, _ := splitCode(l.Token)
+				return token
+			}
+		}
+		t.Fatalf("no link %q in %+v", name, links.Links)
+		return ""
+	}
+	work, home, person := code("Claude@Work"), code("Claude@Home"), code("kim-server")
+	outbox := func(token, query string) string {
+		_, body := linkCall(t, s, token, "GET", "/api/v1/outbox"+query, nil)
+		return body
+	}
+	// The runners have come once: these two links are agents'. The third is a person's server.
+	outbox(work, "?agent=1")
+	outbox(home, "?agent=1")
+	wait := func(title, on string) string {
+		id := robin.create("robin", map[string]any{"kind": "action", "title": title})
+		var iv ItemView
+		robin.ok("GET", "/api/v1/items/"+id, nil, &iv)
+		robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "patch", "item": id, "base_rev": iv.Rev,
+			"changes": []map[string]any{{"field": "waiting_on", "new": on}}}}}, nil)
+		return id
+	}
+	atWork := wait("Review the proposal", "claude@work") // lower case: the same agent
+	wait("Sort the photos", "Claude@Home")
+	wait("Ask about the keys", "kim-server")
+	wait("Ask the landlord", "Mr Brown")
+	if b := outbox(work, "?agent=1"); !strings.Contains(b, "Review the proposal") || strings.Contains(b, "Sort the photos") {
+		t.Errorf("the work agent's outbox: %s", b)
+	}
+	if b := outbox(home, "?agent=1"); !strings.Contains(b, "Sort the photos") || strings.Contains(b, "Review the proposal") {
+		t.Errorf("the home agent's outbox: %s", b)
+	}
+	if b := outbox(person, ""); strings.Contains(b, "Ask about the keys") {
+		t.Errorf("a person's server was sent an action by its name alone: %s", b)
+	}
+	var iv ItemView
+	robin.ok("GET", "/api/v1/items/"+atWork, nil, &iv)
+	if iv.State != core.StWaiting || iv.HandedTo != "Claude@Work" || !slices.Contains(iv.Options.People, "Claude@Home") || slices.Contains(iv.Options.People, "kim-server") {
+		t.Errorf("the handed action: state %s, handed to %q, offered %v", iv.State, iv.HandedTo, iv.Options.People)
+	}
+	// Setting the same name again hands nothing over twice.
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "patch", "item": atWork, "base_rev": iv.Rev,
+		"changes": []map[string]any{{"field": "waiting_on", "new": "Claude@Work"}}}}}, nil)
+	if n := strings.Count(outbox(work, "?agent=1"), "Review the proposal"); n != 1 {
+		t.Errorf("the action is in the outbox %d times", n)
 	}
 }

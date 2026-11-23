@@ -687,6 +687,9 @@ func (s *Server) postOps(w http.ResponseWriter, r *http.Request, a actor) error 
 		}
 	}
 	logged, err := v.Apply(in.Space, in.Ops...)
+	if err == nil {
+		err = s.handToAgents(v, a.user, logged)
+	}
 	if err != nil {
 		return err
 	}
@@ -1734,6 +1737,12 @@ func (s *Server) wizardStep(w http.ResponseWriter, r *http.Request, a actor) err
 			space = a.user // a capture that does not move is decided where it is: in the inbox
 		}
 		if logged, err = v.Apply(space, ops...); err != nil {
+			return err
+		}
+	}
+	if ws.kind == "clarify" && ws.clarify.HandTo == "" {
+		// "Someone else: <an agent's name>" hands over like the chip does.
+		if err := s.handToAgents(v, a.user, logged); err != nil {
 			return err
 		}
 	}
