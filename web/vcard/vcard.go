@@ -12,6 +12,7 @@ import (
 	"errors"
 	"io"
 	"mime/quotedprintable"
+	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -35,12 +36,21 @@ type Contact struct {
 	Phones   []Phone  `json:"phones,omitempty"`
 	Mails    []string `json:"mails,omitempty"`
 	Sites    []string `json:"sites,omitempty"`
+	// Changed is the day the entry was last changed in the address book
+	// ("YYYY-MM-DD", from REV), where the file says so: an entry untouched
+	// for fifteen years should look its age.
+	Changed string `json:"changed,omitempty"`
+	// Groups are the labels or categories the address book files it under.
+	Groups []string `json:"groups,omitempty"`
 }
 
-// Phone is a number as the card writes it, and what it is for.
+// Phone is a number as the card writes it, and what it is for. A card's
+// numbers are ordered: the one marked as preferred, then mobile ones, then
+// the rest as the file has them. None is left out.
 type Phone struct {
 	Number string `json:"number"`
 	Kind   string `json:"kind,omitempty"` // cell, work, home, fax, or ""
+	Pref   bool   `json:"pref,omitempty"` // the address book marks it as the one to use
 }
 
 // ErrNoCards: the file holds no card at all.
@@ -148,7 +158,7 @@ func readLine(br *bufio.Reader) (s string, long bool, err error) {
 	}
 }
 
-var wanted = map[string]bool{"FN": true, "N": true, "ORG": true, "BDAY": true, "TEL": true, "EMAIL": true, "URL": true}
+var wanted = map[string]bool{"FN": true, "N": true, "ORG": true, "BDAY": true, "TEL": true, "EMAIL": true, "URL": true, "REV": true, "CATEGORIES": true}
 
 func isQP(line string) bool {
 	head, _, ok := strings.Cut(line, ":")
@@ -308,7 +318,18 @@ func contact(props []prop) (Contact, bool) {
 				num = strings.TrimSpace(num[4:])
 			}
 			if num != "" && len(c.Phones) < maxEach && !hasPhone(c.Phones, num) {
-				c.Phones = append(c.Phones, Phone{Number: num, Kind: phoneKind(p)})
+				_, pref := p.params["PREF"] // vCard 4: PREF=1; older ones: TYPE=PREF
+				c.Phones = append(c.Phones, Phone{Number: num, Kind: phoneKind(p), Pref: pref || p.has("TYPE", "PREF")})
+			}
+		case "REV":
+			if c.Changed == "" {
+				c.Changed = revDay(strings.TrimSpace(p.value))
+			}
+		case "CATEGORIES":
+			for _, g := range split(p.decoded(), ',') {
+				if g = clean(g); g != "" && len(c.Groups) < maxEach && !contains(c.Groups, g) {
+					c.Groups = append(c.Groups, g)
+				}
 			}
 		case "EMAIL":
 			m := text(p)
@@ -334,7 +355,36 @@ func contact(props []prop) (Contact, bool) {
 	if c.Name == c.Org {
 		c.Org = ""
 	}
+	rank := func(p Phone) int {
+		switch {
+		case p.Pref:
+			return 0
+		case p.Kind == "cell":
+			return 1
+		}
+		return 2
+	}
+	sort.SliceStable(c.Phones, func(i, j int) bool { return rank(c.Phones[i]) < rank(c.Phones[j]) })
 	return c, c.Name != ""
+}
+
+// revDay reads REV, the moment an entry was last changed: 2009-03-01T12:00:00Z,
+// 20090301T120000Z, or a date alone. It returns the day, or "" for anything else.
+func revDay(v string) string {
+	if i := strings.IndexAny(v, "Tt"); i >= 0 {
+		v = v[:i]
+	}
+	digits := strings.ReplaceAll(v, "-", "")
+	if len(digits) != 8 || strings.Trim(digits, "0123456789") != "" {
+		return ""
+	}
+	y, _ := strconv.Atoi(digits[:4])
+	m, _ := strconv.Atoi(digits[4:6])
+	d, _ := strconv.Atoi(digits[6:])
+	if y < 1970 || y > 2200 || m < 1 || m > 12 || d < 1 || d > 31 {
+		return ""
+	}
+	return digits[:4] + "-" + digits[4:6] + "-" + digits[6:]
 }
 
 func contains(list []string, s string) bool {
