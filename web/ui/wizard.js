@@ -8,7 +8,7 @@ import { View, html, nothing, chips, dateField, select, go } from './widgets.js'
 class Wizard extends View {
   static properties = {
     kind: {}, item: {}, cancel: {}, skip: { type: Number }, step: { state: true }, values: { state: true }, error: { state: true },
-    busy: { state: true },
+    busy: { state: true }, asking: { state: true },
   };
 
   connectedCallback() {
@@ -80,6 +80,22 @@ class Wizard extends View {
       }
     });
     return this._redraw;
+  }
+
+  // AI, on request (Clarify): the panel stays usable while the model is
+  // asked. When it has answered, the panel is drawn again with the proposals
+  // at their fields, and with whatever was chosen meanwhile.
+  async suggest() {
+    if (this.asking) return;
+    const session = this.session;
+    this.asking = true;
+    try {
+      await store.wizardStep(this.kind, session, { choice: 'suggest', values: this.values });
+      if (session === this.session && this.step) await this.redraw();
+    } catch (e) {
+      if (session === this.session) this.error = { field: e.field, text: t(e.message) };
+    }
+    this.asking = false;
   }
 
   async answer(choice) {
@@ -197,8 +213,8 @@ class Wizard extends View {
         <div class="frame-body">
         ${panel ? html`<div class="about">${d.original ? nothing : subject}${this.data(about)}</div>` : nothing}
         <div class="answer">
-        <h1>${t(s.question)}${panel && d.ai ? html` <button type="button" class="ai" ?disabled=${this.busy}
-          title=${t('clarify.suggest_hint', { model: store.me.ai?.name || '' })} @click=${() => this.answer('suggest')}>✦ ${t('clarify.suggest')}</button>` : nothing}</h1>
+        <h1>${t(s.question)}${panel && d.ai ? html` <button type="button" class="ai" ?disabled=${this.asking}
+          title=${t('clarify.suggest_hint', { model: store.me.ai?.name || '' })} @click=${() => this.suggest()}>${this.asking ? t('tasklines.asking') : '✦ ' + t('clarify.suggest')}</button>` : nothing}</h1>
         ${panel ? nothing : subject}
         ${this.data(panel ? { done: d.done, people: d.people } : s.data)}
         <div class="fields">${(s.fields || []).map((f) => this.field(f))}</div>

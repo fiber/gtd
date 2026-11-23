@@ -44,6 +44,9 @@ func (s *Server) aiFor(user string, sp *core.Space) (ai.Provider, error) {
 // the backend's own words to the server's log: the user sees which kind of
 // failure it is, the operator sees why.
 func (s *Server) aiFailed(user string, err error) error {
+	if errors.Is(err, context.Canceled) {
+		return err // the user left; nobody is there to tell
+	}
 	log.Printf("gtd: ai: asked by %s: %v", user, err)
 	switch {
 	case errors.Is(err, ai.ErrQuota):
@@ -209,7 +212,7 @@ func (s *Server) suggestLabels(w http.ResponseWriter, r *http.Request, a actor) 
 	} else if p == nil {
 		return &keyError{http.StatusBadRequest, "ai.off", ""}
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Minute)
+	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 	defer cancel()
 	today := s.today()
 	labels, skipped := map[string]ai.Label{}, 0
@@ -318,7 +321,8 @@ func (s *Server) clarifySuggest(ctx context.Context, v *store.View, ws *wizardSe
 	s.app.mu.Lock()
 	text := ws.clarify.Original
 	s.app.mu.Unlock()
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	// Someone is looking at a panel and waiting: better no proposal than a long wait.
+	ctx, cancel := context.WithTimeout(ctx, 40*time.Second)
 	defer cancel()
 	got, err := ai.SuggestClarify(ctx, p, text, env.Contexts, titles)
 	if err != nil {

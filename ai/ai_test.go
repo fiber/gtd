@@ -311,3 +311,22 @@ func TestWhyItFailed(t *testing.T) {
 		}
 	}
 }
+
+// TestNoLongWait: when the provider asks to wait longer than the caller
+// has, the caller gets the provider's reason at once, not a timeout later.
+func TestNoLongWait(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("retry-after", "20")
+		w.WriteHeader(503)
+		io.WriteString(w, `{"error":{"message":"high demand"}}`)
+	}))
+	defer srv.Close()
+	p, _ := New(Options{Provider: "gemini", APIKey: "k", BaseURL: srv.URL})
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	start := time.Now()
+	_, err := p.Ask(ctx, "s", "m")
+	if !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "high demand") || time.Since(start) > 2*time.Second {
+		t.Errorf("after %v: %v", time.Since(start), err)
+	}
+}

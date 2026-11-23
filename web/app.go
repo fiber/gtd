@@ -1629,12 +1629,14 @@ func (s *Server) wizardStep(w http.ResponseWriter, r *http.Request, a actor) err
 		ap.mu.Unlock()
 	}
 	if ws.kind == "clarify" && in.Choice == "suggest" {
-		// AI, on request: proposals for this capture. They are offered at
-		// the fields; for the machine it is a redraw like any other.
+		// AI, on request: proposals for this capture, kept with the session
+		// and offered at the fields from the next redraw on.
+		// It does not touch the answers: the client asks for the panel again
+		// when it wants to show them, with whatever was chosen meanwhile.
 		if err := s.clarifySuggest(r.Context(), v, ws); err != nil {
 			return err
 		}
-		in.Choice = "change"
+		return reply(w, map[string]any{"proposed": true})
 	}
 	env, err := s.wizardEnv(v, ws)
 	if err != nil {

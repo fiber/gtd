@@ -87,7 +87,8 @@ func New(o Options) (Provider, error) {
 var backoff = 2 * time.Second
 
 // retry runs do up to four times, waiting between attempts while it says
-// the failure is one to wait out.
+// the failure is one to wait out. When the caller's time runs out first, the
+// last failure is returned, not the timeout: it says why there is no answer.
 func retry(ctx context.Context, do func() (retryable bool, wait time.Duration, err error)) error {
 	for attempt := 0; ; attempt++ {
 		again, wait, err := do()
@@ -97,9 +98,12 @@ func retry(ctx context.Context, do func() (retryable bool, wait time.Duration, e
 		if wait <= 0 || wait > 30*time.Second {
 			wait = time.Duration(attempt+1) * backoff
 		}
+		if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) < wait {
+			return err // the wait would outlast the caller
+		}
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			return err
 		case <-time.After(wait):
 		}
 	}

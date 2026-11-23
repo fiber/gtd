@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/pem"
+	"log"
 	"path/filepath"
 
 	"errors"
@@ -29,6 +30,8 @@ import (
 // Unix socket <data_dir>/gtd.sock (mode 0660) for the CLI, and the API plus
 // the web UI over HTTP on server.listen (behind nginx for TLS).
 func serve(g globals, stdout, stderr io.Writer) error {
+	log.SetFlags(0) // the journal has the time
+	log.SetOutput(stderr)
 	cfg, err := loadConfig(g.data)
 	if err != nil {
 		return err

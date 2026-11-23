@@ -340,9 +340,10 @@ func TestClarifySuggest(t *testing.T) {
 	if code, body := step("change", map[string]string{"title": "plumber?? quote"}); code != 200 || w.Step.Data["ai"] != true {
 		t.Fatalf("the panel with AI allowed: %d %s", code, body)
 	}
-	if code, body := step("suggest", map[string]string{"title": "plumber?? quote", "kind": "action"}); code != 200 || m.calls() != 1 {
+	if code, body := step("suggest", map[string]string{"title": "plumber?? quote", "kind": "action"}); code != 200 || m.calls() != 1 || !strings.Contains(body, `"proposed":true`) {
 		t.Fatalf("suggest: %d %s", code, body)
 	}
+	step("change", map[string]string{"title": "plumber?? quote", "kind": "action"})
 	if sent := m.asked[0]; !strings.Contains(sent, "plumber?? quote") || !strings.Contains(sent, "1. Bathroom") || strings.Contains(sent, project) {
 		t.Errorf("sent to the model:\n%s", sent)
 	}

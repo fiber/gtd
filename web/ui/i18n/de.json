@@ -62,7 +62,7 @@
  "ai.state.off": "aus (kein Embedding-Anbieter konfiguriert)",
  "ai.state.offline": "nicht erreichbar",
  "ai.state.ok": "bereit",
- "ai.unavailable": "Das Modell ist gerade nicht erreichbar oder überlastet. Versuch es später wieder; im Protokoll des Servers steht, warum.",
+ "ai.unavailable": "Das Modell hat nicht rechtzeitig geantwortet oder ist gerade überlastet. Versuch es später wieder; im Protokoll des Servers steht, warum.",
  "app.not_found": "Diese Seite gibt es nicht.",
  "areas.actions": "{n} offene Schritte",
  "areas.empty": "Noch keine Bereiche.",
