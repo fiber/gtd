@@ -2,25 +2,15 @@ package wizard
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"github.com/fiber/gtd/core"
 )
 
-// Clarify step keys, in the order of SPEC §5.2.
-const (
-	StepWhat       = "what"        // 1. what is it, and what becomes of it?
-	StepSomeday    = "someday"     //    no → someday: not before?
-	StepReference  = "reference"   //    no → reference: where does it belong?
-	StepProject    = "project"     //    yes → which project, or a new one
-	StepAction     = "action"      // 5. next physical action?
-	StepTwoMinutes = "two_minutes" // 6. under 2 minutes?
-	StepDoNow      = "do_now"      //    yes → do it now
-	StepWho        = "who"         // 7. who?
-	StepPerson     = "person"      //    someone who is not a member
-	StepWhen       = "when"        // 8. when and where?
-	StepAfter      = "after"       // 9. anything after that? (projects)
-)
+// StepClarify is Clarify's one screen: the capture on one side, every
+// decision about it on the other (SPEC §5.2).
+const StepClarify = "clarify"
 
 // NewProject is the project a capture turns into.
 type NewProject struct {
@@ -38,8 +28,6 @@ type Followup struct {
 
 // Clarify processes one capture. The zero value is not usable: StartClarify.
 type Clarify struct {
-	At string `json:"at"`
-
 	// The capture as it was when the wizard started.
 	Item        string            `json:"item"`
 	Rev         uint64            `json:"rev"`
@@ -48,207 +36,224 @@ type Clarify struct {
 	OldBody     string            `json:"old_body"`
 	Attachments []core.Attachment `json:"attachments,omitempty"`
 
-	// Answers so far.
-	Title       string      `json:"title"`
-	Body        string      `json:"body"`
-	Outcome     string      `json:"outcome,omitempty"`     // trash | someday | reference | action
-	Multi       bool        `json:"multi,omitempty"`       // more than one step: a project
-	Space       string      `json:"space,omitempty"`       // the shared space the capture moves to; "" = it stays
-	SendTo      string      `json:"send_to,omitempty"`     // the linked server the capture is sent to
-	Project     string      `json:"project,omitempty"`     // existing project
-	NewProject  *NewProject `json:"new_project,omitempty"` // the capture becomes this project
-	Area        string      `json:"area,omitempty"`
-	Template    string      `json:"template,omitempty"`
-	Action      string      `json:"action,omitempty"`
-	DoneActions []string    `json:"done_actions,omitempty"` // done in two minutes, before Action
-	Complete    bool        `json:"complete,omitempty"`     // the project is finished with DoneActions
-	Duplicate   string      `json:"duplicate,omitempty"`    // the item this capture is a duplicate of
-	WaitingOn   string      `json:"waiting_on,omitempty"`
-	HandTo      string      `json:"hand_to,omitempty"`  // the linked server the action is handed to; it is then waited for
-	Delegate    string      `json:"delegate,omitempty"` // the member who gets the action
-	Context     string      `json:"context,omitempty"`
-	Defer       string      `json:"defer,omitempty"`
-	Target      string      `json:"target,omitempty"`
-	Due         string      `json:"due,omitempty"`
-	Energy      string      `json:"energy,omitempty"`
-	Time        string      `json:"time,omitempty"`
-	Followups   []Followup  `json:"followups,omitempty"`
+	// What the panel shows: the answers so far, by field key. Which fields
+	// there are follows from them (Step).
+	Values      map[string]string `json:"values"`
+	DoneActions []string          `json:"done_actions,omitempty"` // done in two minutes, before Action
+	Followups   []Followup        `json:"followups,omitempty"`
+
+	// The decision, read from Values when the panel is applied.
+	Title      string      `json:"title"`
+	Body       string      `json:"body"`
+	Outcome    string      `json:"outcome,omitempty"`     // trash | someday | reference | action | duplicate | send | later
+	Multi      bool        `json:"multi,omitempty"`       // more than one step: a project
+	Space      string      `json:"space,omitempty"`       // the shared space the capture moves to; "" = it stays
+	SendTo     string      `json:"send_to,omitempty"`     // the linked server the capture is sent to
+	Project    string      `json:"project,omitempty"`     // existing project
+	NewProject *NewProject `json:"new_project,omitempty"` // the capture becomes this project
+	Area       string      `json:"area,omitempty"`
+	Template   string      `json:"template,omitempty"`
+	Action     string      `json:"action,omitempty"`
+	Complete   bool        `json:"complete,omitempty"`  // the project is finished with DoneActions
+	Duplicate  string      `json:"duplicate,omitempty"` // the item this capture is a duplicate of
+	WaitingOn  string      `json:"waiting_on,omitempty"`
+	HandTo     string      `json:"hand_to,omitempty"`  // the linked server the action is handed to; it is then waited for
+	Delegate   string      `json:"delegate,omitempty"` // the member who gets the action
+	Context    string      `json:"context,omitempty"`
+	Defer      string      `json:"defer,omitempty"`
+	Target     string      `json:"target,omitempty"`
+	Due        string      `json:"due,omitempty"`
+	Energy     string      `json:"energy,omitempty"`
+	Time       string      `json:"time,omitempty"`
 }
 
 // StartClarify begins with a capture from the inbox.
 func StartClarify(capture *core.Item) Clarify {
-	return Clarify{At: StepWhat, Item: capture.ID, Rev: capture.Rev, Original: capture.Original,
+	return Clarify{Item: capture.ID, Rev: capture.Rev, Original: capture.Original,
 		OldTitle: capture.Title, OldBody: capture.Body, Attachments: capture.Attachments,
-		Title: capture.Title, Body: capture.Body}
-}
-
-func (c Clarify) inProject() bool { return c.Project != "" || c.NewProject != nil }
-
-func (c Clarify) projectTitle(env Env) string {
-	if c.NewProject != nil {
-		return c.NewProject.Title
-	}
-	p, _ := env.project(c.Project)
-	return p.Title
+		Values: map[string]string{"title": capture.Title, "body": capture.Body}}
 }
 
 var (
-	yesNo     = []Option{{Value: "yes", Label: "answer.yes"}, {Value: "no", Label: "answer.no"}}
-	cont      = []Option{{Value: "continue", Label: "answer.continue"}}
+	kinds     = labels("clarify.opt.", "action", "project", "reference", "someday")
 	energies  = labels("energy.", "low", "med", "high")
 	durations = labels("time.", "5m", "15m", "30m", "1h", "2h+")
 )
 
-// Step describes the current question.
+// among returns v if it is one of the options, and otherwise fallback: what
+// the panel shows is always a real choice, also after the space changed.
+func among(v string, opts []Option, fallback string) string {
+	if slices.ContainsFunc(opts, func(o Option) bool { return o.Value == v }) {
+		return v
+	}
+	return fallback
+}
+
+// home is the space the capture is in: the first of the offered ones.
+func (c Clarify) home(env Env) string {
+	if len(env.Spaces) > 0 {
+		return env.Spaces[0].ID
+	}
+	return env.Space.ID
+}
+
+func (c Clarify) kind() string { return among(c.Values["kind"], kinds, "action") }
+
+// actionKey is the field that holds the next action: the title, unless the
+// capture becomes a new project, whose outcome is then the title.
+func (c Clarify) actionKey(env Env) string {
+	if _, existing := env.project(c.Values["project"]); c.kind() == "project" && !existing {
+		return "action"
+	}
+	return "title"
+}
+
+// whoOptions: me, a member of the space (delegation, COLLAB §3), someone on
+// a linked server (the action stays here, waiting, and arrives in their
+// inbox), or someone who is not a user anywhere (then it is something to
+// wait for).
+func (c Clarify) whoOptions(env Env) []Option {
+	opts := []Option{{Value: "me", Label: "clarify.opt.me"}}
+	for _, m := range env.Members {
+		opts = append(opts, Option{Value: "member:" + m.ID, Text: m.Title})
+	}
+	for _, name := range env.Links {
+		opts = append(opts, Option{Value: "link:" + name, Label: "clarify.opt.hand_over", Text: name})
+	}
+	return append(opts, Option{Value: "person", Label: "clarify.opt.person"})
+}
+
+// Step describes the panel for the answers so far. A field marked Live
+// decides which other fields there are: the client sends the answers again
+// (choice "change") when it changes, and shows the step that comes back.
 func (c Clarify) Step(env Env) Step {
-	s := Step{Key: c.At, Question: "clarify." + c.At, Subject: c.Title, Type: TypeForm, Options: cont}
-	switch c.At {
-	case StepWhat:
-		s.Subject = ""
-		s.Fields = []Field{
-			{Key: "title", Type: "text", Label: "field.title", Value: c.Title, Required: true},
-			{Key: "body", Type: "textarea", Label: "field.body", Value: c.Body},
+	v := c.Values
+	kind := c.kind()
+	s := Step{Type: TypePanel, Key: StepClarify, Question: "clarify.what", Subject: c.OldTitle,
+		Data: map[string]any{"original": c.Original, "attachments": c.Attachments}}
+	areas := refOptions("option.none", env.Areas)
+	add := func(f ...Field) { s.Fields = append(s.Fields, f...) }
+
+	add(Field{Key: "kind", Type: "chips", Label: "field.kind", Value: kind, Options: kinds, Live: true})
+	title := Field{Key: "title", Type: "text", Label: "field.title", Value: v["title"], Required: true}
+	if kind == "action" {
+		title.Label, title.Hint = "field.action", "hint.action"
+	}
+	if kind == "project" {
+		projects := refOptions("option.new_project", env.Projects)
+		add(Field{Key: "project", Type: "select", Label: "field.add_to_project", Value: among(v["project"], projects, ""),
+			Options: projects, Suggest: env.suggest(), Live: true})
+		if c.actionKey(env) == "title" {
+			title.Label, title.Hint = "field.action", "hint.action"
+			add(title)
+		} else {
+			title.Label, title.Hint = "field.outcome", "hint.outcome"
+			parents := refOptions("option.none", env.Projects)
+			add(title,
+				Field{Key: "action", Type: "text", Label: "field.action", Value: v["action"], Required: true, Hint: "hint.action"},
+				Field{Key: "parent", Type: "select", Label: "field.parent", Value: among(v["parent"], parents, ""), Options: parents, Suggest: env.suggest()},
+				Field{Key: "project_target", Type: "date", Label: "field.project_target", Value: v["project_target"], Options: DatePresets(env.Today)})
 		}
-		s.Data = map[string]any{"original": c.Original, "attachments": c.Attachments}
-		// Where it belongs (SPEC §5.2 step 2), only with shared spaces to choose
-		// from: the space it is in is set, so nothing has to be touched for
-		// what stays private. A suggestion never chooses (invariant 2).
-		if len(env.Spaces) > 1 {
-			f := Field{Key: "space", Type: "chips", Label: "field.space", Value: env.Spaces[0].ID}
-			for i, sp := range env.Spaces {
-				if sp.ID == env.SpaceHint {
-					f.Value = sp.ID // the user's own choice at capture, not a suggestion
-				}
-				o := Option{Value: sp.ID, Text: sp.Title}
-				if i == 0 {
-					o.Label = "clarify.opt.personal"
-				}
-				f.Options = append(f.Options, o)
+	} else {
+		add(title)
+	}
+	// Where it belongs (SPEC §5.2 step 2), only with shared spaces to choose
+	// from: the space it is in is set, so nothing has to be touched for what
+	// stays private. A suggestion never chooses (invariant 2).
+	if len(env.Spaces) > 1 {
+		f := Field{Key: "space", Type: "chips", Label: "field.space", Live: true}
+		for i, sp := range env.Spaces {
+			o := Option{Value: sp.ID, Text: sp.Title}
+			if i == 0 {
+				o.Label = "clarify.opt.personal"
 			}
-			if len(c.Attachments) > 0 {
-				f.Hint = "hint.space_attachments"
-			}
-			s.Fields = append(s.Fields, f)
+			f.Options = append(f.Options, o)
 		}
-		// One screen decides what the capture becomes. The first option is
-		// what Enter does.
-		s.Options = []Option{{Value: "action", Label: "clarify.opt.action"}, {Value: "project", Label: "clarify.opt.project"},
-			{Value: "reference", Label: "clarify.opt.reference"}, {Value: "someday", Label: "clarify.opt.someday"},
-			{Value: "trash", Label: "clarify.opt.trash"}}
-		if env.Later {
-			s.Options = append(s.Options, Option{Value: "later", Label: "clarify.opt.later"})
+		// Before the user touched it, the space they picked when making the
+		// capture is selected: their own choice, not a suggestion.
+		f.Value = among(v["space"], f.Options, among(env.SpaceHint, f.Options, env.Spaces[0].ID))
+		if len(c.Attachments) > 0 {
+			f.Hint = "hint.space_attachments"
 		}
-		for _, name := range env.Links {
-			s.Options = append(s.Options, Option{Value: "send:" + name, Label: "clarify.opt.send", Text: name})
-		}
-		if len(env.Similar) > 0 {
-			s.Data["similar"] = env.Similar
-			// "Duplicate of…" appends the capture to that item. Only for items
-			// of the same space: a batch of ops stays in one space.
-			for _, sim := range env.Similar {
-				if sim.Space == env.Space.ID {
-					s.Options = append(s.Options, Option{Value: "dup:" + sim.ID, Label: "clarify.opt.duplicate", Text: sim.Title})
-				}
-			}
-		}
-	case StepSomeday:
-		s.Fields = []Field{{Key: "defer_until", Type: "date", Label: "field.defer_until", Options: DatePresets(env.Today)}}
-	case StepReference:
-		s.Fields = []Field{
-			{Key: "project", Type: "select", Label: "field.project", Options: refOptions("option.unsorted", env.Projects), Suggest: env.suggest()},
-			{Key: "new_project", Type: "text", Label: "field.new_project"},
-			{Key: "area", Type: "select", Label: "field.area", Options: refOptions("option.none", env.Areas)},
-		}
+		add(f)
+	}
+	switch kind {
+	case "someday":
+		add(Field{Key: "defer_until", Type: "date", Label: "field.defer_until", Value: v["defer_until"], Options: DatePresets(env.Today)})
+	case "reference":
+		projects := refOptions("option.unsorted", env.Projects)
+		add(Field{Key: "project", Type: "select", Label: "field.project", Value: among(v["project"], projects, ""), Options: projects, Suggest: env.suggest()},
+			Field{Key: "new_project", Type: "text", Label: "field.new_project", Value: v["new_project"]},
+			Field{Key: "area", Type: "select", Label: "field.area", Value: among(v["area"], areas, ""), Options: areas})
 		if tpls := c.templates(env, core.KindNote); len(tpls) > 1 {
-			s.Fields = append(s.Fields, Field{Key: "template", Type: "select", Label: "field.template", Options: tpls})
+			add(Field{Key: "template", Type: "select", Label: "field.template", Value: among(v["template"], tpls, ""), Options: tpls})
 		}
-	case StepProject:
-		s.Fields = []Field{
-			{Key: "project", Type: "select", Label: "field.add_to_project", Options: refOptions("option.new_project", env.Projects), Suggest: env.suggest()},
-			{Key: "title", Type: "text", Label: "field.outcome", Value: c.Title, Hint: "hint.outcome"},
-			{Key: "parent", Type: "select", Label: "field.parent", Options: refOptions("option.none", env.Projects), Suggest: env.suggest()},
-			{Key: "area", Type: "select", Label: "field.area", Options: refOptions("option.none", env.Areas)},
-			{Key: "target", Type: "date", Label: "field.target", Options: DatePresets(env.Today)},
+	default: // an action, alone or as the next step of a project
+		who := c.whoOptions(env)
+		add(Field{Key: "area", Type: "select", Label: "field.area", Value: among(v["area"], areas, ""), Options: areas},
+			Field{Key: "who", Type: "chips", Label: "field.who", Value: among(v["who"], who, "me"), Options: who, Live: true})
+		if v["who"] == "person" {
+			add(Field{Key: "waiting_on", Type: "text", Label: "field.waiting_on", Value: v["waiting_on"], Required: true})
+			s.Data["people"] = env.Space.People
 		}
-	case StepAction:
-		value := c.Action
-		if value == "" && !c.inProject() {
-			value = c.Title
-		}
-		s.Fields = []Field{
-			{Key: "action", Type: "text", Label: "field.action", Value: value, Required: true, Hint: "hint.action"},
-			{Key: "area", Type: "select", Label: "field.area", Value: c.Area, Options: refOptions("option.none", env.Areas)},
-		}
-		if c.inProject() {
-			s.Subject = c.projectTitle(env)
+		contexts := ContextOptions(env.Contexts)
+		add(Field{Key: "context", Type: "chips", Label: "field.context", Value: among(v["context"], contexts, ""), Options: contexts},
+			Field{Key: "time", Type: "chips", Label: "field.time", Value: among(v["time"], durations, ""), Options: durations},
+			Field{Key: "energy", Type: "chips", Label: "field.energy", Value: among(v["energy"], energies, ""), Options: energies},
+			Field{Key: "defer_until", Type: "date", Label: "field.defer_until", Value: v["defer_until"], Options: DatePresets(env.Today)},
+			Field{Key: "target", Type: "date", Label: "field.target", Value: v["target"], Options: DatePresets(env.Today)},
+			Field{Key: "due", Type: "date", Label: "field.due", Value: v["due"], Hint: "hint.due"})
+	}
+	add(Field{Key: "body", Type: "textarea", Label: "field.body", Value: v["body"]})
+	if kind == "project" {
+		// Anything after that? Each planned step waits for the one before.
+		// Last in the panel: the steps added so far are listed below it.
+		add(Field{Key: "followup", Type: "text", Label: "field.followup", Value: v["followup"]},
+			Field{Key: "followup_target", Type: "date", Label: "field.followup_target", Value: v["followup_target"], Options: DatePresets(env.Today)})
+		if len(c.Followups) > 0 {
+			var after []string
+			for _, f := range c.Followups {
+				after = append(after, f.Title)
+			}
+			s.Data["after"] = after
 		}
 		if len(c.DoneActions) > 0 {
 			// SPEC §5.3: "Next action for <project>, or is it complete?"
 			s.Question = "clarify.action_next"
-			s.Options = append(s.Options[:1:1], Option{Value: "complete", Label: "clarify.opt.complete"})
-			s.Data = map[string]any{"done": c.DoneActions}
+			s.Data["done"] = c.DoneActions
 		}
-	case StepTwoMinutes:
-		s.Type, s.Options, s.Preselect, s.Subject = TypeChoice, yesNo, "no", c.Action
-	case StepDoNow:
-		s.Type, s.Subject = TypeChoice, c.Action
-		s.Options = []Option{{Value: "done", Label: "clarify.opt.done"}, {Value: "longer", Label: "clarify.opt.longer"}}
-		s.Data = map[string]any{"timer": 120}
-	case StepWho:
-		s.Type, s.Preselect, s.Subject = TypeChoice, "me", c.Action
-		// Me, a member of the space (delegation, COLLAB §3), or someone who
-		// is not a user here (then it is something to wait for).
-		s.Options = []Option{{Value: "me", Label: "clarify.opt.me"}}
-		for _, m := range env.Members {
-			s.Options = append(s.Options, Option{Value: "member:" + m.ID, Text: m.Title})
+	}
+
+	// The first option is what Enter does: it applies the panel.
+	s.Options = []Option{{Value: "apply", Label: "clarify.opt.apply"}}
+	if kind == "action" || kind == "project" {
+		// The two-minute rule (SPEC §5.2 step 6): do it now, and say so.
+		s.Options = append(s.Options, Option{Value: "done", Label: "clarify.opt.done"})
+	}
+	if kind == "project" {
+		if len(c.DoneActions) > 0 {
+			s.Options = append(s.Options, Option{Value: "complete", Label: "clarify.opt.complete"})
 		}
-		// Someone on a linked server: the action stays here, waiting, and
-		// arrives in their inbox.
-		for _, name := range env.Links {
-			s.Options = append(s.Options, Option{Value: "link:" + name, Label: "clarify.opt.hand_over", Text: name})
+		s.Options = append(s.Options, Option{Value: "add", Label: "clarify.opt.add"})
+	}
+	if env.Later {
+		s.Options = append(s.Options, Option{Value: "later", Label: "clarify.opt.later"})
+	}
+	s.Options = append(s.Options, Option{Value: "trash", Label: "clarify.opt.trash"})
+	for _, name := range env.Links {
+		s.Options = append(s.Options, Option{Value: "send:" + name, Label: "clarify.opt.send", Text: name})
+	}
+	if len(env.Similar) > 0 {
+		s.Data["similar"] = env.Similar
+		// "Duplicate of…" appends the capture to that item. Only for items
+		// of the space the capture is in: a batch of ops stays in one space.
+		for _, sim := range env.Similar {
+			if sim.Space == c.home(env) {
+				s.Options = append(s.Options, Option{Value: "dup:" + sim.ID, Label: "clarify.opt.duplicate", Text: sim.Title})
+			}
 		}
-		s.Options = append(s.Options, Option{Value: "person", Label: "clarify.opt.person"})
-	case StepPerson:
-		s.Subject = c.Action
-		s.Fields = []Field{{Key: "waiting_on", Type: "text", Label: "field.waiting_on", Value: c.WaitingOn, Required: true}}
-		s.Data = map[string]any{"people": env.Space.People}
-	case StepWhen:
-		s.Subject = c.Action
-		s.Fields = []Field{
-			{Key: "context", Type: "chips", Label: "field.context", Options: ContextOptions(env.Contexts)},
-			{Key: "defer_until", Type: "date", Label: "field.defer_until", Options: DatePresets(env.Today)},
-			{Key: "target", Type: "date", Label: "field.target", Options: DatePresets(env.Today)},
-			{Key: "due", Type: "date", Label: "field.due", Hint: "hint.due"},
-			{Key: "energy", Type: "chips", Label: "field.energy", Options: energies},
-			{Key: "time", Type: "chips", Label: "field.time", Options: durations},
-		}
-	case StepAfter:
-		s.Subject = c.projectTitle(env)
-		s.Fields = []Field{
-			{Key: "title", Type: "text", Label: "field.followup"},
-			{Key: "target", Type: "date", Label: "field.target", Options: DatePresets(env.Today)},
-		}
-		s.Options = []Option{{Value: "add", Label: "clarify.opt.add"}, {Value: "finish", Label: "clarify.opt.finish"}}
-		after := []string{c.Action}
-		for _, f := range c.Followups {
-			after = append(after, f.Title)
-		}
-		s.Data = map[string]any{"after": after}
 	}
 	return s
-}
-
-// afterSpace is the step that follows the first screen: what it is and where it belongs.
-func (c Clarify) afterSpace() string {
-	switch {
-	case c.Outcome == "someday":
-		return StepSomeday
-	case c.Outcome == "reference":
-		return StepReference
-	case c.Multi:
-		return StepProject
-	}
-	return StepAction
 }
 
 // templates returns the space's templates for a kind as options, led by "none".
@@ -262,193 +267,221 @@ func (c Clarify) templates(env Env, kind string) []Option {
 	return out
 }
 
-// Next applies the answer to the current step. It returns the next state, or
-// done with the ops that turn the capture into what was decided. newID
-// supplies IDs for the items those ops create.
+// ChoiceChange is the answer that decides nothing: the client sends it with
+// the current values when a Live field changed, to learn what the panel
+// looks like now.
+const ChoiceChange = "change"
+
+// Next takes the panel as the user left it. "change" only redraws it; "add"
+// and, in a project, "done" note one more step and stay; every other choice
+// ends the wizard with the ops that turn the capture into what was decided.
+// newID supplies IDs for the items those ops create. env belongs to the
+// space chosen in the values. A rejected answer returns c unchanged.
 func (c Clarify) Next(env Env, in Input, newID func() string) (next Clarify, ops []core.Op, done bool, err error) {
+	old := c
+	prev := c.Values["project"]
+	c.Values = map[string]string{}
+	for k, v := range in.Values {
+		c.Values[k] = v
+	}
+	if in.Choice == ChoiceChange {
+		// Adding to an existing project: its area is the action's, until the
+		// user says otherwise.
+		if p, ok := env.project(c.Values["project"]); ok && c.kind() == "project" && p.ID != prev {
+			c.Values["area"] = p.Area
+		}
+		return c, nil, false, nil
+	}
 	step := c.Step(env)
 	if err := choice(in, step.Options); err != nil {
-		return c, nil, false, err
+		return old, nil, false, err
 	}
 	val := func(k string) string { return strings.TrimSpace(in.Values[k]) }
-	field := func(k string) Field {
+	finish := func() (Clarify, []core.Op, bool, error) { return c, c.ops(env, newID), true, nil }
+	fail := func(err error) (Clarify, []core.Op, bool, error) { return old, nil, false, err }
+	has := func(k string) (Field, bool) {
 		for _, f := range step.Fields {
 			if f.Key == k {
-				return f
+				return f, true
 			}
 		}
-		return Field{}
+		return Field{}, false
 	}
-	finish := func() (Clarify, []core.Op, bool, error) { return c, c.ops(env, newID), true, nil }
+	// pick validates an optional choice among the options of a field the
+	// panel shows. A field it does not show has no value.
+	pick := func(k string) (string, error) {
+		f, ok := has(k)
+		if !ok {
+			return "", nil
+		}
+		return oneOf(in, k, f.Options)
+	}
 
-	switch c.At {
-	case StepWhat:
-		if id, ok := strings.CutPrefix(in.Choice, "dup:"); ok {
-			c.Outcome, c.Duplicate = "duplicate", id
-			return finish()
+	switch {
+	case strings.HasPrefix(in.Choice, "dup:"):
+		c.Outcome, c.Duplicate = "duplicate", strings.TrimPrefix(in.Choice, "dup:")
+		return finish()
+	case in.Choice == "later":
+		// Not decided now. Nothing changes; the caller puts the capture a
+		// few places back in the queue.
+		c.Outcome = "later"
+		return c, nil, true, nil
+	case strings.HasPrefix(in.Choice, "send:"):
+		// It belongs on another server: it goes to the inbox there as it
+		// was captured, and is decided there.
+		c.Outcome, c.SendTo = "send", strings.TrimPrefix(in.Choice, "send:")
+		return finish()
+	case in.Choice == "trash": // nothing else matters for what is thrown away
+		c.Outcome = "trash"
+		return finish()
+	case in.Choice == "add":
+		t := val("followup")
+		if t == "" {
+			return fail(required("followup"))
 		}
-		if in.Choice == "later" {
-			// Not decided now. Nothing changes; the caller puts the capture a
-			// few places back in the queue.
-			c.Outcome = "later"
-			return c, nil, true, nil
+		target, err := date(in, "followup_target")
+		if err != nil {
+			return fail(err)
 		}
-		if name, ok := strings.CutPrefix(in.Choice, "send:"); ok {
-			// It belongs on another server: it goes to the inbox there as it
-			// was captured, and is decided there.
-			c.Outcome, c.SendTo = "send", name
-			return finish()
+		c.Followups = append(slices.Clone(c.Followups), Followup{Title: t, Target: target})
+		c.Values["followup"], c.Values["followup_target"] = "", ""
+		return c, nil, false, nil
+	}
+
+	// apply, done or complete: read the decision from the values.
+	kind := c.kind()
+	c.Body = strings.TrimRight(in.Values["body"], " \t\r\n")
+	// The first space is the one the capture is in: it stays. No chip
+	// selected means the same.
+	if f, ok := has("space"); ok {
+		if c.Space, err = oneOf(in, "space", f.Options); err != nil {
+			return fail(err)
 		}
-		if in.Choice == "trash" { // the title does not matter for what is thrown away
-			c.Outcome = "trash"
-			return finish()
+		if c.Space == f.Options[0].Value {
+			c.Space = ""
 		}
+	}
+	switch kind {
+	case "someday":
+		c.Outcome = kind
 		if c.Title = val("title"); c.Title == "" {
-			return c, nil, false, required("title")
+			return fail(required("title"))
 		}
-		c.Body = strings.TrimRight(in.Values["body"], " \t\r\n")
-		switch in.Choice {
-		case "someday", "reference":
-			c.Outcome = in.Choice
-		default:
-			c.Outcome, c.Multi = "action", in.Choice == "project"
-		}
-		// The first space is the one the capture is in: it stays. No chip
-		// selected means the same.
-		if f := field("space"); len(f.Options) > 0 {
-			if c.Space, err = oneOf(in, "space", f.Options); err != nil {
-				return c, nil, false, err
-			}
-			if c.Space == f.Options[0].Value {
-				c.Space = ""
-			}
-		}
-		c.At = c.afterSpace()
-	case StepSomeday:
 		if c.Defer, err = date(in, "defer_until"); err != nil {
-			return c, nil, false, err
+			return fail(err)
 		}
 		return finish()
-	case StepReference:
-		if c.Project, err = oneOf(in, "project", field("project").Options); err != nil {
-			return c, nil, false, err
+	case "reference":
+		c.Outcome = kind
+		if c.Title = val("title"); c.Title == "" {
+			return fail(required("title"))
 		}
-		if c.Area, err = oneOf(in, "area", field("area").Options); err != nil {
-			return c, nil, false, err
+		if c.Project, err = pick("project"); err != nil {
+			return fail(err)
 		}
-		if c.Template, err = oneOf(in, "template", field("template").Options); err != nil {
-			return c, nil, false, err
+		if c.Area, err = pick("area"); err != nil {
+			return fail(err)
 		}
-		if title := val("new_project"); title != "" {
+		if c.Template, err = pick("template"); err != nil {
+			return fail(err)
+		}
+		if t := val("new_project"); t != "" {
 			// "New project" for a reference note: the note is filed into it.
-			c.Project, c.NewProject = "", &NewProject{Title: title, Area: c.Area}
+			c.Project, c.NewProject = "", &NewProject{Title: t, Area: c.Area}
 		}
 		return finish()
-	case StepProject:
-		if c.Project, err = oneOf(in, "project", field("project").Options); err != nil {
-			return c, nil, false, err
+	}
+
+	c.Outcome, c.Multi = "action", kind == "project"
+	if !c.Multi {
+		c.DoneActions, c.Followups = nil, nil // noted while it was still a project
+	}
+	if c.Area, err = pick("area"); err != nil {
+		return fail(err)
+	}
+	actionKey := c.actionKey(env)
+	if c.Multi {
+		if c.Project, err = pick("project"); err != nil {
+			return fail(err)
 		}
-		c.NewProject = nil
-		if p, ok := env.project(c.Project); ok {
-			c.Area = p.Area // preselect the action's area from the project
-		} else {
-			np := &NewProject{Title: val("title")}
+		if c.Project == "" {
+			np := &NewProject{Title: val("title"), Area: c.Area}
 			if np.Title == "" {
-				return c, nil, false, required("title")
+				return fail(required("title"))
 			}
-			if np.Parent, err = oneOf(in, "parent", field("parent").Options); err != nil {
-				return c, nil, false, err
+			if np.Parent, err = pick("parent"); err != nil {
+				return fail(err)
 			}
-			if np.Area, err = oneOf(in, "area", field("area").Options); err != nil {
-				return c, nil, false, err
+			if np.Target, err = date(in, "project_target"); err != nil {
+				return fail(err)
 			}
-			if np.Target, err = date(in, "target"); err != nil {
-				return c, nil, false, err
-			}
-			c.NewProject, c.Area = np, np.Area
+			c.NewProject = np
 		}
-		c.At = StepAction
-	case StepAction:
-		if in.Choice == "complete" {
-			c.Complete, c.Action = true, ""
+	}
+	if in.Choice == "complete" {
+		// The project is finished with what was done in two minutes.
+		c.Complete = true
+		return finish()
+	}
+	if c.Action = val(actionKey); c.Action == "" {
+		return fail(required(actionKey))
+	}
+	if in.Choice == "done" {
+		// Done in two minutes. A single action is finished with that; a
+		// project needs a next action, or it is complete.
+		c.DoneActions, c.Action = append(slices.Clone(c.DoneActions), c.Action), ""
+		if !c.Multi {
 			return finish()
 		}
-		if c.Action = val("action"); c.Action == "" {
-			return c, nil, false, required("action")
+		next := old
+		next.Values, next.DoneActions = c.Values, c.DoneActions
+		next.Values[actionKey] = ""
+		return next, nil, false, nil
+	}
+
+	switch who := val("who"); who {
+	case "", "me":
+	case "person":
+		if c.WaitingOn = val("waiting_on"); c.WaitingOn == "" {
+			return fail(required("waiting_on"))
 		}
-		if c.Area, err = oneOf(in, "area", field("area").Options); err != nil {
-			return c, nil, false, err
+	default:
+		if who, err = pick("who"); err != nil {
+			return fail(err)
 		}
-		c.At = StepTwoMinutes
-	case StepTwoMinutes:
-		c.At = StepWho
-		if in.Choice == "yes" {
-			c.At = StepDoNow
-		}
-	case StepDoNow:
-		if in.Choice == "longer" {
-			c.At = StepWho
-			break
-		}
-		c.DoneActions, c.Action = append(c.DoneActions, c.Action), ""
-		if !c.inProject() {
-			return finish()
-		}
-		c.At = StepAction // a project needs a next action, or it is complete
-	case StepWho:
-		c.WaitingOn, c.Delegate, c.HandTo, c.At = "", "", "", StepWhen
-		if in.Choice == "person" {
-			c.At = StepPerson
-		} else if id, ok := strings.CutPrefix(in.Choice, "member:"); ok {
+		if id, ok := strings.CutPrefix(who, "member:"); ok {
 			c.Delegate = id
-		} else if name, ok := strings.CutPrefix(in.Choice, "link:"); ok {
+		} else if name, ok := strings.CutPrefix(who, "link:"); ok {
 			c.HandTo, c.WaitingOn = name, name
 		}
-	case StepPerson:
-		if c.WaitingOn = val("waiting_on"); c.WaitingOn == "" {
-			return c, nil, false, required("waiting_on")
-		}
-		c.At = StepWhen
-	case StepWhen:
-		if c.Context, err = oneOf(in, "context", field("context").Options); err != nil {
-			return c, nil, false, err
-		}
-		if c.Energy, err = oneOf(in, "energy", energies); err != nil {
-			return c, nil, false, err
-		}
-		if c.Time, err = oneOf(in, "time", durations); err != nil {
-			return c, nil, false, err
-		}
-		if c.Defer, err = date(in, "defer_until"); err != nil {
-			return c, nil, false, err
-		}
-		if c.Target, err = date(in, "target"); err != nil {
-			return c, nil, false, err
-		}
-		if c.Due, err = date(in, "due"); err != nil {
-			return c, nil, false, err
-		}
-		if !c.inProject() {
-			return finish()
-		}
-		c.At = StepAfter
-	case StepAfter:
-		title := val("title")
-		if title == "" && in.Choice == "add" {
-			return c, nil, false, required("title")
-		}
-		if title != "" {
-			target, err := date(in, "target")
-			if err != nil {
-				return c, nil, false, err
-			}
-			c.Followups = append(c.Followups, Followup{Title: title, Target: target})
-		}
-		if in.Choice == "finish" {
-			return finish()
-		}
 	}
-	return c, nil, false, nil
+	if c.Context, err = pick("context"); err != nil {
+		return fail(err)
+	}
+	if c.Energy, err = oneOf(in, "energy", energies); err != nil {
+		return fail(err)
+	}
+	if c.Time, err = oneOf(in, "time", durations); err != nil {
+		return fail(err)
+	}
+	if c.Defer, err = date(in, "defer_until"); err != nil {
+		return fail(err)
+	}
+	if c.Target, err = date(in, "target"); err != nil {
+		return fail(err)
+	}
+	if c.Due, err = date(in, "due"); err != nil {
+		return fail(err)
+	}
+	if t := val("followup"); t != "" && c.Multi {
+		// A step typed but not added yet is not lost.
+		target, err := date(in, "followup_target")
+		if err != nil {
+			return fail(err)
+		}
+		c.Followups = append(slices.Clone(c.Followups), Followup{Title: t, Target: target})
+	}
+	return finish()
 }
 
 func quote(s string) json.RawMessage {

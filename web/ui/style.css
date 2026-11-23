@@ -256,6 +256,29 @@ button.show-more { width: 100%; margin-top: 6px; border-style: dashed; color: va
 /* ---- Wizard ---- */
 .wizard { max-width: 640px; margin: 3vh auto 0; }
 .wizard h1 { font-size: 1.75rem; }
+/* A panel step (Clarify): what it is about on one side, every decision on the other. */
+.wizard.step-panel { max-width: 1120px; overflow: clip; } /* clip, not hidden: the buttons stay in view while the page scrolls */
+.wizard.step-panel h1 { font-size: 1.3rem; margin-bottom: 8px; }
+.step-panel .about .original { margin-top: 0; max-height: 34vh; overflow: auto; font-size: .9rem; color: var(--text); }
+.step-panel .about img.att { max-width: 100%; }
+.step-panel .field[data-key=body] textarea { height: 4.6em; }
+.step-panel .afterlist { margin: 0 0 4px; }
+@media (min-width: 860px) {
+  .step-panel .frame-body { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0 28px; align-items: start; }
+  .step-panel .about { position: sticky; top: 12px; }
+  .step-panel .about .original { max-height: 70vh; }
+  /* Label beside its control; the dates share a row, each under its label. */
+  .step-panel .fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px 12px; margin: 4px 0 2px; }
+  .step-panel .field { grid-column: 1 / -1; display: grid; grid-template-columns: 108px minmax(0, 1fr); align-items: center; gap: 3px 10px; margin: 0; }
+  .step-panel .field > label { margin: 0; line-height: 1.2; }
+  .step-panel .field > :not(label) { grid-column: 2; min-width: 0; }
+  .step-panel .field[data-type=date] { grid-column: auto; display: block; }
+  .step-panel .field[data-type=date] > label { margin-bottom: 4px; }
+  .step-panel .field[data-type=date] input { width: 100%; }
+  .step-panel .field[data-type=text] small:not(.error), .step-panel .field[data-type=date] small:not(.error) { display: none; }
+  .step-panel .datefield .chips { display: none; }
+  .step-panel .field:focus-within .datefield .chips { display: flex; }
+}
 .subject { font-size: 1rem; color: var(--muted); margin: 6px 0 12px; overflow-wrap: anywhere; }
 .wizard .buttons.choice { flex-direction: column; align-items: stretch; gap: 0; margin: 14px 0 12px; counter-reset: option; }
 .wizard .buttons.choice button {

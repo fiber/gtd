@@ -91,20 +91,27 @@ one you were going to write later.
 
 ### 2. Clarify, once or twice a day
 
-**Inbox → Process inbox.** You get one capture at a time, oldest first, and a short
-series of questions. Each answer is one tap, or a number key (1 for the first option).
+**Inbox → Process inbox.** You get one capture at a time, oldest first. The capture is
+on the left; everything you decide about it is in one panel on the right (below it on
+a phone). Nothing has to be touched that is already right: for a plain next action,
+fix the title and press Enter.
 
-| Question | What it decides |
+| In the panel | What it decides |
 |---|---|
-| What is it? | Fix the title so that it will make sense in a month, then say what it becomes: **Action** (one step; Enter), **Project** (more than one step; a new one, or added to an existing one), **Reference**, **Someday** or **Trash**. Alt+1 to Alt+5 press the buttons from the keyboard. If you are in a shared space, the same screen has **Where does it belong?**, set to **Only me**: change it only for what others should see. There is no Skip. If you truly cannot decide this one now, **Later** puts it three places back; it comes up again after those. |
-| Next physical action? | One sentence, starting with a verb. "Call the plumber about the quote", not "Plumber". |
-| Under 2 minutes? | Then do it now. A timer runs; press Done. |
-| Who? | You, or someone you are waiting for. |
-| When and where? | Context (Calls, Errands, …), not before, target, due, energy, time. All optional. |
-| Anything after that? | For projects: follow-up steps, each waiting for the one before. |
+| Becomes | **Action** (one step; it is set), **Project** (more than one step; a new one, or added to an existing one), **Reference** or **Someday**. The fields below change with it. |
+| Title | Fix it so that it will make sense in a month. For an action, one sentence starting with a verb: "Call the plumber about the quote", not "Plumber". For a new project, the finished result, and the next action in the field below. |
+| Where does it belong? | Only if you are in a shared space. Set to **Only me**: change it only for what others should see. |
+| Who does it | You, or someone you are waiting for. |
+| Context, time, energy, dates | Where you can do it (Calls, Errands, …), how long, how much energy, not before, target, due. All optional. |
+| Then | For projects: follow-up steps, each waiting for the one before. **Add another step** for more than one. |
 
-Leaving in the middle is fine. Nothing is saved until the last step, and the capture
-stays at the head of the inbox. There is no "skip": every capture gets a decision.
+**Save and next** (Enter) saves it and shows the next capture. **Done in 2 minutes**
+is for what you just did instead of filing it. **Trash** throws it away. There is no
+Skip. If you truly cannot decide this one now, **Later** puts it three places back;
+it comes up again after those. Alt+1, Alt+2, … press the buttons from the keyboard.
+
+Leaving in the middle is fine. Nothing is saved until you press a button, and the
+capture stays at the head of the inbox.
 
 ### 3. Engage, when you have time to work
 
@@ -184,7 +191,7 @@ it waits and is delivered later. The chips beside it are your shared spaces: pic
 one, and Clarify will start with that space selected.
 
 **Someone who runs their own gtd.** A link can also lead to another person's server.
-Then "Who does it?" in Clarify offers **Hand over to** with their name, and so does
+Then "Who does it" in Clarify offers **Hand over to** with their name, and so does
 an action's page. The action stays on your **Waiting for** list; they get it in their
 inbox, marked as from you, and organize it their own way. You share the thread: a
 comment on either side shows up on the other. When they finish it, drop it or hand

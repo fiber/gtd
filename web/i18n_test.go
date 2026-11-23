@@ -83,7 +83,7 @@ func TestCatalogs(t *testing.T) {
 		"wizard.title.":  {"clarify", "note", "review", "sweep"},
 		"review.":        {"clear", "unsorted", "projects", "stale", "waiting", "dates", "someday", "areas"},
 		"review.opt.":    {"continue", "keep", "someday", "done", "drop", "defer", "nudge", "resolved", "activate"},
-		"clarify.":       {"what", "someday", "reference", "project", "action", "two_minutes", "do_now", "who", "person", "when", "after"},
+		"clarify.opt.":   {"action", "project", "reference", "someday"},
 	}
 	for _, file := range js {
 		src, _ := os.ReadFile(file)
@@ -121,10 +121,7 @@ func TestCatalogs(t *testing.T) {
 			}
 		}
 	}
-	for _, x := range families["clarify."] { // "clarify." + c.At in wizard/clarify.go
-		used["clarify."+x] = true
-	}
-	for _, p := range []string{"review.", "review.opt."} { // "review." + phase, opt(…) in wizard/review.go
+	for _, p := range []string{"review.", "review.opt.", "clarify.opt."} { // "review." + phase, opt(…) in wizard/review.go; the kinds in wizard/clarify.go
 		for _, x := range families[p] {
 			used[p+x] = true
 		}

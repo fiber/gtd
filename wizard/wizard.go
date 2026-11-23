@@ -19,6 +19,7 @@ import (
 const (
 	TypeChoice = "choice" // one tap on an option answers
 	TypeForm   = "form"   // fields, then one of the option buttons
+	TypePanel  = "panel"  // a form beside what it is about (the step's data)
 )
 
 // Option is an answer button, a select entry or a chip. Label is an i18n key.
@@ -38,6 +39,9 @@ type Field struct {
 	Options  []Option `json:"options,omitempty"` // select and chips: choices; date: presets
 	Required bool     `json:"required,omitempty"`
 	Hint     string   `json:"hint,omitempty"` // i18n key
+	// Live: other fields depend on this one. When it changes, the client
+	// asks for the step again (choice "change") with the values so far.
+	Live bool `json:"live,omitempty"`
 	// Suggest are choices worth a second look, e.g. the projects nearest to
 	// the capture. They are offered, never preselected: a suggestion becomes a
 	// choice only by a tap (invariant 2).

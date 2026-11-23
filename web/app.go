@@ -1447,6 +1447,13 @@ func (s *Server) wizardStart(w http.ResponseWriter, r *http.Request, a actor) er
 			return reply(w, map[string]any{"done": true, "empty": true})
 		}
 		ws.clarify = wizard.StartClarify(it)
+		// The space picked at capture is the one the panel opens with, so its
+		// projects, contexts and people are the ones offered from the start.
+		if hint := s.spaceHint(a.user, it.ID); hint != "" && hint != a.user {
+			if _, err := v.State(hint); err == nil {
+				ws.space, ws.clarify.Values["space"] = hint, hint
+			}
+		}
 		// Top-3 similar items (a duplicate above the threshold) and the three
 		// nearest projects, if the capture has been embedded by now.
 		sim := s.Embed.SimilarTo(v, it, 3, func(x *core.Item) bool { return x.Kind != core.KindCapture })
@@ -1603,6 +1610,16 @@ func (s *Server) wizardStep(w http.ResponseWriter, r *http.Request, a actor) err
 	if err != nil {
 		return err
 	}
+	if sp := in.Values["space"]; ws.kind == "clarify" && sp != "" && sp != ws.space {
+		// Clarify's questions are about the space chosen in the panel: its
+		// projects, areas, contexts and people. Only a space of the user.
+		if _, err := v.State(sp); err != nil {
+			return err
+		}
+		ap.mu.Lock()
+		ws.space = sp
+		ap.mu.Unlock()
+	}
 	env, err := s.wizardEnv(v, ws)
 	if err != nil {
 		return err
@@ -1620,11 +1637,6 @@ func (s *Server) wizardStep(w http.ResponseWriter, r *http.Request, a actor) err
 		ws.sweep, ops, done, err = ws.sweep.Next(env, in, s.st.NewID)
 	default:
 		ws.clarify, ops, done, err = ws.clarify.Next(env, in, s.st.NewID)
-		if err == nil && ws.clarify.Space != "" && ws.space != ws.clarify.Space {
-			// From here on the questions are about the space it moves to: its
-			// projects, areas, contexts and people.
-			ws.space = ws.clarify.Space
-		}
 	}
 	if done {
 		delete(ap.wizards, id)
@@ -1667,7 +1679,11 @@ func (s *Server) wizardStep(w http.ResponseWriter, r *http.Request, a actor) err
 			return err
 		}
 	case len(ops) > 0:
-		if logged, err = v.Apply(ws.space, ops...); err != nil {
+		space := ws.space
+		if ws.kind == "clarify" {
+			space = a.user // a capture that does not move is decided where it is: in the inbox
+		}
+		if logged, err = v.Apply(space, ops...); err != nil {
 			return err
 		}
 	}

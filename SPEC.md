@@ -147,6 +147,13 @@ Each `step` is plain data: step type, question, options, preselection and the da
 to show. The Lit client renders steps generically by step type and posts the chosen
 input. It contains no GTD logic and no per-wizard flow.
 
+Step types: `choice` (one tap answers), `form` (fields, then a button) and `panel` (a
+form beside what it is about). A field may be `live`: other fields depend on it. When
+the user changes a live field, the client posts the values so far with the choice
+`change` and draws the step that comes back; that decides nothing. Which fields
+exist and how they depend on each other is said by the step machine, never by the
+client.
+
 ### 5.1 Inbox
 Two sections: **Captures** (oldest first) and **From others** (notifications:
 mentions, delegations, unblocked actions, AI replies, service posts; COLLAB.md §4).
@@ -155,48 +162,52 @@ Plus a "Conflicts (n)" link when any exist.
 ### 5.2 Clarify (process captures, oldest first, one at a time)
 No skip and no "back to inbox". Leaving mid-item is allowed, and the item stays at
 the head. One exception (Allen's "multitasking exception", owner 2026-11-20): with
-other captures waiting, the first screen has **Later**, which puts the capture three
-places back in the queue. It stays in the inbox and comes up again in its turn. At every step the AI suggestion (if any) preselects an answer, and the
-user confirms with one tap or overrides.
+other captures waiting, there is **Later**, which puts the capture three places back
+in the queue. It stays in the inbox and comes up again in its turn.
 
-1. **What is it?** One screen: original, attachment previews, AI-cleaned title and
-   body as a diff, top-3 similar items with "duplicate of…" (append the capture to
-   that item), and the decision as five buttons:
-   - **Action** (Enter): one step. Continues at 5.
-   - **Project**: more than one step. Offer the top-3 existing projects ("add to this
-     project") or a new project: an outcome-phrased title, a parent project
-     (optional, top-3 suggestions), a home area, a target. A new project cannot be
-     finished without a next action.
-   - **Reference** (→ note; choose project/area from top-3 suggestions, "new
-     project", or "unsorted"; offer a template if the space has any).
-   - **Someday** (with optional `defer_until`).
-   - **Trash**.
-2. **Which space?** Not a screen of its own: a row of choices on the first screen,
-   only if the user has shared spaces. "Only me" is set; the others are the shared
-   spaces, each named with its members. Untouched, the capture stays private and
-   Clarify needs no extra tap. With a shared space chosen, the steps that follow
-   offer that space's projects, areas, contexts and people, and at the end the
-   capture moves there and becomes what was decided, in one batch (COLLAB §1).
-5. **Next physical action?** A verb-first sentence (AI-prefilled, editable). Area
-   preselected from the project.
-6. **Under 2 minutes?**
-   - Yes → **Do it now** with a 2-minute timer → Done, or "took longer" → continue.
-7. **Who?**
-   - **Me**.
-   - **Member** of the space: `owner` = member, `delegated_by` = me. If the item is
-     in the personal space, offer to move it to a shared space they're both in
-     (confirmation).
-   - **Anyone** (shared space only: unassigned).
-   - **Person** (non-member): `state: waiting`, `waiting_on`.
-8. **When and where?**
-   - Context chips: canonical keys first, personal keys only in the personal space.
-     Choosing "Agenda · Eric" shows "or notify Eric now?" (mention instead).
-   - "Not before" presets: Tomorrow / Next week / 2 weeks / 1 month / Pick → `defer_until`.
-   - Target date (presets plus a picker), due date (with a hint: "only for real
-     deadlines"), energy and time chips. All optional.
-9. **Anything after that?** (Projects only, optional.) Quickly add follow-up actions as
-   `planned`, each "after" a previous one (default: after the action just created).
-   Each gets title, area, owner, optional target. This is GTD's project-planning step.
+One screen per capture (owner 2026-11-23): the capture on the left (original,
+attachment previews, top-3 similar items), one panel with every decision on the
+right. On a narrow screen the panel is below the capture. The panel is a single
+`panel` step; what it shows follows from the answers so far:
+
+- **Becomes** (live): **Action** (set), **Project**, **Reference**, **Someday**.
+- **Title** (required). For an action it is the next physical action, a verb-first
+  sentence. For a new project it is the outcome, and the next action is a field of
+  its own.
+- **Where does it belong?** (live), only if the user has shared spaces. "Only me" is
+  set, or the space picked at capture; the others are the shared spaces, each named
+  with its members. Untouched, the capture stays private. With a shared space chosen,
+  the panel offers that space's projects, areas, contexts and people, and at the end
+  the capture moves there and becomes what was decided, in one batch (COLLAB §1).
+- **Project** only: add to an existing project (live; top-3 suggestions; its area is
+  preselected for the action), or a new one: outcome, next action, an optional parent
+  project and a target. A project cannot be saved without a next action.
+- **Reference** only (→ note): project (top-3 suggestions), "or a new project", area,
+  and a template if the space has any. With none of them it is unsorted.
+- **Someday** only: an optional `defer_until`.
+- **Action** and **Project**: area; **Who does it** (live): me (set), a member of the
+  space (`owner` = member, `delegated_by` = me), someone on a linked server (hand
+  over: the action waits here and arrives in their inbox) or someone else (a name:
+  `state: waiting`, `waiting_on`); context chips (canonical keys first, personal keys
+  only in the personal space), time and energy chips; "not before" with presets
+  (Tomorrow / Next week / 2 weeks / 1 month), target and due date. All optional.
+- **Project** only: **Then**, a follow-up action with an optional target. **Add
+  another step** notes it and frees the field; each step is `planned` and waits for
+  the one before (GTD's project planning). A step typed but not added is saved too.
+- **Notes**: the body.
+
+Buttons, the first is what Enter does:
+
+- **Save and next** applies the panel in one batch and shows the next capture.
+- **Done in 2 minutes** (action, project): the two-minute rule. A single action is
+  done with that. In a project the panel stays, lists what is done and asks for the
+  next action, and **The project is complete** appears.
+- **Later** (see above), **Trash**, **Send to** a linked server, and **Duplicate of**
+  one of the similar items in the capture's own space (the capture is appended to
+  that item). None of them needs a title.
+
+A suggestion (similar items, nearest projects) never selects anything: it becomes a
+choice only by a tap (invariant 2).
 
 ### 5.3 Engage
 - **Questions** (each skippable, last answers remembered per device): Where are
