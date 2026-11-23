@@ -330,8 +330,8 @@ func TestClarifySuggest(t *testing.T) {
 	m := &model{answer: `{"kind":"project","title":"Call the plumber about the quote","project":1,"context":"calls","time":"15m","energy":"low"}`}
 	s.srv.AI = m
 	robin.ok("POST", "/api/v1/wizard/clarify/start", map[string]string{}, &w)
-	if w.Step.Data["ai"] != nil {
-		t.Errorf("the panel offers AI although the space does not allow it: %v", w.Step.Data)
+	if w.Step.Data["ai"] != true {
+		t.Errorf("the panel hides the AI button: %v", w.Step.Data)
 	}
 	if code, body := step("suggest", map[string]string{"title": "plumber?? quote"}); code != 403 || !strings.Contains(body, "ai.policy") || m.calls() != 0 {
 		t.Errorf("suggest against the policy: %d %s", code, body)

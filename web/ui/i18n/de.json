@@ -52,7 +52,7 @@
  "ai.off": "Es ist kein KI-Modell eingerichtet. Du kannst in den Einstellungen dein eigenes eintragen.",
  "ai.own.key": "Gib den API-Schlüssel ein.",
  "ai.own.provider": "Wähle Anthropic oder Gemini.",
- "ai.policy": "Dieser Bereich erlaubt nicht, seinen Text an das eingerichtete Modell zu schicken.",
+ "ai.policy": "Dieser Bereich erlaubt nicht, seinen Text an dein KI-Modell zu schicken. Erlaube es unter Einstellungen › KI: stelle den Bereich auf „Auch ein Cloud-Modell“.",
  "ai.policy.any": "Auch ein Cloud-Modell",
  "ai.policy.local": "Nur ein Modell auf unseren eigenen Rechnern",
  "ai.policy.off": "Nie",

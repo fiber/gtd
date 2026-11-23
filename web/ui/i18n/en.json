@@ -52,7 +52,7 @@
  "ai.off": "No AI model is set up. You can enter your own in Settings.",
  "ai.own.key": "Enter the API key.",
  "ai.own.provider": "Choose Anthropic or Gemini.",
- "ai.policy": "This space does not allow sending its text to the configured model.",
+ "ai.policy": "This space does not allow sending its text to your AI model. Allow it under Settings › AI: set the space to “Also a cloud model”.",
  "ai.policy.any": "Also a cloud model",
  "ai.policy.local": "Only a model on our own machines",
  "ai.policy.off": "Never",

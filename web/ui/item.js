@@ -52,12 +52,11 @@ class Note extends View {
   }
 
   // AI, on request: ask for task lines in this text. What comes back is a
-  // list to tick; nothing changes until "Add to the note".
+  // list to tick; nothing changes until "Add to the note". The button is
+  // there with any backend; if the item's space does not allow it, the
+  // server says so when it is pressed.
   aiAllowed() {
-    const ai = store.me.ai;
-    const sp = store.me.spaces.find((x) => x.id === this.item.space);
-    const policy = sp?.ai || 'local';
-    return ai?.on && (policy === 'any' || (policy === 'local' && ai.local));
+    return !!store.me.ai?.on;
   }
   async suggest() {
     this.asking = true;

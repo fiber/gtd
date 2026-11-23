@@ -1550,8 +1550,11 @@ func (s *Server) wizardEnv(v *store.View, ws *wizardSession) (wizard.Env, error)
 	}
 	if ws.kind == "clarify" {
 		env.Proposed = ws.proposed
-		_, err := s.clarifyAI(v, ws)
-		env.AI = err == nil
+		// The button is there whenever the user has a backend. Whether these
+		// spaces allow it is said when it is pressed: a button that is
+		// missing explains nothing.
+		p, _, err := s.aiOf(ws.user)
+		env.AI = err == nil && p != nil
 		env.Later = ws.later
 		for _, l := range s.userLinks(ws.user) {
 			env.Links = append(env.Links, l.Name)
