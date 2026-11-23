@@ -259,6 +259,10 @@ class Plan extends View {
                 <span class="chip project from" title=${t('plan.shared_hint')}>${t('plan.shared_from', { title: a.project_title })}</span>
                 <button title=${t('plan.unshare_hint')} @click=${() => this.unshare(a, p)}>${t('plan.unshare')}</button>` })}
             </div>`)}
+          ${store.pending.adds.filter((a) => a.project === p.id).map((a) => html`
+            <div class="plan-action unsent"><div class="row"><span class="mark" data-kind="action" data-state="next"></span>
+              <span class="row-main"><span class="title">${a.title}</span>
+                <span class="meta"><span class="chip unsent">${t('offline.add_unsent')}</span></span></span></div></div>`)}
           <form class="inline" @submit=${(e) => this.addAction(e, p)}>
             <input type="text" placeholder=${t('plan.add_action')}><button>${t('action.add')}</button>
           </form>`}

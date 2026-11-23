@@ -39,6 +39,7 @@ class Capture extends View {
   get places() {
     const me = store.me;
     const out = [{ value: '', label: 'capture.here' }];
+    if (!me) return out; // the session just ended: the login page is about to take over
     for (const sp of me.spaces) if (sp.id !== me.user.id) out.push({ value: 'space:' + sp.id, text: sp.name });
     for (const name of me.links || []) out.push({ value: 'link:' + name, text: '→ ' + name });
     return out;
@@ -126,10 +127,11 @@ class Capture extends View {
     const to = this.dest;
     await this.run(async () => {
       if (asLines) {
-        for (const line of this.split) await store.capture(line, null, to);
+        for (const line of this.split) made = await store.capture(line, null, to);
       } else {
         made = await store.capture(text, this.files, to);
       }
+      this.waits = !!made?.queued; // no connection: it is kept here and sent later
       // The next thought is private again unless it is sent elsewhere on purpose.
       this.to = '';
       this.sent = to.link || '';
@@ -176,7 +178,7 @@ class Capture extends View {
             <span class="chip">${f.name}
               <button class="x" aria-label=${t('action.remove')} @click=${() => { this.files = this.files.filter((_, j) => j !== i); }}>×</button></span>`)}
           <span class="capture-go">
-          <span class="captured ${this.done ? 'show' : ''}" role="status">${this.done ? (this.sent ? t('capture.sent', { name: this.sent }) : t('capture.done')) : ''}</span>
+          <span class="captured ${this.done ? 'show' : ''}" role="status">${this.done ? (this.waits ? t('offline.captured') : this.sent ? t('capture.sent', { name: this.sent }) : t('capture.done')) : ''}</span>
           <button ?disabled=${this.busy || this.to.startsWith('link:')} title=${t('capture.clarify_hint')} @click=${() => this.submit(false, true)}>${t('capture.clarify')}</button>
           <button class="primary" ?disabled=${this.busy} @click=${() => this.submit()}>${t('capture.submit')}</button>
           </span>

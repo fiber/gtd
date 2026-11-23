@@ -51,6 +51,7 @@ const (
 type app struct {
 	catalogs map[string]map[string]string // lang → key → text
 	shell    []byte
+	build    string // names the set of UI files of this binary (offline.go)
 	csp      string
 
 	mu       sync.Mutex
@@ -104,6 +105,12 @@ func (s *Server) initApp() {
 	if !bytes.Contains(a.shell, []byte(`<base href="`+Prefix+`/">`)) {
 		panic("ui/index.html: <base href> does not match web.Prefix " + Prefix)
 	}
+	// The files of this binary have one name, the build; the shell asks for
+	// its scripts and styles under it (offline.go).
+	assets := loadAssets()
+	a.build = buildOf(assets)
+	a.shell = versionShell(a.shell, a.build)
+	sw := serviceWorker(assets, a.build)
 	// The import map is the one inline script. The CSP allows exactly it.
 	script := "'self'"
 	if m := reImportMap.FindSubmatch(a.shell); m != nil {
@@ -226,14 +233,14 @@ func (s *Server) initApp() {
 
 	m.HandleFunc("POST /share", s.share) // the phone's share sheet (share.go)
 
-	assets := loadAssets()
+	m.HandleFunc("GET /api/v1/offline", s.user(s.offlinePlan))
 	m.HandleFunc("GET /ui/", s.static(assets))
 	// The service worker is served from the app's root, so that its scope is
 	// the whole app and not just /ui/.
 	m.HandleFunc("GET /sw.js", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
-		w.Write(assets["/sw.js"].raw)
+		w.Write(sw)
 	})
 	// Every other GET is a UI route: the same shell, routing is client-side.
 	m.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
@@ -288,8 +295,11 @@ func loadAssets() map[string]asset {
 
 func (s *Server) static(assets map[string]asset) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		a, ok := assets[strings.TrimPrefix(r.URL.Path, "/ui")]
-		if !ok {
+		// Under ui/<build>/ a file never changes: it may be kept for good.
+		// A build that is not this binary's is gone.
+		path, versioned, current := staticBuild(r.URL.Path, s.app.build)
+		a, ok := assets[path]
+		if !ok || !current {
 			http.NotFound(w, r)
 			return
 		}
@@ -297,6 +307,9 @@ func (s *Server) static(assets map[string]asset) http.HandlerFunc {
 		h.Set("Content-Type", a.ctype)
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Cache-Control", "no-cache") // revalidate: the files change with the binary
+		if versioned {
+			h.Set("Cache-Control", "public, max-age=31536000, immutable")
+		}
 		h.Set("ETag", a.etag)
 		h.Set("Vary", "Accept-Encoding")
 		if r.Header.Get("If-None-Match") == a.etag {
@@ -663,6 +676,9 @@ func (s *Server) item(w http.ResponseWriter, r *http.Request, a actor) error {
 	if err != nil {
 		return err
 	}
+	if lockedItem(v, it) {
+		noKeep(w) // never onto a device, also while it is unlocked here
+	}
 	w.Header().Set("ETag", strconv.FormatUint(it.Rev, 10))
 	return reply(w, iv)
 }
@@ -802,6 +818,9 @@ func (s *Server) comments(w http.ResponseWriter, r *http.Request, a actor) error
 	list, err := v.Comments(it.Space, it.ID)
 	if err != nil {
 		return err
+	}
+	if lockedItem(v, it) {
+		noKeep(w)
 	}
 	if s.veiled(r, v, it) {
 		list = nil // the thread opens with the note

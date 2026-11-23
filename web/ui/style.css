@@ -865,3 +865,13 @@ svg.map text.off { opacity: .15; }
 .thin-row .meta { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; margin-top: 2px; }
 .thin-row .when { color: var(--faint); font-size: .76rem; }
 .thin-actions { position: sticky; top: var(--top); z-index: 2; background: var(--bg); padding: 6px 0; }
+
+/* ---- Offline: the quiet line that says so, and what waits to be sent ---- */
+.netbar { display: flex; width: fit-content; margin: 0 0 8px auto; gap: 8px; align-items: center; padding: 3px 10px; border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--muted); font-size: .76rem; font-weight: 600; text-decoration: none; }
+.netbar .net-off { color: var(--warn); }
+.netbar .net-queue { color: var(--text); }
+.chip.unsent { background: none; box-shadow: inset 0 0 0 1px var(--warn); color: var(--warn); }
+.chip.refused { --c: var(--danger, var(--warn)); }
+.row.done-pending .title { text-decoration: line-through; color: var(--faint); }
+.plan-action.unsent .title { color: var(--muted); }

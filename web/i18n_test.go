@@ -94,6 +94,7 @@ func TestCatalogs(t *testing.T) {
 		"structure.discarded.": {"missing", "added"},
 		"thin.reason.":         {"empty", "title_only", "links_only", "duplicate", "short"},
 		"thin.flag.":           {"tasks", "thread", "files", "linked", "filed"},
+		"offline.kind.":        {"capture", "add", "done"},
 	}
 	for _, file := range js {
 		src, _ := os.ReadFile(file)
