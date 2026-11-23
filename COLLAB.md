@@ -93,6 +93,11 @@
 | `append` | `capture` (also `for:` members of allowed spaces) + comment + attach in allowed spaces |
 | `ops` | submit any op as the token owner in allowed spaces (used by the CLI remote mode and future clients) |
 
+Built (2026-11-23): three scopes exist. `capture` as above; `outbox` for a linked
+server's token; and `mcp` for the MCP endpoint, which is `read` plus capture and
+comment as the token's owner, in all of the owner's spaces. The split into `read`,
+`propose`, `append` and `ops`, and tokens restricted to listed spaces, are not built.
+
 Tokens list allowed spaces explicitly. A capture-only token for a cloud AI is the
 recommended way for external assistants to drop follow-ups without reading anything.
 
@@ -114,3 +119,26 @@ recommended way for external assistants to drop follow-ups without reading anyth
 - Intended use: Sven's own assistant on the work server gets `propose` on `nis`. A
   cloud assistant gets `capture`, and at the end of a session it calls `capture` per
   open follow-up with the conversation link as `source_ref`.
+
+
+Built (2026-11-23), `mcp/` and `web/mcp.go`:
+- The endpoint is `/mcp` under the app's prefix (`/gtd/mcp`), one JSON answer per
+  POST, no stream and no session; revision 2025-06-18 of the protocol, with
+  2025-03-26 and 2024-11-05 accepted.
+- A token with scope `mcp` gets every tool; a `capture` token gets `capture` only.
+  The other scopes of §6 do not exist, so tools are not filtered further.
+- Tools as above, with these differences: `list_next_actions` also takes `time`,
+  `energy` and `all` (one action per project otherwise); added are `list_inbox`,
+  `list_projects`, `report` and `list_agent_work`; `capture` takes a `space` to
+  propose at Clarify; **`propose_actions` is not built**, because proposals on
+  comments (§5) are not built either.
+- Writes carry `via: mcp`; captures are `ai_generated: true`. A comment may name the
+  agent that wrote it (`from`) and, from `report`, a `status`.
+- **Agent work.** `report(agent, session, status, message, title?)`: the first
+  report of a session makes a capture with `source.ref = agent:<agent>:<session>`,
+  later ones are comments on that item, wherever it is now. Statuses: `working`,
+  `needs_you`, `done`, `failed`; the last three notify the token's owner
+  (`agent_needs_you`, `agent_done`, `agent_failed`). `GET /agents` and the Agents
+  page list this work, together with actions handed to a link that `gtd agent`
+  collects from, ordered by what it asks of the user (`core.AgentState`,
+  `core.SortAgentRuns`).

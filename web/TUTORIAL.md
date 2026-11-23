@@ -199,6 +199,14 @@ comment on either side shows up on the other. When they finish it, drop it or ha
 it back with a reason, your action's thread says so and you find it under "From
 others". What you do with your action then is up to you.
 
+**An agent instead of a person.** A link can also lead to a program that works for
+you (the README says how to start one). Hand an action over to it, and its answer
+comes back into the action's thread: **Done** with the result, or **Handed back**
+with a question. Answer in the thread and it goes on. An assistant you connect to
+gtd can report its work the same way. The **Agents** page lists all of it in the
+order it needs you: questions first, then what failed, what is finished, what still
+runs. Each entry is an ordinary item: give it a date or a project if it matters.
+
 ## Things you do again and again
 
 For "take out the trash" or "exercise three times a week", open the action and set

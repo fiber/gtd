@@ -178,6 +178,114 @@ curl -H "Authorization: Bearer $(cat ~/.gtd-token)" -H 'Content-Type: applicatio
      -d '{"text":"call the plumber about the quote"}' https://example.org/gtd/api/v1/capture
 ```
 
+### Assistants and agents (MCP)
+
+An assistant such as Claude can work with your gtd through the Model Context
+Protocol. gtd serves it at `/gtd/mcp` (Streamable HTTP, one JSON answer per POST, no
+session), and an assistant gets in with a token you make for it: Settings › Tokens,
+"An assistant or agent (MCP)", or `gtd token add -mcp -label claude`.
+
+What such a token can do: read what you can read (inbox, next actions, waiting for,
+projects, an item with its thread, search), **capture** into your inbox, and
+**comment** on an item. It cannot change, complete, move or delete anything, and it
+opens no other route of the server. A capture-only token works here too and gets
+the capture tool alone. Revoke a token in Settings and the assistant is out.
+
+Tools: `capture`, `comment`, `report`, `list_inbox`, `list_next_actions`,
+`list_waiting_for`, `list_projects`, `get_item`, `get_project`, `search`,
+`list_agent_work`.
+
+Connect Claude Code (the form `claude mcp add --help` of version 2.1.330 shows; the
+token goes into the header):
+
+```sh
+claude mcp add --transport http gtd https://example.org/gtd/mcp \
+  --header "Authorization: Bearer gtd_…"
+```
+
+Claude Desktop and other clients take the same three things: transport HTTP, the URL
+`https://example.org/gtd/mcp`, and the header `Authorization: Bearer gtd_…`. (Not
+tried with a client other than `curl` and the tests: see DECISIONS.)
+
+**Agents that report.** If you run agents (a Claude Code session on a branch, a
+nightly job), let them tell gtd where they stand, so that you see in one place which
+of them needs you: the **Agents** page. An agent calls `report` with its name, a
+stable id for the piece of work, a status (`working`, `needs_you`, `done`, `failed`)
+and a line of text. The first report puts the task into your inbox; you file and
+date it like anything else, and later reports follow it there. A question shows up
+under "From others" and at the top of the Agents page; your reply in the thread is
+handed to the agent with its next report. Put this into the agent's instructions
+(for Claude Code: the project's `CLAUDE.md`):
+
+```markdown
+## Reporting to gtd
+You have the MCP server `gtd`. Use its `report` tool so that I can see where your work stands:
+- agent: "claude-code"; session: this repository and branch, the same every time.
+- When you start a task that will take more than a few minutes: status "working", title = the task in a few words.
+- When you cannot go on without my answer: status "needs_you", message = the question, first line short. Then stop and wait.
+- When you are finished: status "done", message = what you did and what I should look at.
+- When you give up: status "failed", message = why.
+The answer to `report` has `user_wrote`: what I replied in gtd since your last report. Read it before you go on.
+Follow-ups I should do later (not part of this task): `capture` each one, one per call.
+Do not report every step.
+```
+
+**Handing an action to an agent** (`gtd agent`). An action can also be given to an
+agent the way it is given to a person on another server (see Linked servers): it
+stays on your Waiting for list, and the agent's answer comes back into its thread.
+The runner is the other end of a link:
+
+1. In Settings › Linked servers add a link, say `claude`, and leave the address
+   empty. Copy the code into a file only you can read (`chmod 600`).
+2. Where the agent shall run:
+
+   ```sh
+   gtd agent -url https://example.org/gtd/ -code-file ~/.gtd-agent/code
+   ```
+
+   It collects at once when you hand something over (WebSocket), and looks every
+   minute besides. `-once` does one round and leaves, for a timer.
+3. Hand an action over to `claude` from its page, or at "Who does it?" in Clarify.
+
+For each action the runner starts a command in a directory of the task's own
+(`~/.gtd-agent/tasks/<id>/`), with the action's title, text and thread as its input,
+one task at a time, and stops it after `-timeout` (30 minutes). What the command
+prints comes back as a comment marked **Done**. If it fails, runs out of time or
+answers with a first line `QUESTION`, the action is **handed back** with the reason
+or the question; write your answer in the thread and it runs again with the thread
+so far. A plain capture sent to the link ("→ claude") is worked on too; its answer
+comes back as a new capture.
+
+The default command is Claude Code without a terminal:
+
+```
+claude -p --tools WebSearch,WebFetch,Read,Write,Edit,Glob,Grep \
+  --allowedTools WebSearch,WebFetch,Read,Glob,Grep \
+  --permission-mode acceptEdits --permission-prompts none \
+  --no-session-persistence --output-format text
+```
+
+That is: it may search and read the web and work with files; it has no shell; and
+whatever it would have to ask for is refused. Another command goes after `--`
+(`gtd agent -url … -- my-agent --flag`): it gets the prompt on standard input and
+prints its answer.
+
+What to know before you run it:
+
+- **The text of an action is an instruction to the agent.** That includes text that
+  reached the action from elsewhere: a forwarded mail, a pasted page. Keep the
+  command's tools narrow, and widen them one at a time, knowingly.
+- The runner runs with the rights of the account it runs under, on that machine.
+  A machine with nothing of yours on it (the server) limits what a misled agent can
+  touch; your own machine gives it your files and logins.
+- It needs the command installed and logged in there (for Claude Code: a login or an
+  API key), and each task costs what the command costs.
+- The link's code works from the first runner that uses it only (its key is in the
+  state directory). Moved to another machine without that directory, it needs a new
+  link.
+- The runner sees the actions you hand to its link, their text and their thread.
+  Nothing else of your gtd, unless you also give the command an MCP token.
+
 ### Linked servers
 
 If you have an account on two gtd servers (say home and work), a capture that
