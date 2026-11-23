@@ -127,7 +127,11 @@ func brief(st *core.State, it *core.Item, today string, roll map[string]core.Rol
 	b.FromLink, _ = fromLink(it)
 	b.Confidential = it.Confidential
 	if r := core.Effective(st, it); r.Tier != core.RestrictOpen {
-		b.Tier, b.TierWhy, b.Veil = r.Tier, r.Why, true
+		// Veil (Privacy switch): what was restricted for itself, by its own
+		// mark, its project or a protected term. A whole space's default does
+		// not veil, or a space left at "local" would show nothing but
+		// placeholders.
+		b.Tier, b.TierWhy, b.Veil = r.Tier, r.Why, r.Why != core.WhySpace
 		b.TierChip = r.Why != core.WhySpace && r.Why != core.WhyConfidential
 	}
 	b.MoreAreas, b.AlsoFor = refs(st, it.MoreAreas, core.KindArea), refs(st, it.AlsoFor, core.KindProject)
@@ -414,7 +418,7 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 		Templates: []core.Template{}, Options: spaceOptions(st, v.User())}
 	iv.BodyEdit, iv.Refs = editForm(it.Body, tk)
 	iv.Locked = locked
-	iv.Restriction, iv.Veil, iv.PIN = restriction, restriction.Tier != core.RestrictOpen || it.Confidential, restriction.Tier == core.RestrictPrivate || it.Confidential
+	iv.Restriction, iv.Veil, iv.PIN = restriction, restriction.Tier != core.RestrictOpen && restriction.Why != core.WhySpace || it.Confidential, restriction.Tier == core.RestrictPrivate || it.Confidential
 	if it.Kind == core.KindArea {
 		iv.Appointments = s.forProject(v, v.User(), it.ID)
 	}

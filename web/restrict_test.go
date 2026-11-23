@@ -99,16 +99,17 @@ func TestRestrictionOnPages(t *testing.T) {
 	if seen != 6 {
 		t.Fatalf("found %d of the 6 actions in the list", seen)
 	}
-	// The space's own setting restricts everything in it, quietly: no chip,
-	// but not for other eyes; the reason is said on the page.
+	// The space's own setting restricts everything in it, quietly: no chip
+	// and no veil under the Privacy switch (that is for what was restricted
+	// for itself); the reason is said on the page.
 	shared := rs.robin.create("net", map[string]any{"kind": "action", "title": "A shared thing", "owner": "robin"})
-	if iv := rs.item(shared); iv.Restriction.Tier != "local" || iv.Restriction.Reason != "Local AI only, because of the space's setting" || !iv.Veil {
+	if iv := rs.item(shared); iv.Restriction.Tier != "local" || iv.Restriction.Reason != "Local AI only, because of the space's setting" || iv.Veil {
 		t.Errorf("an item of a space that says local: %+v", iv.Restriction)
 	}
 	var sharedList []Brief
 	rs.robin.ok("GET", "/api/v1/items?kind=action&space=net", nil, &sharedList)
 	for _, b := range sharedList {
-		if b.ID == shared && (b.TierChip || !b.Veil || b.Tier != "local" || b.TierWhy != core.WhySpace) {
+		if b.ID == shared && (b.TierChip || b.Veil || b.Tier != "local" || b.TierWhy != core.WhySpace) {
 			t.Errorf("the shared item in a list: %+v", b)
 		}
 	}
