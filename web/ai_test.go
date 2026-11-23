@@ -327,7 +327,7 @@ func TestClarifySuggest(t *testing.T) {
 		w.Step.Data, w.Step.Fields = nil, nil
 		return robin.do("POST", "/api/v1/wizard/clarify/"+w.Session+"/step", map[string]any{"choice": choice, "values": values}, &w)
 	}
-	m := &model{answer: `{"kind":"project","title":"Call the plumber about the quote","project":1,"context":"calls","time":"15m","energy":"low"}`}
+	m := &model{answer: `{"kind":"project","action":"Call the plumber about the quote","outcome":"Bathroom has a quote","project":1,"context":"calls","time":"15m","energy":"low"}`}
 	s.srv.AI = m
 	robin.ok("POST", "/api/v1/wizard/clarify/start", map[string]string{}, &w)
 	if w.Step.Data["ai"] != true {
@@ -373,5 +373,59 @@ func TestClarifySuggest(t *testing.T) {
 	// The user's own answers decide.
 	if code, body := step("apply", map[string]string{"title": "Call the plumber", "kind": "action", "context": "home"}); code != 200 || !w.Done || m.calls() != 1 {
 		t.Errorf("apply: %d %s", code, body)
+	}
+}
+
+// TestClarifyTakeOverHTTP: "take all" turns the proposals into the panel's
+// answers, which the user then saves like any other.
+func TestClarifyTakeOverHTTP(t *testing.T) {
+	s := newSite(t)
+	robin := s.login("robin")
+	robin.ok("PUT", "/api/v1/spaces/robin/ai", map[string]string{"policy": "any"}, nil)
+	robin.ok("POST", "/api/v1/capture", map[string]string{"text": "organise rooms for the holidays"}, nil)
+	s.srv.AI = &model{answer: `{"kind":"project","action":"Ask Kim which dates work","outcome":"Rooms for the holidays are booked","project":0,"context":"calls","time":"15m","energy":""}`}
+	var w struct {
+		Session string
+		Step    struct {
+			Data   map[string]any
+			Fields []struct{ Key, Value string }
+		}
+		Done bool
+		Ops  []core.Op
+	}
+	step := func(choice string, values map[string]string) {
+		t.Helper()
+		w.Step.Data, w.Step.Fields = nil, nil
+		robin.ok("POST", "/api/v1/wizard/clarify/"+w.Session+"/step", map[string]any{"choice": choice, "values": values}, &w)
+	}
+	robin.ok("POST", "/api/v1/wizard/clarify/start", map[string]string{}, &w)
+	typed := map[string]string{"title": "organise rooms for the holidays"}
+	step("suggest", typed)
+	step("change", typed)
+	if w.Step.Data["proposed"] != true {
+		t.Fatalf("nothing to take: %v", w.Step.Data)
+	}
+	step("take", typed)
+	values := map[string]string{}
+	for _, f := range w.Step.Fields {
+		values[f.Key] = f.Value
+	}
+	if values["kind"] != "project" || values["title"] != "Rooms for the holidays are booked" || values["action"] != "Ask Kim which dates work" || values["context"] != "calls" || values["time"] != "15m" {
+		t.Fatalf("after take: %v", values)
+	}
+	step("apply", values)
+	if !w.Done {
+		t.Fatal("apply after take did not finish")
+	}
+	var e struct {
+		Items []struct {
+			Title        string
+			Context      string
+			ProjectTitle string `json:"project_title"`
+		}
+	}
+	robin.ok("GET", "/api/v1/engage", nil, &e)
+	if len(e.Items) != 1 || e.Items[0].Title != "Ask Kim which dates work" || e.Items[0].Context != "calls" || e.Items[0].ProjectTitle != "Rooms for the holidays are booked" {
+		t.Errorf("what was made: %+v", e.Items)
 	}
 }

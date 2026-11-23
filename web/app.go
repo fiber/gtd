@@ -1644,6 +1644,13 @@ func (s *Server) wizardStep(w http.ResponseWriter, r *http.Request, a actor) err
 	if err != nil {
 		return err
 	}
+	if ws.kind == "clarify" && in.Choice == "take" {
+		// The user takes everything the model proposed: their answers now.
+		ap.mu.Lock()
+		in.Values = ws.clarify.Take(env, in.Values)
+		ap.mu.Unlock()
+		in.Choice = "change"
+	}
 	var (
 		ops  []core.Op
 		done bool

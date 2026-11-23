@@ -121,6 +121,7 @@
  "clarify.opt.trash": "Trash",
  "clarify.suggest": "Suggest",
  "clarify.suggest_hint": "Sends this capture, and the names of your projects and places, to {model}. Its proposals appear at the fields, marked Suggested. Nothing is chosen for you.",
+ "clarify.take": "Take all suggestions",
  "clarify.what": "What is it?",
  "context.agenda": "Agenda",
  "context.anywhere": "Anywhere",

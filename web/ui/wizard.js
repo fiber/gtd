@@ -116,6 +116,18 @@ class Wizard extends View {
     this.asking = false;
   }
 
+  // take fills the panel with everything the model proposed.
+  async take() {
+    const gen = this.gen;
+    await this._redraw;
+    try {
+      const res = await this.send({ choice: 'take', values: this.values });
+      if (gen === this.gen && res.step) this.show(res.step);
+    } catch (e) {
+      this.error = { field: e.field, text: t(e.message) };
+    }
+  }
+
   async answer(choice) {
     if (this.busy) return;
     this.busy = true;
@@ -232,7 +244,8 @@ class Wizard extends View {
         ${panel ? html`<div class="about">${d.original ? nothing : subject}${this.data(about)}</div>` : nothing}
         <div class="answer">
         <h1>${t(s.question)}${panel && d.ai ? html` <button type="button" class="ai" ?disabled=${this.asking}
-          title=${t('clarify.suggest_hint', { model: store.me.ai?.name || '' })} @click=${() => this.suggest()}>${this.asking ? t('tasklines.asking') : '✦ ' + t('clarify.suggest')}</button>` : nothing}</h1>
+          title=${t('clarify.suggest_hint', { model: store.me.ai?.name || '' })} @click=${() => this.suggest()}>${this.asking ? t('tasklines.asking') : '✦ ' + t('clarify.suggest')}</button>` : nothing}${panel && d.proposed ? html`
+          <button type="button" class="ai take" @click=${() => this.take()}>${t('clarify.take')}</button>` : nothing}</h1>
         ${panel ? nothing : subject}
         ${this.data(panel ? { done: d.done, people: d.people } : s.data)}
         <div class="fields">${(s.fields || []).map((f) => this.field(f))}</div>

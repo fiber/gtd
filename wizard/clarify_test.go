@@ -625,7 +625,7 @@ func TestClarifyHandOver(t *testing.T) {
 // chooses nothing; a value the field does not have is not offered.
 func TestClarifyProposed(t *testing.T) {
 	env := Env{Space: &core.Space{ID: "robin"}, Contexts: []string{"calls", "home"}, Today: "2026-11-23",
-		Proposed: map[string]string{"kind": "reference", "title": "Call the plumber", "context": "calls", "time": "9h", "energy": "low", "due": "2026-12-01"}}
+		Proposed: map[string]string{"kind": "reference", "action": "Call the plumber", "outcome": "Bathroom is renovated", "context": "calls", "time": "9h", "energy": "low", "due": "2026-12-01"}}
 	c := StartClarify(&core.Item{ID: "01A", Title: "plumber?? call", Original: "plumber?? call"})
 	s := c.Step(env)
 	got := map[string]string{}
@@ -654,5 +654,43 @@ func TestClarifyProposed(t *testing.T) {
 	env.AI = true
 	if c.Step(env).Data["ai"] != true {
 		t.Error("the panel does not offer AI")
+	}
+}
+
+// TestClarifyTake: "take all" fills the panel from the proposals, and puts
+// the next step and the outcome where the chosen kind has them.
+func TestClarifyTake(t *testing.T) {
+	env := Env{Space: &core.Space{ID: "robin"}, Contexts: []string{"calls", "home"}, Today: "2026-11-23",
+		Proposed: map[string]string{"kind": "project", "action": "Ask Kim which dates work", "outcome": "Rooms for the holidays are booked", "context": "calls", "time": "15m"}}
+	c := StartClarify(&core.Item{ID: "01A", Title: "organise rooms for the holidays", Original: "organise rooms for the holidays"})
+	// As it opens, an action: the proposed step is offered at the title.
+	for _, f := range c.Step(env).Fields {
+		if f.Key == "title" && (len(f.Suggest) != 1 || f.Suggest[0].Value != "Ask Kim which dates work") {
+			t.Errorf("at an action's title: %v", f.Suggest)
+		}
+	}
+	if c.Step(env).Data["proposed"] != true {
+		t.Error("the panel does not say that there is something to take")
+	}
+	c.Values = c.Take(env, map[string]string{"title": "organise rooms for the holidays", "energy": "high"})
+	got := map[string]string{}
+	s := c.Step(env)
+	for _, f := range s.Fields {
+		got[f.Key] = f.Value
+	}
+	for k, want := range map[string]string{"kind": "project", "title": "Rooms for the holidays are booked", "action": "Ask Kim which dates work", "context": "calls", "time": "15m", "energy": "high"} {
+		if got[k] != want {
+			t.Errorf("%s = %q, want %q", k, got[k], want)
+		}
+	}
+	if s.Data["proposed"] != nil {
+		t.Error("everything is taken, and the panel still offers it")
+	}
+	// Proposed as a single action, it all lands on the action.
+	env.Proposed = map[string]string{"kind": "action", "action": "Call the plumber", "energy": "low"}
+	c = StartClarify(&core.Item{ID: "01B", Title: "plumber"})
+	v := c.Take(env, map[string]string{"title": "plumber"})
+	if v["title"] != "Call the plumber" || v["energy"] != "low" || v["kind"] != "action" || v["action"] != "" {
+		t.Errorf("a single action: %v", v)
 	}
 }

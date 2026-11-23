@@ -248,10 +248,10 @@ func TestSuggestLabels(t *testing.T) {
 
 // TestSuggestClarify: only offered values come back, and the title is one line.
 func TestSuggestClarify(t *testing.T) {
-	f := &fake{answers: []string{`Here you go: {"kind":"project","title":"Call the plumber\nabout the quote","project":2,"context":"calls","time":"15m","energy":"extreme"}`,
+	f := &fake{answers: []string{`Here you go: {"kind":"project","action":"Call the plumber\nabout the quote","outcome":"Bathroom is renovated","title":"","project":2,"context":"calls","time":"15m","energy":"extreme"}`,
 		`{"kind":"chore","title":"","project":7,"context":"moon","time":"","energy":""}`, "no"}}
 	got, err := SuggestClarify(context.Background(), f, "plumber?? quote", []string{"calls", "home"}, []string{"Garden", "Bathroom"})
-	want := map[string]string{"kind": "project", "title": "Call the plumber about the quote", "project": "1", "context": "calls", "time": "15m"}
+	want := map[string]string{"kind": "project", "action": "Call the plumber about the quote", "outcome": "Bathroom is renovated", "project": "1", "context": "calls", "time": "15m"}
 	if err != nil || !maps.Equal(got, want) {
 		t.Errorf("got %v %v, want %v", got, err, want)
 	}

@@ -16,8 +16,9 @@ var clarifyKinds = []string{"action", "project", "reference", "someday"}
 
 // SuggestClarify asks the provider how an inbox entry could be filed.
 // contexts are the offered places, projects the titles of the open projects.
-// It returns proposals by name: kind, title, context, time, energy, and
-// project as the index into projects (as a decimal string).
+// It returns proposals by name: kind, action (the next step), outcome (of a
+// new project), title (of a reference or a someday item), context, time,
+// energy, and project as the index into projects (as a decimal string).
 //
 // The answer is checked before it is returned: a value that is not among
 // the offered ones is dropped, and a title is cut to one line.
@@ -43,8 +44,8 @@ func SuggestClarify(ctx context.Context, p Provider, text string, contexts, proj
 		s = s[i : j+1]
 	}
 	var r struct {
-		Kind, Title, Context, Time, Energy string
-		Project                            json.Number
+		Kind, Action, Outcome, Title, Context, Time, Energy string
+		Project                                             json.Number
 	}
 	if err := json.Unmarshal([]byte(s), &r); err != nil {
 		return nil, fmt.Errorf("ai: %s did not answer in the asked form: %v", p.Name(), err)
@@ -59,8 +60,10 @@ func SuggestClarify(ctx context.Context, p Provider, text string, contexts, proj
 	set("context", r.Context, contexts)
 	set("time", r.Time, labelTimes)
 	set("energy", r.Energy, labelEnergies)
-	if title := squash(r.Title); title != "" && len(title) <= 200 {
-		out["title"] = title
+	for key, v := range map[string]string{"action": r.Action, "outcome": r.Outcome, "title": r.Title} {
+		if v = squash(v); v != "" && len(v) <= 200 {
+			out[key] = v
+		}
 	}
 	if n, err := r.Project.Int64(); err == nil && n >= 1 && int(n) <= len(projects) {
 		out["project"] = fmt.Sprint(n - 1)

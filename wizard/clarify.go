@@ -123,6 +123,49 @@ func (c Clarify) whoOptions(env Env) []Option {
 	return append(opts, Option{Value: "person", Label: "clarify.opt.person"})
 }
 
+// proposedFor is what a model proposed for a field of the panel as it is
+// now. The model names the next step ("action") and, for a new project, its
+// outcome; which field holds which depends on what the capture becomes.
+func (c Clarify) proposedFor(env Env, key string) string {
+	p := env.Proposed
+	if key != "title" && key != "action" {
+		return p[key]
+	}
+	switch kind := c.kind(); {
+	case kind != "action" && kind != "project":
+		if key == "title" {
+			return p["title"] // a reference or a someday item: a name
+		}
+	case key == c.actionKey(env):
+		return p["action"]
+	case key == "title":
+		return p["outcome"] // a new project: the title is its outcome
+	}
+	return ""
+}
+
+// Take returns the answers with everything the model proposed taken over:
+// the user pressed "take all". What the panel does not offer is dropped by
+// Step and Next as for any other answer.
+func (c Clarify) Take(env Env, values map[string]string) map[string]string {
+	out := map[string]string{}
+	for k, v := range values {
+		out[k] = v
+	}
+	for _, k := range []string{"kind", "project"} {
+		if v := env.Proposed[k]; v != "" {
+			out[k] = v
+		}
+	}
+	c.Values = out // the fields below depend on kind and project
+	for _, k := range []string{"title", "action", "context", "time", "energy"} {
+		if v := c.proposedFor(env, k); v != "" {
+			out[k] = v
+		}
+	}
+	return out
+}
+
 // Step describes the panel for the answers so far. A field marked Live
 // decides which other fields there are: the client sends the answers again
 // (choice "change") when it changes, and shows the step that comes back.
@@ -228,20 +271,26 @@ func (c Clarify) Step(env Env) Step {
 
 	// What a model proposed is offered at its field, where the field has it
 	// as a choice (or takes any text) and does not say so already.
+	offered := false
 	for i := range s.Fields {
 		f := &s.Fields[i]
-		p := env.Proposed[f.Key]
+		p := c.proposedFor(env, f.Key)
 		if p == "" || p == f.Value || slices.ContainsFunc(f.Suggest, func(o Option) bool { return o.Value == p }) {
 			continue
 		}
 		if j := slices.IndexFunc(f.Options, func(o Option) bool { return o.Value == p }); j >= 0 && f.Type != "date" {
 			f.Suggest = append(f.Suggest, f.Options[j])
+			offered = true
 		} else if f.Type == "text" {
 			f.Suggest = append(f.Suggest, Option{Value: p, Text: p})
+			offered = true
 		}
 	}
 	if env.AI {
 		s.Data["ai"] = true
+	}
+	if offered {
+		s.Data["proposed"] = true // there is something to take (choice "take")
 	}
 
 	// The first option is what Enter does: it applies the panel.
