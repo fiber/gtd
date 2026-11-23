@@ -41,15 +41,16 @@ func cmdToken(g globals, sub string, args []string, stdout io.Writer) error {
 	}
 	switch sub {
 	case "add":
-		label, assistant := "", false
+		label, assistant, local := "", false, false
 		args, err := flags("token add", args, func(fs *flag.FlagSet) {
 			fs.StringVar(&label, "label", "", "")
 			fs.BoolVar(&assistant, "mcp", false, "")
+			fs.BoolVar(&local, "local", false, "")
 		})
 		if err != nil {
 			return err
 		}
-		if err := want("token add", args, 0, "[-label text] [-mcp]"); err != nil {
+		if err := want("token add", args, 0, "[-label text] [-mcp [-local]]"); err != nil {
 			return err
 		}
 		scope := "capture"
@@ -57,7 +58,7 @@ func cmdToken(g globals, sub string, args []string, stdout io.Writer) error {
 			scope = "mcp" // for an assistant on the MCP endpoint: read, capture, comment
 		}
 		var t token
-		if err := c.do("POST", "/api/v1/me/tokens", map[string]any{"label": label, "scopes": []string{scope}}, &t); err != nil {
+		if err := c.do("POST", "/api/v1/me/tokens", map[string]any{"label": label, "scopes": []string{scope}, "local": local && assistant}, &t); err != nil {
 			return err
 		}
 		// The token itself is the only output on stdout, so that it can be

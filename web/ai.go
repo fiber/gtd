@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -148,6 +149,9 @@ func (s *Server) taskLines(w http.ResponseWriter, r *http.Request, a actor) erro
 	}
 	lang := s.lang(r, a.user)
 	if in.Accept != nil {
+		if s.veiled(r, v, it) {
+			return errNoteLocked // "no sharing" is changed only where it is unlocked
+		}
 		// The user's decision: these lines go into the note. They come from
 		// the user's own request, so no model is involved here.
 		if len(in.Accept) == 0 || len(in.Accept) > 100 {
@@ -177,6 +181,9 @@ func (s *Server) taskLines(w http.ResponseWriter, r *http.Request, a actor) erro
 	}
 	p, err := s.aiFor(a.user, st.Space)
 	if err != nil {
+		return err
+	}
+	if err := gate(st, it, core.ExitAI(p.Local())); err != nil {
 		return err
 	}
 	if strings.TrimSpace(it.Body) == "" {
@@ -233,9 +240,15 @@ func (s *Server) suggestLabels(w http.ResponseWriter, r *http.Request, a actor) 
 			skipped += len(items) // this space's text stays where it is
 			continue
 		}
+		// Item by item: what is restricted for this backend stays here.
+		all := len(items)
+		items = slices.DeleteFunc(items, func(it *core.Item) bool { return !mayAI(st, it, p) })
+		if skipped += all - len(items); len(items) == 0 {
+			continue
+		}
 		ask := make([]ai.Unlabelled, len(items))
 		for i, it := range items {
-			ask[i] = ai.Unlabelled{ID: it.ID, Title: it.Title, Project: title(st, it.Project)}
+			ask[i] = ai.Unlabelled{ID: it.ID, Title: it.Title, Project: aiTitle(st, it.Project, p)}
 		}
 		got, err := ai.SuggestLabels(ctx, p, ask, core.Contexts(st, a.user))
 		if err != nil {
@@ -291,24 +304,48 @@ func (s *Server) putAIPolicy(w http.ResponseWriter, r *http.Request, a actor) er
 // why there is none. The capture lives in the user's own space, and the
 // projects and places offered to the model are those of the space chosen in
 // the panel: both must allow it.
-func (s *Server) clarifyAI(v *store.View, ws *wizardSession) (ai.Provider, error) {
+//
+// The capture itself is judged like any item: by its own mark, the space's
+// protected terms it mentions, and its space's setting.
+func (s *Server) clarifyAI(v *store.View, user, space, capture string) (ai.Provider, error) {
 	var p ai.Provider
-	for _, id := range []string{ws.user, ws.space} {
+	for _, id := range []string{user, space} {
 		st, err := v.State(id)
 		if err != nil {
 			return nil, err
 		}
-		if p, err = s.aiFor(ws.user, st.Space); err != nil {
+		if p, err = s.aiFor(user, st.Space); err != nil {
+			return nil, err
+		}
+	}
+	if it, err := v.Find(capture); err == nil {
+		st, err := v.State(it.Space)
+		if err != nil {
+			return nil, err
+		}
+		if err := gate(st, it, core.ExitAI(p.Local())); err != nil {
 			return nil, err
 		}
 	}
 	return p, nil
 }
 
+// aiProjects are the projects a backend may be told the titles of: the
+// ones offered in the panel without those restricted for it.
+func aiProjects(st *core.State, offered []wizard.Ref, p ai.Provider) []wizard.Ref {
+	return slices.DeleteFunc(slices.Clone(offered), func(r wizard.Ref) bool {
+		it := st.Item(r.ID)
+		return it == nil || !mayAI(st, it, p)
+	})
+}
+
 // clarifySuggest asks the model about the session's capture and keeps what
 // it proposes with the session. Nothing is chosen or stored.
 func (s *Server) clarifySuggest(ctx context.Context, v *store.View, ws *wizardSession) error {
-	p, err := s.clarifyAI(v, ws)
+	s.app.mu.Lock()
+	capture := ws.clarify.Item
+	s.app.mu.Unlock()
+	p, err := s.clarifyAI(v, ws.user, ws.space, capture)
 	if err != nil {
 		return err
 	}
@@ -317,6 +354,7 @@ func (s *Server) clarifySuggest(ctx context.Context, v *store.View, ws *wizardSe
 		return err
 	}
 	env := wizard.NewEnv(st, ws.user, s.today())
+	env.Projects = aiProjects(st, env.Projects, p)
 	titles := make([]string, len(env.Projects))
 	for i, pr := range env.Projects {
 		titles[i] = pr.Title

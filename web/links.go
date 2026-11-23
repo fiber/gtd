@@ -58,6 +58,9 @@ type Link struct {
 	PeerKey string `json:"peer_key,omitempty"` // the other server's sealing key (URL links)
 	Off     bool   `json:"off,omitempty"`      // paused: this side does not connect
 	Agent   bool   `json:"agent,omitempty"`    // an agent's runner collects from this link, not a person's server (agents.go)
+	// Local: the agent that collects from this link runs on our own
+	// machines. Without it, it counts as a cloud agent (restrict.go).
+	Local bool `json:"local,omitempty"`
 }
 
 // dials says whether this side connects. If not, the other side does, and
@@ -114,6 +117,8 @@ type linkView struct {
 	Waiting     int    `json:"waiting"`               // captures not delivered yet
 	Off         bool   `json:"off,omitempty"`         // paused
 	Token       string `json:"token,omitempty"`       // shown once, when a waiting link is made
+	Agent       bool   `json:"agent,omitempty"`       // an agent's runner collects from it
+	Local       bool   `json:"local,omitempty"`       // that agent runs on our own machines
 }
 
 // links lists, adds and removes the acting user's links.
@@ -189,9 +194,10 @@ func (s *Server) links(w http.ResponseWriter, r *http.Request, a actor) error {
 			}
 		}
 		links = append(links, link)
-	case "PUT": // {off}: pause a link this side connects to, or resume it
+	case "PUT": // {off}: pause a link this side connects to, or resume it; {local}: where its agent runs
 		var in struct {
-			Off bool `json:"off"`
+			Off   bool  `json:"off"`
+			Local *bool `json:"local"`
 		}
 		if err := body(r, &in); err != nil {
 			return err
@@ -199,6 +205,10 @@ func (s *Server) links(w http.ResponseWriter, r *http.Request, a actor) error {
 		at := slices.IndexFunc(links, func(l Link) bool { return l.Name == r.PathValue("name") })
 		if at < 0 {
 			return fmt.Errorf("%w: linked server %q", core.ErrNotFound, r.PathValue("name"))
+		}
+		if in.Local != nil {
+			links[at].Local = *in.Local
+			break
 		}
 		if !links[at].dials() {
 			return fmt.Errorf("%w: link %q waits for the other server; there is nothing to pause here", core.ErrInvalid, links[at].Name)
@@ -245,7 +255,7 @@ func (s *Server) links(w http.ResponseWriter, r *http.Request, a actor) error {
 	waiting := s.outbox(a.user)
 	toks, _ := s.st.Tokens(a.user)
 	for _, l := range links {
-		v := linkView{Name: l.Name, SSH: l.SSH + l.URL, Off: l.Off}
+		v := linkView{Name: l.Name, SSH: l.SSH + l.URL, Off: l.Off, Agent: l.Agent, Local: l.Local}
 		// A link that waits: the server its token is pinned to, once it came.
 		for _, t := range toks {
 			if key, err := base64.RawURLEncoding.DecodeString(t.Peer); !l.dials() && t.Link == l.Name && err == nil && len(key) == 32 {
@@ -335,6 +345,9 @@ func (s *Server) outboxFor(w http.ResponseWriter, r *http.Request, a actor) erro
 			continue
 		}
 		if it, err := v.Find(e.Item); err == nil {
+			if s.linkGate(v, a.user, a.link, it) != nil {
+				continue // restricted since it was queued: it waits here
+			}
 			o := outItem{ID: it.ID, Text: captureText(it), Attachments: it.Attachments, Hand: e.Hand}
 			if e.Hand {
 				o.Text = handText(it)
@@ -518,8 +531,8 @@ func (s *Server) syncLink(ctx context.Context, user string, link Link) (int, err
 			continue
 		}
 		it, err := v.Find(e.Item)
-		if err != nil {
-			continue
+		if err != nil || s.linkGate(v, user, link.Name, it) != nil {
+			continue // gone, or restricted since it was queued: it waits here
 		}
 		var buf bytes.Buffer
 		mw := multipart.NewWriter(&buf)

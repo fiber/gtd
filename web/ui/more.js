@@ -198,10 +198,21 @@ class Settings extends View {
     });
     this.requestUpdate();
   }
+  // A space's protected terms and the tier a mention raises an item to.
+  async setTerms(sp, text, tier) {
+    const list = text.split(',').map((x) => x.trim()).filter(Boolean);
+    await this.run(async () => {
+      const res = await store.setTerms(sp.id, list, tier);
+      sp.terms = res.terms;
+      sp.terms_tier = res.tier;
+      toast(t('settings.saved'));
+    });
+    this.requestUpdate();
+  }
   async addToken(e) {
     e.preventDefault();
     const f = e.target;
-    this.madeToken = await this.run(() => store.addToken(f.label.value, f.scope.value));
+    this.madeToken = await this.run(() => store.addToken(f.label.value, f.scope.value, f.local.checked));
     f.reset();
     this.tokens = await this.run(() => store.tokens());
   }
@@ -337,12 +348,19 @@ class Settings extends View {
           <div class="buttons"><button type="submit">${t('action.save')}</button>
             ${me.ai?.own ? html`<button type="button" @click=${() => this.run(async () => { await store.removeOwnAI(); toast(t('settings.ai_removed')); this.requestUpdate(); })}>${t('settings.ai_remove')}</button>` : nothing}</div>
         </form>
-        ${me.ai?.on ? me.spaces.map((sp) => html`
-          <div class="field"><label>${sp.id === me.user.id ? t('clarify.opt.personal') : sp.name}</label>
+        <h2>${t('restrict.title')}</h2>
+        <p><small>${t('restrict.about')}</small></p>
+        ${me.spaces.map((sp) => html`
+          <div class="field" title=${t('restrict.default_hint')}><label>${t('restrict.default', { name: sp.id === me.user.id ? t('clarify.opt.personal') : sp.name })}</label>
             ${select(['off', 'local', 'any'].map((x) => ({ id: x, title: t('ai.policy.' + x) })), sp.ai || 'local', async (v) => {
               await this.run(async () => { await store.setAIPolicy(sp.id, v); sp.ai = v; toast(t('settings.saved')); });
               this.requestUpdate();
-            })}</div>`) : nothing}
+            })}</div>
+          <div class="field"><label>${t('restrict.terms', { name: sp.id === me.user.id ? t('clarify.opt.personal') : sp.name })}</label>
+            <input type="text" .value=${(sp.terms || []).join(', ')} @change=${(e) => this.setTerms(sp, e.target.value, sp.terms_tier || 'local')}>
+            ${select(['local', 'no_ai', 'private'].map((x) => ({ id: x, title: t('restrict.raises', { tier: t('restrict.' + x) }) })), sp.terms_tier || 'local',
+              (v) => this.setTerms(sp, (sp.terms || []).join(','), v))}
+            <small>${t('restrict.terms_hint')}</small></div>`)}
         ${me.spaces.filter((sp) => sp.kind === 'shared').map((sp) => html`
           <div class="field"><label>${t('settings.space_contexts', { name: sp.name })}</label>
             <input type="text" .value=${(sp.contexts || []).join(', ')} @change=${(e) => this.setSpaceContexts(sp, e)}>
@@ -366,15 +384,23 @@ class Settings extends View {
         ${(this.tokens || []).filter((k) => !k.link).map((k) => html`
           <div class="row"><span class="row-main"><span class="title">${k.label || k.id}</span>
             <span class="meta"><span class="chip">${k.id}</span>
-              ${k.scopes.includes('mcp') ? html`<span class="chip owner">${t('tokens.scope_mcp_chip')}</span>` : nothing}
+              ${k.scopes.includes('mcp') ? html`<span class="chip owner">${t('tokens.scope_mcp_chip')}</span>
+                <span class="chip">${t(k.local ? 'restrict.runs_local' : 'restrict.runs_cloud')}</span>` : nothing}
               <span class="chip">${k.last_used ? t('tokens.used', { date: fmtDay(k.last_used) }) : t('tokens.never_used')}</span></span></span>
-            <span class="row-actions"><button @click=${() => this.removeToken(k.id)}>${t('tokens.revoke')}</button></span></div>`)}
+            <span class="row-actions">
+              ${k.scopes.includes('mcp') ? html`<button title=${t('restrict.runs_hint')} @click=${async () => {
+                await this.run(() => store.setTokenLocal(k.id, !k.local));
+                this.tokens = await this.run(() => store.tokens());
+              }}>${t(k.local ? 'restrict.make_cloud' : 'restrict.make_local')}</button>` : nothing}
+              <button @click=${() => this.removeToken(k.id)}>${t('tokens.revoke')}</button></span></div>`)}
         ${this.madeToken ? html`<p class="notice">${t('tokens.once')}<br><code class="token">${this.madeToken.token}</code></p>` : nothing}
         <form class="password" @submit=${(e) => this.addToken(e)}>
           <div class="field"><label>${t('tokens.label')}</label><input type="text" name="label" required maxlength="40"></div>
           <div class="field"><label>${t('tokens.scope')}</label>
             <select name="scope"><option value="capture">${t('tokens.scope_capture')}</option><option value="mcp">${t('tokens.scope_mcp')}</option></select>
             <small>${t('tokens.scope_hint')}</small></div>
+          <div class="field" title=${t('restrict.runs_hint')}><label>${t('restrict.runs')}</label>
+            <div class="tick"><label class="check"><input type="checkbox" name="local"><span>${t('restrict.runs_local_tick')}</span></label></div></div>
           <button type="submit">${t('tokens.add')}</button>
         </form>
         <h2>${t('links.title')}</h2>
@@ -386,6 +412,8 @@ class Settings extends View {
               ${l.fingerprint ? html`<span class="chip">${l.fingerprint}</span>` : nothing}
               ${l.waiting ? html`<span class="chip waiting">${t('links.waiting', { n: l.waiting })}</span>` : nothing}</span></span>
             <span class="row-actions">
+              ${l.agent ? html`<span class="chip">${t(l.local ? 'restrict.runs_local' : 'restrict.runs_cloud')}</span>
+                <button title=${t('restrict.runs_hint')} @click=${async () => { this.links = await this.run(() => store.setLinkLocal(l.name, !l.local)); }}>${t(l.local ? 'restrict.make_cloud' : 'restrict.make_local')}</button>` : nothing}
               ${l.ssh ? html`<button @click=${async () => { this.links = await this.run(() => store.pauseLink(l.name, !l.off)); }}>${t(l.off ? 'links.resume' : 'links.pause')}</button>` : nothing}
               <button @click=${() => this.removeLink(l.name)}>${t('links.remove')}</button></span></div>`)}
         ${this.newToken ? html`<p class="notice">${t('links.token_once', { name: this.newToken.name })}<br><code class="token">${this.newToken.token}</code></p>` : nothing}

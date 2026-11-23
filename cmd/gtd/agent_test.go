@@ -52,6 +52,10 @@ func newAgentSite(t *testing.T) *agentSite {
 	if err := st.AddUser(core.User{ID: "robin", Name: "Robin", Lang: "en", PasswordHash: string(hash)}); err != nil {
 		t.Fatal(err)
 	}
+	// The agent in these tests is a cloud agent: the space says its text may go there.
+	if err := st.UpdateSpace("robin", func(sp *core.Space) error { sp.AI = core.AIAny; return nil }); err != nil {
+		t.Fatal(err)
+	}
 	app := web.New(st)
 	var key [32]byte
 	rand.Read(key[:])

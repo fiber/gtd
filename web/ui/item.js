@@ -5,7 +5,7 @@
 // ![[name.png]]) and maps them back to tokens on save.
 import { store } from './store.js';
 import { t, fmtTime, fmtDate } from './i18n.js';
-import { View, html, nothing, stateChip, chips, dateField, select, go, back, toast, icon, rests } from './widgets.js';
+import { View, html, nothing, stateChip, chips, dateField, select, go, back, toast, icon, rests, veiled, shown } from './widgets.js';
 import { whenOf } from './appoint.js';
 import { contactCard } from './contacts.js';
 
@@ -446,6 +446,15 @@ class Note extends View {
       belongs.push(html`<div class="field"><label>${t('item.space')}</label>${select(elsewhere.map((sp) => ({ id: sp.id, title: sp.id === store.me.user.id ? t('clarify.opt.personal') : sp.name })), '',
         (v) => this.moveTo(v, false), it.space === store.me.user.id ? t('clarify.opt.personal') : it.space_name)}</div>`);
     }
+    if (['capture', 'action', 'project', 'note'].includes(it.kind)) {
+      // What may leave. The four names, the tier that holds and the reason
+      // come from the server.
+      const r = it.restriction;
+      belongs.push(html`<div class="field stack" title=${t('hint.restrict')}><label>${t('field.restrict')}</label>
+        ${chips(r.options, [it.restrict || ''], (v) => this.setRestrict(v))}
+        ${r.reason ? html`<span class="tier-why">${r.reason}</span>` : nothing}
+        ${r.tier === 'private' ? html`<span class="tier-why">${t('restrict.private_pin')}</span>` : nothing}</div>`);
+    }
     if (it.kind === 'note') {
       belongs.push(html`<div class="field" title=${t('note.confidential_hint')}><label>${t('note.confidential')}</label>
         <div class="tick"><label class="check"><input type="checkbox" .checked=${!!it.confidential} @change=${(e) => this.setConfidential(e.target.checked)}>
@@ -561,12 +570,13 @@ class Note extends View {
         <div class="backline"><button class="back" @click=${() => back(this.home())}>‹ ${t('action.back')}</button></div>
         <header>
           <span class="kindline"><span class="chip">${t('kind.' + it.kind)}</span>${stateChip(it.state)}
-            <span class="chip">${it.space_name}</span><span class="chip confidential">${t('note.confidential')}</span></span>
-          <h1 class="locked-title">${it.title}</h1>
+            <span class="chip">${it.space_name}</span>${it.confidential ? html`<span class="chip confidential">${t('note.confidential')}</span>` : nothing}
+            ${it.restriction.tier ? html`<span class="chip tier t-${it.restriction.tier}">${it.restriction.label}</span>` : nothing}</span>
+          <h1 class="locked-title">${shown(it)}</h1>
         </header>
         ${store.me.pin ? html`
           <form class="notice unlock" @submit=${(e) => this.unlock(e)}>
-            <span>${t('note.locked_why')}</span>
+            <span>${t(it.confidential ? 'note.locked_why' : 'restrict.locked_why')}</span>
             <input class="pin" type="text" name="note-code" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" spellcheck="false"
               data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" minlength="4" maxlength="8" required autofocus placeholder=${t('note.pin')}>
             <button type="submit" class="primary">${t('note.unlock')}</button>
@@ -587,6 +597,32 @@ class Note extends View {
     this.reload();
   }
 
+  // With Privacy on, an item that is not for other eyes shows no more than a
+  // list would: the placeholder and its state. Display only.
+  veiledPage(it) {
+    return html`
+      <article class="item kind-${it.kind} locked">
+        <div class="backline"><button class="back" @click=${() => back(this.home())}>‹ ${t('action.back')}</button></div>
+        <header>
+          <span class="kindline"><span class="chip">${t('kind.' + it.kind)}</span>${stateChip(it.state)}
+            <span class="chip">${it.space_name}</span></span>
+          <h1 class="locked-title">${t('item.redacted')}</h1>
+        </header>
+        <p class="notice">${t('restrict.veiled_why')}</p>
+      </article>`;
+  }
+
+  // "No sharing" keeps the item behind the PIN, so it needs one, like
+  // marking a note confidential.
+  setRestrict(tier) {
+    if (tier === 'private' && !store.me.pin) {
+      toast(t('note.locked_no_pin'), true);
+      this.requestUpdate();
+      return;
+    }
+    this.set('restrict', tier);
+  }
+
   // Marking a note confidential needs a PIN to open it again with.
   setConfidential(on) {
     if (on && !store.me.pin) {
@@ -601,6 +637,7 @@ class Note extends View {
     const it = this.item;
     if (!it) return nothing;
     const editable = it.kind !== 'capture';
+    if (veiled(it)) return this.veiledPage(it);
     if (it.locked) return this.lockedPage(it);
     return html`
       <article class="item kind-${it.kind} ${this.editing ? 'editing' : ''}">
@@ -611,8 +648,9 @@ class Note extends View {
             <span class="chip">${t('kind.' + it.kind)}</span>${it.state === 'waiting' && it.waiting_on
               ? html`<a class="chip state s-waiting" href=${'people/' + encodeURIComponent(it.waiting_on)} title=${t('people.open', { name: it.waiting_on })}>${t('item.waiting_for', { name: it.waiting_on })}</a>` : stateChip(it.state)}
             <span class="chip">${it.space_name}</span>
-            ${it.confidential ? html`<span class="chip confidential">${t('note.confidential')}</span>
-              <button class="link" @click=${() => this.lock()}>${t('note.lock_now')}</button>` : nothing}
+            ${it.confidential ? html`<span class="chip confidential">${t('note.confidential')}</span>` : nothing}
+            ${it.restriction.tier ? html`<span class="chip tier t-${it.restriction.tier}" title=${it.restriction.reason || ''}>${it.restriction.label}</span>` : nothing}
+            ${it.pin ? html`<button class="link" @click=${() => this.lock()}>${t('note.lock_now')}</button>` : nothing}
             ${it.generated ? html`<span class="chip generated" title=${t('item.generated_hint')}>✦ ${t('item.generated')}</span>` : nothing}
             ${it.deferred ? html`<span class="chip deferred">${t('item.deferred', { date: it.defer_until })}</span>` : nothing}
             ${it.rollup && it.state === 'active' && !it.rollup.alive ? rests(it.rollup) : nothing}

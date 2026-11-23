@@ -116,6 +116,7 @@ func New(st *store.Store) *Server {
 	s.mux.HandleFunc("GET /api/v1/me/tokens", s.user(s.tokens))
 	s.mux.HandleFunc("POST /api/v1/me/tokens", s.user(s.tokens))
 	s.mux.HandleFunc("DELETE /api/v1/me/tokens/{id}", s.user(s.tokens))
+	s.mux.HandleFunc("PUT /api/v1/me/tokens/{id}", s.user(s.tokens))
 	s.mux.HandleFunc("GET /api/v1/search", s.user(s.search))
 	s.mux.HandleFunc("GET /api/v1/ops", s.user(s.ops))
 	s.mux.HandleFunc("GET /api/v1/export", s.any(s.export))
@@ -220,6 +221,12 @@ func (s *Server) any(h handler) http.HandlerFunc {
 			a = actor{user: u.ID, admin: slices.Contains(s.Admins, u.ID), cookie: !bearer, link: link}
 		}
 		if err := h(w, r, a); err != nil {
+			// A gate's refusal is told in the user's words: the tier, why,
+			// and what it keeps from happening (restrict.go).
+			var re *core.Restricted
+			if errors.As(err, &re) {
+				err = s.refusal(s.lang(r, a.user), re)
+			}
 			fail(w, err)
 		}
 	}
@@ -408,6 +415,13 @@ func fail(w http.ResponseWriter, err error) {
 		json.NewEncoder(w).Encode(map[string]string{"error": ke.key, "field": ke.field})
 		return
 	}
+	var te *textError
+	if errors.As(err, &te) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(te.status)
+		json.NewEncoder(w).Encode(map[string]string{"error": te.text})
+		return
+	}
 	code := http.StatusInternalServerError
 	switch {
 	case errors.Is(err, core.ErrNotFound):
@@ -566,6 +580,21 @@ func (s *Server) capture(w http.ResponseWriter, r *http.Request, a actor) error 
 	case toSp != "" && !slices.ContainsFunc(v.Spaces(), func(sp *core.Space) bool { return sp.ID == toSp }):
 		return fmt.Errorf("%w: space %q", core.ErrNotFound, toSp)
 	}
+	if link != "" {
+		// What may leave: the text is judged before it is captured, by the
+		// protected terms and the setting of the user's own space.
+		own, err := v.State(a.user)
+		if err != nil {
+			return err
+		}
+		for _, l := range s.userLinks(a.user) {
+			if l.Name == link {
+				if err := linkTier(l, core.EffectiveText(own, text), ""); err != nil {
+					return err
+				}
+			}
+		}
+	}
 	fallback := ""
 	if strings.TrimSpace(text) == "" && strings.HasPrefix(atts[0].MIME, "image/") {
 		// SPEC §3.2: a photo-only capture is titled "Photo <localized timestamp>".
@@ -632,8 +661,10 @@ type Hit struct {
 	// in the vault, not the day of the import. Old text should look old.
 	Created time.Time `json:"created"`
 	// Similar marks a hit found by meaning, not by the words typed.
-	Similar bool    `json:"similar,omitempty"`
-	Score   float32 `json:"score,omitempty"`
+	Similar bool `json:"similar,omitempty"`
+	// Veil: not for other eyes; the Privacy switch shows a placeholder.
+	Veil  bool    `json:"veil,omitempty"`
+	Score float32 `json:"score,omitempty"`
 }
 
 // SearchResult is the answer of /search: exact hits first, then hits by
@@ -671,7 +702,7 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, a actor) error {
 			continue
 		}
 		seen[it.ID] = true
-		res.Hits = append(res.Hits, Hit{ID: it.ID, Space: it.Space, Kind: it.Kind, State: it.State, Title: it.Title, Rev: it.Rev, Created: it.Created})
+		res.Hits = append(res.Hits, Hit{ID: it.ID, Space: it.Space, Kind: it.Kind, State: it.State, Title: it.Title, Rev: it.Rev, Created: it.Created, Veil: veilOf(v, it)})
 	}
 	sem := s.Embed.Search(r.Context(), v, q, 40)
 	res.Semantic = sem.State
@@ -679,7 +710,7 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, a actor) error {
 	for _, h := range sem.Hits {
 		if it, err := v.Item(h.Space, h.ID); err == nil && !seen[h.ID] && !skip(it) && shown < 20 {
 			shown++
-			res.Hits = append(res.Hits, Hit{ID: it.ID, Space: it.Space, Kind: it.Kind, State: it.State, Title: it.Title, Rev: it.Rev, Created: it.Created, Similar: true, Score: h.Score})
+			res.Hits = append(res.Hits, Hit{ID: it.ID, Space: it.Space, Kind: it.Kind, State: it.State, Title: it.Title, Rev: it.Rev, Created: it.Created, Similar: true, Score: h.Score, Veil: veilOf(v, it)})
 		}
 	}
 	res.People, res.Events = s.searchMore(v, a.user, q)
@@ -723,7 +754,7 @@ func (s *Server) ops(w http.ResponseWriter, r *http.Request, a actor) error {
 		ops = []core.Op{}
 	}
 	if st, err := v.State(space); err == nil && !s.notesOpen(r) {
-		veilOps(ops, func(id string) bool { it := st.Item(id); return it != nil && it.Confidential })
+		veilOps(ops, func(id string) bool { it := st.Item(id); return it != nil && core.Locked(st, it) })
 	}
 	return reply(w, ops)
 }
@@ -928,12 +959,15 @@ func (s *Server) tokens(w http.ResponseWriter, r *http.Request, a actor) error {
 		Created  time.Time `json:"created"`
 		LastUsed time.Time `json:"last_used,omitzero"`
 		Token    string    `json:"token,omitempty"`
+		// Local: its assistant runs on our own machines (restrict.go).
+		Local bool `json:"local,omitempty"`
 	}
 	switch r.Method {
 	case "POST":
 		var in struct {
 			Label  string   `json:"label"`
 			Scopes []string `json:"scopes"`
+			Local  bool     `json:"local"`
 		}
 		if err := body(r, &in); err != nil {
 			return err
@@ -942,7 +976,24 @@ func (s *Server) tokens(w http.ResponseWriter, r *http.Request, a actor) error {
 		if err != nil {
 			return err
 		}
-		return reply(w, view{t.ID, t.Label, t.Link, t.Scopes, t.Created, t.LastUsed, plain})
+		if in.Local {
+			if t, err = s.st.SetTokenLocal(a.user, t.ID, true); err != nil {
+				return err
+			}
+		}
+		return reply(w, view{t.ID, t.Label, t.Link, t.Scopes, t.Created, t.LastUsed, plain, t.Local})
+	case "PUT": // {local}: where the assistant that uses it runs
+		var in struct {
+			Local bool `json:"local"`
+		}
+		if err := body(r, &in); err != nil {
+			return err
+		}
+		t, err := s.st.SetTokenLocal(a.user, r.PathValue("id"), in.Local)
+		if err != nil {
+			return err
+		}
+		return reply(w, view{t.ID, t.Label, t.Link, t.Scopes, t.Created, t.LastUsed, "", t.Local})
 	case "DELETE":
 		if err := s.st.DeleteToken(a.user, r.PathValue("id")); err != nil {
 			return err
@@ -955,7 +1006,7 @@ func (s *Server) tokens(w http.ResponseWriter, r *http.Request, a actor) error {
 	}
 	out := []view{}
 	for _, t := range list {
-		out = append(out, view{t.ID, t.Label, t.Link, t.Scopes, t.Created, t.LastUsed, ""})
+		out = append(out, view{t.ID, t.Label, t.Link, t.Scopes, t.Created, t.LastUsed, "", t.Local})
 	}
 	return reply(w, out)
 }

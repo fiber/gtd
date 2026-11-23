@@ -41,6 +41,7 @@ func linkCall(t *testing.T, s *site, token, method, path string, in any) (int, s
 // when they are needed, and the agent reads their answer in its next report.
 func TestAgentReports(t *testing.T) {
 	s := newSite(t)
+	anyAI(t, s, "robin") // the agents here are cloud agents: the space says its text may go there
 	now := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
 	s.st.Now = func() time.Time { now = now.Add(time.Minute); return now }
 	robin := s.login("robin")
@@ -196,6 +197,7 @@ func TestAgentReports(t *testing.T) {
 // or of nobody's, sends nothing anywhere.
 func TestWaitingForAnAgentHandsOver(t *testing.T) {
 	s := newSite(t)
+	anyAI(t, s, "robin")
 	robin := s.login("robin")
 	var links struct {
 		Links []struct{ Name, Token string }
@@ -250,5 +252,14 @@ func TestWaitingForAnAgentHandsOver(t *testing.T) {
 		"changes": []map[string]any{{"field": "waiting_on", "new": "Claude@Work"}}}}}, nil)
 	if n := strings.Count(outbox(work, "?agent=1"), "Review the proposal"); n != 1 {
 		t.Errorf("the action is in the outbox %d times", n)
+	}
+}
+
+// anyAI sets a space's AI setting to "any": its text may go to a cloud AI,
+// so nothing in it is restricted by the space.
+func anyAI(t *testing.T, s *site, space string) {
+	t.Helper()
+	if err := s.st.UpdateSpace(space, func(sp *core.Space) error { sp.AI = core.AIAny; return nil }); err != nil {
+		t.Fatal(err)
 	}
 }

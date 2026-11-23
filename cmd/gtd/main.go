@@ -36,8 +36,10 @@ const usage = `usage: gtd [-data dir] [-user id] [-key pubkey-file] <command>
   ops tail [-space id] [-n 20]              show the last ops of a space
   export [-space id]... [-from snapshot] <dir>
   import -restore <dir>                     rebuild an empty data dir from a full export
-  token add [-label text] [-mcp] | list | rm <id>
+  token add [-label text] [-mcp [-local]] | list | rm <id>
                                             your own API tokens: capture-only, or with -mcp for an assistant
+                                            (-local: the assistant runs on our own machines and may read
+                                            what is restricted to local AI)
                                             (add prints the token once)
   agent -url <server> -code-file <f> [-state dir] [-timeout 30m] [-every 1m] [-once] [-- command...]
                                             work on actions handed over to a link (default command: claude -p)

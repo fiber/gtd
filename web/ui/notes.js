@@ -3,7 +3,7 @@
 // page, which shows the tutorial.
 import { store } from './store.js';
 import { t, fmtTime } from './i18n.js';
-import { View, html, nothing, row, select, go, ages } from './widgets.js';
+import { View, html, nothing, row, select, go, ages, shown } from './widgets.js';
 
 // newNote creates a note and opens it in the editor. Inside a project it is
 // filed there; otherwise it starts unsorted in the personal space.
@@ -78,7 +78,7 @@ class Notes extends View {
       ${d.notes.map((n, i) => html`
         ${d.meaning && n.score && !d.notes[i - 1]?.score ? html`<p class="notes-divider">${t('notes.by_meaning')}</p>` : nothing}
         <a class="note-card" href=${'i/' + n.id}>
-          <span class="title">${n.title}</span>
+          <span class="title">${shown(n)}</span>
           ${n.excerpt ? html`<span class="excerpt">${n.excerpt}</span>` : nothing}
           <span class="meta">
             ${n.confidential ? html`<span class="chip confidential">${t('note.confidential')}</span>` : nothing}

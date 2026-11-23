@@ -58,9 +58,17 @@ func (s *Server) projectSteps(w http.ResponseWriter, r *http.Request, a actor) e
 	if err != nil {
 		return err
 	}
+	if err := gate(st, it, core.ExitAI(p.Local())); err != nil {
+		return err
+	}
 	pr := ai.Project{Title: it.Title, Body: it.Body}
+	skipped := 0
 	st.Each(func(x *core.Item) {
 		if x.Kind != core.KindAction || !x.ForProject(it.ID) {
+			return
+		}
+		if !mayAI(st, x, p) {
+			skipped++ // an action with a stricter mark of its own: its title stays here
 			return
 		}
 		switch x.State {
@@ -76,7 +84,7 @@ func (s *Server) projectSteps(w http.ResponseWriter, r *http.Request, a actor) e
 	if err != nil {
 		return s.aiFailed(a.user, err)
 	}
-	return reply(w, map[string]any{"steps": steps})
+	return reply(w, map[string]any{"steps": steps, "skipped": skipped})
 }
 
 // PrepEntry is one line of the briefing before a weekly review: an item that
@@ -137,12 +145,13 @@ func (s *Server) reviewPrep(w http.ResponseWriter, r *http.Request, a actor) err
 		ask, skipped := map[string][]ai.StaleEntry{}, 0
 		for _, e := range shown {
 			st := states[e.Item.Space]
-			if _, err := s.aiFor(a.user, st.Space); err != nil {
+			p, err := s.aiFor(a.user, st.Space)
+			if err != nil || !mayAI(st, e.Item, p) {
 				skipped++
 				continue
 			}
 			ask[st.Space.ID] = append(ask[st.Space.ID], ai.StaleEntry{ID: e.Item.ID, Reason: e.Reason, Title: e.Item.Title,
-				Project: title(st, e.Item.Project), Who: e.Item.WaitingOn, Days: e.Days})
+				Project: aiTitle(st, e.Item.Project, p), Who: e.Item.WaitingOn, Days: e.Days})
 		}
 		for _, sp := range v.Spaces() {
 			if len(ask[sp.ID]) == 0 {

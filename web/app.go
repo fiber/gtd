@@ -159,6 +159,7 @@ func (s *Server) initApp() {
 	m.HandleFunc("PUT /api/v1/spaces/{id}/contexts", s.user(s.putContexts))
 	m.HandleFunc("PUT /api/v1/spaces/{id}/ai", s.user(s.putAIPolicy))
 	m.HandleFunc("PUT /api/v1/spaces/{id}/people", s.user(s.putPeople))
+	m.HandleFunc("PUT /api/v1/spaces/{id}/terms", s.user(s.putTerms))
 	m.HandleFunc("POST /api/v1/items/{id}/tasklines", s.user(s.taskLines))
 	m.HandleFunc("POST /api/v1/items/{id}/move", s.user(s.moveItem))
 	m.HandleFunc("DELETE /api/v1/wizard/review", s.user(s.reviewStop))
@@ -719,6 +720,9 @@ func (s *Server) postOps(w http.ResponseWriter, r *http.Request, a actor) error 
 	if err := s.guardOps(r, v, a.user, in.Ops); err != nil {
 		return err
 	}
+	if err := s.agentGuard(v, a.user, in.Space, in.Ops); err != nil {
+		return err
+	}
 	logged, err := v.Apply(in.Space, in.Ops...)
 	if err == nil {
 		err = s.handToAgents(v, a.user, logged)
@@ -785,7 +789,7 @@ func (s *Server) comments(w http.ResponseWriter, r *http.Request, a actor) error
 	if err != nil {
 		return err
 	}
-	if s.veiled(r, it) {
+	if s.veiled(r, v, it) {
 		list = nil // the thread opens with the note
 	}
 	tk := s.tokensFor(v, it, s.lang(r, a.user))
@@ -1204,15 +1208,15 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request, a actor) error {
 	// What the words typed are matched against: a confidential note's text
 	// only for someone who has unlocked it. No excerpt of it is shown either way.
 	open := s.notesOpen(r)
-	wordsBody := func(it *core.Item) string {
-		if it.Confidential && !open {
-			return ""
-		}
-		return it.Body
-	}
 	v, err := s.st.View(a.user)
 	if err != nil {
 		return err
+	}
+	wordsBody := func(it *core.Item) string {
+		if !open && lockedItem(v, it) {
+			return ""
+		}
+		return it.Body
 	}
 	q := r.URL.Query()
 	words := strings.Fields(strings.ToLower(q.Get("q")))
@@ -1249,7 +1253,7 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request, a actor) error {
 				return
 			}
 			b := brief(st, it, today, nil)
-			b.Excerpt, b.SpaceName = excerpt(openBody(it), 180), sp.Name
+			b.Excerpt, b.SpaceName = excerpt(openBody(st, it), 180), sp.Name
 			out = append(out, b)
 		})
 	}
@@ -1289,7 +1293,7 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request, a actor) error {
 				continue
 			}
 			b := brief(st, it, today, nil)
-			b.Excerpt, b.SpaceName, b.Score = excerpt(openBody(it), 180), st.Space.Name, h.Score
+			b.Excerpt, b.SpaceName, b.Score = excerpt(openBody(st, it), 180), st.Space.Name, h.Score
 			out = append(out, b)
 		}
 		res["notes"], res["meaning"] = out, map[string]string{"state": sem.State}
@@ -1313,7 +1317,7 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request, a actor) error {
 			}
 			if x := st.Item(h.ID); x != nil {
 				b := brief(st, x, today, nil)
-				b.Excerpt, b.SpaceName, b.Score = excerpt(openBody(x), 180), st.Space.Name, h.Score
+				b.Excerpt, b.SpaceName, b.Score = excerpt(openBody(st, x), 180), st.Space.Name, h.Score
 				similar = append(similar, b)
 			}
 		}
@@ -1533,7 +1537,18 @@ func (s *Server) wizardStart(w http.ResponseWriter, r *http.Request, a actor) er
 			}
 			return reply(w, map[string]any{"done": true, "empty": true})
 		}
+		if s.veiled(r, v, it) {
+			return errNoteLocked // "no sharing": processed where it is unlocked
+		}
 		ws.clarify = wizard.StartClarify(it)
+		// A capture that mentions a protected term opens with the tier the
+		// term raises it to: what it becomes is then marked so, whatever
+		// happens to its wording. The user can choose otherwise.
+		if own, err := v.State(it.Space); err == nil {
+			if eff := core.Effective(own, it); eff.Why == core.WhyTerm {
+				ws.clarify.Values["restrict"] = eff.Tier
+			}
+		}
 		// The space picked at capture is the one the panel opens with, so its
 		// projects, contexts and people are the ones offered from the start.
 		if hint := s.spaceHint(a.user, it.ID); hint != "" && hint != a.user {
@@ -1560,7 +1575,7 @@ func (s *Server) wizardStart(w http.ResponseWriter, r *http.Request, a actor) er
 		if it, err = v.Find(in.Item); err != nil {
 			return err
 		}
-		if s.veiled(r, it) {
+		if s.veiled(r, v, it) {
 			return errNoteLocked
 		}
 		ok := false
@@ -1748,6 +1763,7 @@ func (s *Server) wizardStep(w http.ResponseWriter, r *http.Request, a actor) err
 	)
 	// One answer at a time per session.
 	ap.mu.Lock()
+	before := ws.clarify
 	switch ws.kind {
 	case "note":
 		ws.note, ops, done, err = ws.note.Next(env, in, s.st.NewID)
@@ -1774,6 +1790,25 @@ func (s *Server) wizardStep(w http.ResponseWriter, r *http.Request, a actor) err
 			return err
 		}
 		return reply(w, map[string]any{"step": ws.step(env)})
+	}
+	if ws.kind == "clarify" {
+		// What may leave is asked before anything is applied. Refused, the
+		// panel stays as it was, so that the user can choose differently.
+		err := s.clarifyGate(v, a.user, ws.clarify)
+		if err == nil && ws.clarify.Space != "" {
+			if own, serr := v.State(a.user); serr == nil {
+				_, err = core.MoveSet(own, ws.clarify.Item)
+			}
+		}
+		var re *core.Restricted
+		var ke *keyError
+		if errors.As(err, &re) || errors.As(err, &ke) {
+			ap.mu.Lock()
+			ws.clarify = before
+			ap.wizards[id] = ws
+			ap.mu.Unlock()
+			return err
+		}
 	}
 	if ws.kind == "clarify" && ws.clarify.Outcome == "later" {
 		// Allen's multitasking exception: not skipped, put back a few places.

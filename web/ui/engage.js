@@ -3,7 +3,7 @@
 import { store } from './store.js';
 import { t } from './i18n.js';
 import './day.js';
-import { View, html, nothing, row, chips, toast } from './widgets.js';
+import { View, html, nothing, row, chips, toast, shown } from './widgets.js';
 import { contactCard } from './contacts.js';
 
 const KEY = 'gtd.engage';
@@ -107,7 +107,7 @@ class Engage extends View {
       <p class="notice">${t(this.proposed && Object.keys(this.proposed).length ? 'engage.place_proposed' : 'engage.place_why')}</p>
       ${!d ? nothing : d.items.length ? d.items.map((b) => html`
         <div class="row placing" data-id=${b.id}>
-          <a class="row-main" href=${'i/' + b.id}><span class="title">${b.title}</span>
+          <a class="row-main" href=${'i/' + b.id}><span class="title">${shown(b)}</span>
             ${b.project_title ? html`<span class="meta"><span class="chip project">${b.project_title}</span></span>` : nothing}</a>
           <div class="questions">
             <div><label>${t('field.context')}</label>${chips(d.places[b.space] || [], b.context, (v) => this.place(b, 'context', v), mark(this.proposed, b, 'context'))}</div>
@@ -219,7 +219,7 @@ class Focus extends View {
     return html`
       <section class="focus">
         <p class="timer">${clock}</p>
-        <h1>${it.title}</h1>
+        <h1>${shown(it)}</h1>
         ${it.project_title ? html`<p class="subject">${it.project_title}</p>` : nothing}
         ${contactCard(it.contact_card)}
         <div class="body" .innerHTML=${it.body_html}></div>

@@ -5,7 +5,7 @@
 // proposes is marked with ✦ and changes nothing until you save.
 import { store } from './store.js';
 import { t, fmtAgo, fmtDay } from './i18n.js';
-import { View, html, nothing, row, back, go, toast } from './widgets.js';
+import { View, html, nothing, row, back, go, toast, shown } from './widgets.js';
 import { contactCard } from './contacts.js';
 import { whoChips, whenOf } from './appoint.js';
 
@@ -147,7 +147,7 @@ class Person extends View {
         ${open.length ? html`<div class="settle"><label>${t('people.settled')}</label>
           ${open.map((b) => html`
             <label class="check ${this.proposed[b.id] ? 'has' : ''}"><input type="checkbox" .checked=${this.ticked.includes(b.id)} @change=${(e) => this.tick(b.id, e.target.checked)}>
-              <span>${this.proposed[b.id] ? html`<b class="spark">✦</b> ` : nothing}${b.title}
+              <span>${this.proposed[b.id] ? html`<b class="spark">✦</b> ` : nothing}${shown(b)}
                 ${this.proposed[b.id] ? html`<small>“${this.proposed[b.id]}”</small>` : nothing}</span></label>`)}</div>` : nothing}
         ${this.lines.length ? html`<div class="settle"><label>${t('tasklines.title')}</label>
           ${this.lines.map((l) => html`

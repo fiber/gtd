@@ -10,7 +10,9 @@ export { html, nothing };
 const s1 = (strings) => html`<svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
   stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${svg(strings)}</svg>`;
 // Privacy mode: nothing from the past is shown while typing a capture, for
-// when the screen is shared. Kept per device, so it stays on until switched
+// when the screen is shared. Items the server marks as "not for other eyes"
+// (veil) show as a placeholder in lists and on their own page: display
+// only, the data is in the browser all the same. Kept per device, so it stays on until switched
 // off. The switch is in the title bar; whoever shows something listens.
 export const privacy = {
   get on() {
@@ -62,6 +64,8 @@ export class View extends LitElement {
     const kept = history.state?.view;
     if (keep && kept) for (const k of keep) if (k in kept) this[k] = kept[k];
     this._changed = () => this.reload?.();
+    this._veil = () => this.requestUpdate(); // the Privacy switch: what is veiled changes its face
+    window.addEventListener('gtd-privacy', this._veil);
     this._leave = () => {
       if (!keep) return;
       history.replaceState({ ...history.state, view: Object.fromEntries(keep.map((k) => [k, this[k]])) }, '');
@@ -73,6 +77,7 @@ export class View extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     window.removeEventListener('gtd-changed', this._changed);
+    window.removeEventListener('gtd-privacy', this._veil);
     window.removeEventListener('gtd-leave', this._leave);
   }
   // run performs a user action and shows a failure as a toast.
@@ -123,10 +128,30 @@ export function contextLabel(key) {
   return known.includes(key) ? t('context.' + key) : key;
 }
 
+// veiled says whether an item shows as a placeholder right now: the server
+// said it is not for other eyes, and the Privacy switch is on.
+export const veiled = (b) => !!b?.veil && privacy.on;
+
+// shown is an item's title as it may be shown right now.
+export const shown = (b) => (veiled(b) ? t('item.redacted') : b.title);
+
+// tierChip is the small chip of an item's restriction, where the server
+// says lists show it.
+export const tierChip = (b) => (b.tier_chip ? html`<span class="chip tier t-${b.tier}">${t('restrict.' + b.tier)}</span>` : nothing);
+
 // meta renders the chips under an item title.
 export function meta(b, opts = {}) {
+  if (veiled(b)) {
+    // With Privacy on: its state and dates, and nothing that names anyone.
+    return html`
+      ${opts.state ? stateChip(b.state) : nothing}
+      ${b.due ? html`<span class="chip due">${t('item.due', { date: fmtDate(b.due) })}</span>` : nothing}
+      ${b.target ? html`<span class="chip ${b.slipping ? 'slipping' : 'target'}">${t('item.target', { date: fmtDate(b.target) })}</span>` : nothing}
+      ${b.deferred ? html`<span class="chip deferred">${t('item.deferred', { date: fmtDate(b.defer_until) })}</span>` : nothing}`;
+  }
   return html`
     ${opts.state ? stateChip(b.state) : nothing}
+    ${tierChip(b)}
     ${b.project_title && !opts.noProject ? html`<span class="chip project">${b.project_title}</span>` : nothing}
     ${opts.noAlso ? nothing : (b.also_for_list || []).map((p) => html`<span class="chip project also" title=${t('item.also_for_hint', { title: p.title })}>+ ${p.title}</span>`)}
     ${b.area_title && opts.area ? html`<span class="chip">${b.area_title}</span>` : nothing}
@@ -177,7 +202,7 @@ export function row(b, opts = {}) {
     <div class="row kind-${b.kind}" data-id=${b.id} tabindex="0">
       <span class="mark" data-kind=${b.kind} data-state=${b.state}></span>
       <a class="row-main" href=${rel(opts.href || '/i/' + b.id)}>
-        <span class="title">${b.title}</span>
+        <span class="title">${shown(b)}</span>
         <span class="meta">${meta(b, opts)}${opts.ages ? ages(b) : nothing}</span>
       </a>
       ${opts.actions ? html`<span class="row-actions">${opts.actions}</span>` : nothing}

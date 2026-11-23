@@ -231,6 +231,11 @@ func (s *Server) handOver(w http.ResponseWriter, r *http.Request, a actor) error
 	if !s.canHandOver(a.user, it) {
 		return fmt.Errorf("%w: item %s (%s, %s) cannot be handed over: it takes an open action of yours that did not come from a linked server", core.ErrInvalid, it.ID, it.Kind, it.State)
 	}
+	// The gate, before anything changes: an item that may not go there is
+	// not set to waiting either.
+	if err := s.linkGate(v, a.user, in.Link, it); err != nil {
+		return err
+	}
 	var ops []core.Op
 	rev := it.Rev
 	if it.WaitingOn != in.Link {
@@ -541,6 +546,9 @@ func (s *Server) handToAgents(v *store.View, user string, logged []core.Op) erro
 		it, err := v.Find(op.Item)
 		if err != nil || s.handed(user)[it.ID] != "" || !s.canHandOver(user, it) || !strings.EqualFold(it.WaitingOn, to) {
 			continue
+		}
+		if s.linkGate(v, user, agents[at].Name, it) != nil {
+			continue // refused before the op where a user asked (agentGuard); never handed over here
 		}
 		if err := s.recordHandover(user, agents[at].Name, it.ID); err != nil {
 			return err

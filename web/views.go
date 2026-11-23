@@ -43,35 +43,44 @@ type Brief struct {
 	// MoreAreas are the areas it is in besides the first, and AlsoFor the
 	// projects an action also counts for besides its home project, each
 	// with its title (core/relations.go). What is trashed is left out.
-	MoreAreas    []Named      `json:"more_area_list,omitempty"`
-	AlsoFor      []Named      `json:"also_for_list,omitempty"`
-	Context      string       `json:"context,omitempty"`
-	Owner        string       `json:"owner,omitempty"`
-	DelegatedBy  string       `json:"delegated_by,omitempty"`
-	WaitingOn    string       `json:"waiting_on,omitempty"`
-	FromLink     string       `json:"from_link,omitempty"` // the linked server that handed it over
-	Confidential bool         `json:"confidential,omitempty"`
-	DeferUntil   string       `json:"defer_until,omitempty"`
-	Target       string       `json:"target,omitempty"`
-	Due          string       `json:"due,omitempty"`
-	Energy       string       `json:"energy,omitempty"`
-	Time         string       `json:"time,omitempty"`
-	Repeat       string       `json:"repeat,omitempty"`
-	Deferred     bool         `json:"deferred,omitempty"`
-	Slipping     bool         `json:"slipping,omitempty"`
-	Unblocked    bool         `json:"unblocked,omitempty"`  // the dependency rule made it next, in the last 3 days
-	Resurfaced   bool         `json:"resurfaced,omitempty"` // the tickler brought it back, in the last 3 days
-	More         int          `json:"more,omitempty"`       // Engage: further next actions of its project, not listed
-	WaitsFor     []Named      `json:"waits_for,omitempty"`
-	Badges       []string     `json:"badges,omitempty"` // values of the template's enum fields
-	Attachments  int          `json:"attachments,omitempty"`
-	Rollup       *core.Rollup `json:"rollup,omitempty"`     // projects
-	Excerpt      string       `json:"excerpt,omitempty"`    // notes: the start of the body as plain text
-	SpaceName    string       `json:"space_name,omitempty"` // in lists that span spaces
-	Score        float32      `json:"score,omitempty"`      // in a list by similarity
-	Notes        int          `json:"notes,omitempty"`      // projects in the ideas list: notes filed in them
-	Created      time.Time    `json:"created"`
-	Updated      time.Time    `json:"updated"`
+	MoreAreas    []Named `json:"more_area_list,omitempty"`
+	AlsoFor      []Named `json:"also_for_list,omitempty"`
+	Context      string  `json:"context,omitempty"`
+	Owner        string  `json:"owner,omitempty"`
+	DelegatedBy  string  `json:"delegated_by,omitempty"`
+	WaitingOn    string  `json:"waiting_on,omitempty"`
+	FromLink     string  `json:"from_link,omitempty"` // the linked server that handed it over
+	Confidential bool    `json:"confidential,omitempty"`
+	// What may leave (core/restrict.go): the tier that holds for the item
+	// and where it comes from; whether lists show it as a chip (not when it
+	// is merely the space's default); and Veil: "not for other eyes", which
+	// is what the Privacy switch hides (every tier but the open one, and
+	// confidential notes).
+	Tier        string       `json:"tier,omitempty"`
+	TierWhy     string       `json:"tier_why,omitempty"`
+	TierChip    bool         `json:"tier_chip,omitempty"`
+	Veil        bool         `json:"veil,omitempty"`
+	DeferUntil  string       `json:"defer_until,omitempty"`
+	Target      string       `json:"target,omitempty"`
+	Due         string       `json:"due,omitempty"`
+	Energy      string       `json:"energy,omitempty"`
+	Time        string       `json:"time,omitempty"`
+	Repeat      string       `json:"repeat,omitempty"`
+	Deferred    bool         `json:"deferred,omitempty"`
+	Slipping    bool         `json:"slipping,omitempty"`
+	Unblocked   bool         `json:"unblocked,omitempty"`  // the dependency rule made it next, in the last 3 days
+	Resurfaced  bool         `json:"resurfaced,omitempty"` // the tickler brought it back, in the last 3 days
+	More        int          `json:"more,omitempty"`       // Engage: further next actions of its project, not listed
+	WaitsFor    []Named      `json:"waits_for,omitempty"`
+	Badges      []string     `json:"badges,omitempty"` // values of the template's enum fields
+	Attachments int          `json:"attachments,omitempty"`
+	Rollup      *core.Rollup `json:"rollup,omitempty"`     // projects
+	Excerpt     string       `json:"excerpt,omitempty"`    // notes: the start of the body as plain text
+	SpaceName   string       `json:"space_name,omitempty"` // in lists that span spaces
+	Score       float32      `json:"score,omitempty"`      // in a list by similarity
+	Notes       int          `json:"notes,omitempty"`      // projects in the ideas list: notes filed in them
+	Created     time.Time    `json:"created"`
+	Updated     time.Time    `json:"updated"`
 }
 
 func title(st *core.State, id string) string {
@@ -117,6 +126,10 @@ func brief(st *core.State, it *core.Item, today string, roll map[string]core.Rol
 	}
 	b.FromLink, _ = fromLink(it)
 	b.Confidential = it.Confidential
+	if r := core.Effective(st, it); r.Tier != core.RestrictOpen {
+		b.Tier, b.TierWhy, b.Veil = r.Tier, r.Why, true
+		b.TierChip = r.Why != core.WhySpace && r.Why != core.WhyConfidential
+	}
 	b.MoreAreas, b.AlsoFor = refs(st, it.MoreAreas, core.KindArea), refs(st, it.AlsoFor, core.KindProject)
 	if it.Kind == core.KindAction {
 		b.WaitsFor = named(core.OpenBlockers(st, it))
@@ -278,10 +291,16 @@ type ItemView struct {
 	// The relations beside the tree (core/relations.go), with titles: every
 	// area the item is in, the projects an action also counts for, the
 	// projects a project builds on, and the projects that build on it.
-	AreaList    []Named `json:"areas"`
-	AlsoForList []Named `json:"also_for_list"`
-	Foundations []Named `json:"foundations"`
-	Supports    []Named `json:"supports"`
+	// Restriction: what may leave, with the tier's name and the reason in
+	// words. Veil: hidden while the Privacy switch is on. PIN: kept behind
+	// the PIN (confidential, or "no sharing").
+	Restriction *tierView `json:"restriction"`
+	Veil        bool      `json:"veil,omitempty"`
+	PIN         bool      `json:"pin,omitempty"`
+	AreaList    []Named   `json:"areas"`
+	AlsoForList []Named   `json:"also_for_list"`
+	Foundations []Named   `json:"foundations"`
+	Supports    []Named   `json:"supports"`
 }
 
 // Related is an item similar to the one shown.
@@ -374,17 +393,18 @@ func (s *Server) tokensFor(v *store.View, it *core.Item, lang string) tokens {
 }
 
 func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open bool) (*ItemView, error) {
-	locked := it.Confidential && !open
-	if locked {
-		// The page of a confidential note behind its lock: title and
-		// relations, no text, no files.
-		c := *it
-		c.Body, c.Original, c.Attachments, c.Fields = "", "", nil, nil
-		it = &c
-	}
 	st, err := v.State(it.Space)
 	if err != nil {
 		return nil, err
+	}
+	restriction := s.tierView(lang, st, it)
+	locked := core.Locked(st, it) && !open
+	if locked {
+		// The page of a confidential note, or of anything that is "no
+		// sharing", behind its lock: title and relations, no text, no files.
+		c := *it
+		c.Body, c.Original, c.Attachments, c.Fields = "", "", nil, nil
+		it = &c
 	}
 	tk := s.tokensFor(v, it, lang)
 	iv := &ItemView{Item: it, BodyHTML: renderMarkdown(it.Body, tk), Transitions: core.Transitions(it),
@@ -394,6 +414,7 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 		Templates: []core.Template{}, Options: spaceOptions(st, v.User())}
 	iv.BodyEdit, iv.Refs = editForm(it.Body, tk)
 	iv.Locked = locked
+	iv.Restriction, iv.Veil, iv.PIN = restriction, restriction.Tier != core.RestrictOpen || it.Confidential, restriction.Tier == core.RestrictPrivate || it.Confidential
 	if it.Kind == core.KindArea {
 		iv.Appointments = s.forProject(v, v.User(), it.ID)
 	}

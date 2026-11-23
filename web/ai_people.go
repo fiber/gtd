@@ -218,7 +218,7 @@ func (s *Server) setTalked(w http.ResponseWriter, r *http.Request, a actor) erro
 // and how many were left out.
 func (s *Server) aiLines(user string, list []agendaEntry, today string) (lines []ai.Line, kept []agendaEntry, skipped int) {
 	for _, e := range list {
-		if _, err := s.aiFor(user, e.st.Space); err != nil {
+		if p, err := s.aiFor(user, e.st.Space); err != nil || !mayAI(e.st, e.it, p) {
 			skipped++
 			continue
 		}
@@ -234,7 +234,7 @@ func (s *Server) aiLines(user string, list []agendaEntry, today string) (lines [
 		} else if days := int(s.st.Now().Sub(e.it.Updated).Hours() / 24); days >= 2 {
 			note = append(note, fmt.Sprintf("unchanged for %d days", days))
 		}
-		if x := excerpt(openBody(e.it), 160); x != "" {
+		if x := excerpt(openBody(e.st, e.it), 160); x != "" {
 			note = append(note, x)
 		}
 		lines = append(lines, ai.Line{Title: e.it.Title, Note: strings.Join(note, "; ")})
@@ -326,6 +326,11 @@ func (s *Server) afterTalk(w http.ResponseWriter, r *http.Request, a actor) erro
 	p, err := s.aiFor(a.user, own.Space)
 	if err != nil {
 		return err
+	}
+	// The notes are text of the user's own space: a protected term in them
+	// keeps them from the backend like it would keep the note.
+	if r := core.EffectiveText(own, in.Notes); !r.Allows(core.ExitAI(p.Local())) {
+		return &core.Restricted{Restriction: r, Exit: core.ExitAI(p.Local())}
 	}
 	name := strings.TrimSpace(r.PathValue("name"))
 	ag, err := s.personAgenda(v, name, time.Time{})
@@ -488,6 +493,9 @@ func (s *Server) nudge(w http.ResponseWriter, r *http.Request, a actor) error {
 	}
 	p, err := s.aiFor(a.user, st.Space)
 	if err != nil {
+		return err
+	}
+	if err := gate(st, it, core.ExitAI(p.Local())); err != nil {
 		return err
 	}
 	n := ai.Nudge{Title: it.Title, Body: excerpt(it.Body, 4000), Who: it.WaitingOn}

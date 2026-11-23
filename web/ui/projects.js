@@ -2,7 +2,7 @@
 // (SPEC §6.4). Roll-ups, liveness and warnings come from the server.
 import { store } from './store.js';
 import { t, fmtTime } from './i18n.js';
-import { View, html, nothing, row, meta, go, back, toast, select, contextLabel } from './widgets.js';
+import { View, html, nothing, row, meta, go, back, toast, select, contextLabel, shown } from './widgets.js';
 import { whoChips, whenOf, openMade } from './appoint.js';
 
 // tree orders briefs depth-first by parent and returns [brief, depth] pairs.
@@ -237,7 +237,7 @@ class Plan extends View {
         <div class="plan-head" draggable="true" @dragstart=${(e) => this.drag(e, 'project', p.id)}>
           <button class="toggle" aria-expanded=${!closed}
             @click=${() => { this.closed = closed ? this.closed.filter((x) => x !== p.id) : [...this.closed, p.id]; }}>${closed ? '▸' : '▾'}</button>
-          <a class="title" href=${'i/' + p.id}>${p.title}</a>
+          <a class="title" href=${'i/' + p.id}>${shown(p)}</a>
           <span class="meta">${meta(p, { state: p.state !== 'active', area: true })}</span>
         </div>
         ${closed ? nothing : html`
@@ -285,7 +285,7 @@ class Plan extends View {
         <h2 title=${t('plan.built_on_hint')}>${t('plan.built_on')}</h2>
         ${pl.built_on.map((f) => html`
           <section class="plan-node foundation">
-            <div class="plan-head"><a class="title" href=${'p/' + f.id}>${f.title}</a>
+            <div class="plan-head"><a class="title" href=${'p/' + f.id}>${shown(f)}</a>
               <span class="meta">${meta(f, { state: f.state !== 'active' })}</span></div>
             ${f.next.map((a) => html`<div class="plan-action">${row(a, { state: a.state !== 'next', noProject: true })}</div>`)}
             ${f.more ? html`<p class="hint"><a href=${'p/' + f.id}>${t('plan.built_on_more', { n: f.more })}</a></p>` : nothing}

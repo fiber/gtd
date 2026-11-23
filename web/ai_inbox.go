@@ -189,7 +189,7 @@ func (s *Server) suggestInbox(w http.ResponseWriter, r *http.Request, a actor) e
 		}
 		// The same gate as the panel's own button (clarifyAI): the capture's
 		// space and the space whose projects and places are named.
-		p, err := s.clarifyAI(v, &wizardSession{user: a.user, space: space})
+		p, err := s.clarifyAI(v, a.user, space, c.ID)
 		if err != nil {
 			skipped++
 			continue
@@ -201,6 +201,7 @@ func (s *Server) suggestInbox(w http.ResponseWriter, r *http.Request, a actor) e
 				return err
 			}
 			env = wizard.NewEnv(st, a.user, today)
+			env.Projects = aiProjects(st, env.Projects, p) // titles of restricted projects stay here
 			envs[space] = env
 		}
 		jobs = append(jobs, job{c, space, p, env})

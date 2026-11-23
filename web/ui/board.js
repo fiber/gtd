@@ -3,7 +3,7 @@
 // server rejects moves the rules do not allow.
 import { store } from './store.js';
 import { t } from './i18n.js';
-import { View, html, nothing, meta, select, chips } from './widgets.js';
+import { View, html, nothing, meta, select, chips, shown } from './widgets.js';
 
 const KEY = 'gtd.board'; // the spaces the board showed last, on this device: ids joined by commas, or *
 const ALL = '*';
@@ -112,7 +112,7 @@ class Board extends View {
             <h2>${t('board.' + c.key)} <span class="count">${c.items.length}</span></h2>
             ${c.items.map((b) => html`
               <div class="card row" tabindex="0" draggable="true" @dragstart=${(e) => e.dataTransfer.setData('text/plain', b.id)}>
-                <a class="title" href=${'i/' + b.id}>${b.title}</a>
+                <a class="title" href=${'i/' + b.id}>${shown(b)}</a>
                 <span class="meta">${all ? html`<span class="chip">${b.space === store.me.user.id ? t('clarify.opt.personal') : b.space_name}</span>` : nothing}${meta({ ...b, badges: [] })}
                   ${(b.badges || []).map((x) => html`
                     <button class="chip badge" title=${t('board.filter_badge')} @click=${() => this.filter('field', x)}>${x.split(':').slice(1).join(':')}</button>`)}</span>

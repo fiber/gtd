@@ -803,3 +803,8 @@ input.pin::placeholder { letter-spacing: normal; }
 .plan-node.foundation .plan-action { pointer-events: auto; }
 .search-options.unlock-search { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .search-options.unlock-search input { width: 8em; }
+
+/* What may leave: the tier chips and the reason under the Restriction field */
+.chip.tier { background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 55%, transparent); color: color-mix(in srgb, var(--warn) 85%, var(--text)); }
+.chip.tier.t-no_ai, .chip.tier.t-private { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 55%, transparent); color: color-mix(in srgb, var(--bad) 85%, var(--text)); }
+.tier-why { display: block; margin-top: 4px; font-size: .78rem; line-height: 1.3; color: var(--muted); }

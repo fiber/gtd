@@ -50,8 +50,19 @@ func (s *Server) notesOpen(r *http.Request) bool {
 }
 
 // veiled says whether the item's text must be withheld from this request.
-func (s *Server) veiled(r *http.Request, it *core.Item) bool {
-	return it != nil && it.Confidential && !s.notesOpen(r)
+func (s *Server) veiled(r *http.Request, v *store.View, it *core.Item) bool {
+	return it != nil && lockedItem(v, it) && !s.notesOpen(r)
+}
+
+// lockedItem says whether an item is kept behind the PIN (core.Locked): a
+// confidential note, or anything that is "no sharing" by its own mark, its
+// project or a protected term.
+func lockedItem(v *store.View, it *core.Item) bool {
+	st, err := v.State(it.Space)
+	if err != nil {
+		return true // not readable for this user anyway
+	}
+	return core.Locked(st, it)
 }
 
 // errNoteLocked: the note has to be unlocked first.
@@ -186,10 +197,11 @@ func (s *Server) guardOps(r *http.Request, v *store.View, user string, ops []cor
 		switch op.Type {
 		case core.OpCreate:
 			var it core.Item
-			marks = json.Unmarshal(op.Payload, &it) == nil && it.Confidential
+			marks = json.Unmarshal(op.Payload, &it) == nil && (it.Confidential || it.Restrict == core.RestrictPrivate)
 		case core.OpPatch:
 			for _, c := range op.Changes {
-				marks = marks || c.Field == "confidential" && string(c.New) == "true"
+				marks = marks || c.Field == "confidential" && string(c.New) == "true" ||
+					c.Field == "restrict" && string(c.New) == `"`+core.RestrictPrivate+`"` // "no sharing" is PIN-locked too
 			}
 		}
 		if marks && !s.hasPIN(user) {
@@ -198,8 +210,8 @@ func (s *Server) guardOps(r *http.Request, v *store.View, user string, ops []cor
 		if open || op.Item == "" || op.Type != core.OpPatch && op.Type != core.OpAttach && op.Type != core.OpDetach {
 			continue
 		}
-		if it, err := v.Find(op.Item); err == nil && it.Confidential {
-			return errNoteLocked
+		if it, err := v.Find(op.Item); err == nil && lockedItem(v, it) {
+			return errNoteLocked // also: lowering "no sharing", or leaving the project that makes it so
 		}
 	}
 	return nil
@@ -243,7 +255,7 @@ func (s *Server) blobOpen(r *http.Request, v *store.View, sha string) bool {
 			for _, a := range it.Attachments {
 				if a.SHA256 == sha {
 					carried = true
-					plain = plain || !it.Confidential
+					plain = plain || !core.Locked(st, it)
 				}
 			}
 		})
@@ -253,8 +265,8 @@ func (s *Server) blobOpen(r *http.Request, v *store.View, sha string) bool {
 
 // openBody is an item's text for lists and for matching words: none for a
 // confidential note, whoever asks. Its text is read on its own page only.
-func openBody(it *core.Item) string {
-	if it.Confidential {
+func openBody(st *core.State, it *core.Item) string {
+	if core.Locked(st, it) {
 		return ""
 	}
 	return it.Body

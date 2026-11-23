@@ -2,7 +2,7 @@
 // asks of you. The server reads the threads and orders; this file shows.
 import { store } from './store.js';
 import { t, fmtAgo } from './i18n.js';
-import { View, html, nothing, meta } from './widgets.js';
+import { View, html, nothing, meta, shown } from './widgets.js';
 
 class Agents extends View {
   static properties = { data: { state: true } };
@@ -17,7 +17,7 @@ class Agents extends View {
       <div class="row agent-run" data-id=${r.id} data-status=${r.status} tabindex="0">
         <span class="mark" data-kind=${r.kind} data-state=${r.state}></span>
         <a class="row-main" href=${'i/' + r.id}>
-          <span class="title">${r.title}</span>
+          <span class="title">${shown(r)}</span>
           ${r.line ? html`<span class="line">${r.line}</span>` : nothing}
           <span class="meta"><span class="chip agent">${r.agent}</span>
             <span class="chip">${fmtAgo(r.at || r.since)}</span>${meta(r, { state: true })}</span>

@@ -88,6 +88,7 @@ func TestCatalogs(t *testing.T) {
 		"review.":        {"clear", "unsorted", "projects", "stale", "waiting", "dates", "someday", "areas"},
 		"review.opt.":    {"continue", "keep", "someday", "done", "drop", "defer", "nudge", "resolved", "activate"},
 		"clarify.opt.":   {"action", "project", "reference", "someday"},
+		"restrict.":      {"local", "no_ai", "private"},
 		"calendar.err.":  {"address", "refused", "unreachable", "status", "too_big", "not_a_calendar"},
 	}
 	for _, file := range js {

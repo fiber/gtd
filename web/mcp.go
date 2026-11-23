@@ -23,6 +23,8 @@ import (
 // The MCP endpoint (COLLAB §7): an assistant or agent works with a user's
 // gtd through one of that user's tokens. It reads what the user can read and
 // passes the same membership checks, because every tool acts as that user.
+// What the user restricts for assistants of the token's kind (cloud, or
+// running on our own machines) is shown as a redacted entry (restrict.go).
 // It writes only what a machine may (invariant 2): captures into the user's
 // inbox and comments on items the user can see. No tool changes a state or a
 // field, deletes or moves anything.
@@ -86,7 +88,7 @@ func (s *Server) mcpServe(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, fmt.Sprintf("more than %d calls in a minute with this token", mcpPerMin), http.StatusTooManyRequests)
 		return
 	}
-	tools := s.mcpTools(u.ID)
+	tools := s.mcpTools(u.ID, tok.Local)
 	if !full {
 		tools = slices.DeleteFunc(tools, func(t mcp.Tool) bool { return t.Name != "capture" })
 	}
@@ -100,7 +102,8 @@ You act with the user's token. You can read, capture into their inbox, comment o
 - Notes are records of their day. "list_notes", "search" and "get_item" say when a note was written: say how old your source is, and do not present an old plan as open.
 - Something the user should do, decide or remember later: "capture" it, one thing per capture, in the user's language.
 - If you are an agent working on a task for the user, tell them where it stands with "report": when you start, when you need an answer from them (status needs_you, with the question), and when you are done or failed. Use the same agent name and session for the whole task. The answer to a report lists what the user wrote back.
-- Read before you ask: "list_next_actions", "list_projects", "search" and "get_item" show what the user already has.`
+- Read before you ask: "list_next_actions", "list_projects", "search" and "get_item" show what the user already has.
+- An entry titled "Confidential [REDACTED]" is something the user has but does not share with you. Its state and dates are real, so you can count it and plan around it. You may mention that it exists, with its date, and nothing else; you cannot comment on it, and a search never finds it. Do not ask the user to reveal it unless they bring it up.`
 
 // asUser runs a request of the web API in this process as the user and
 // decodes its JSON answer. The handlers apply their checks for that user.
@@ -155,6 +158,9 @@ type mcpItem struct {
 	NextAction string   `json:"next_action,omitempty"`
 	Stuck      bool     `json:"stuck,omitempty"`
 	MovesWith  []string `json:"moves_with,omitempty"` // no next action of its own: it rests on these projects it builds on
+	// Restricted: the user keeps this item's content from assistants of
+	// this kind (restrict.go). Its title is a placeholder; the tier is named.
+	Restricted string `json:"restricted,omitempty"`
 }
 
 func mcpBrief(b Brief) mcpItem {
@@ -215,21 +221,18 @@ const (
 )
 
 // mcpTools are the tools for one user.
-func (s *Server) mcpTools(user string) []mcp.Tool {
+func (s *Server) mcpTools(user string, local bool) []mcp.Tool {
 	view := func() (*store.View, error) { return s.st.View(user) }
+	// What this token's assistant may read, item by item. The tools are made
+	// for one request, so the gate sees one state of things.
+	g := s.newMCPGate(user, local)
 	inSpace := func(items []mcpItem, space string) []mcpItem {
 		if space == "" {
 			return items
 		}
 		return slices.DeleteFunc(items, func(it mcpItem) bool { return it.Space != space })
 	}
-	briefs := func(list []Brief) []mcpItem {
-		out := make([]mcpItem, 0, len(list))
-		for _, b := range list {
-			out = append(out, mcpBrief(b))
-		}
-		return out
-	}
+	briefs := g.items
 	return []mcp.Tool{
 		{
 			Name:        "capture",
@@ -292,6 +295,9 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 				it, err := v.Find(in.Item)
 				if err != nil {
 					return nil, err
+				}
+				if g.withheld(it.Space, it.ID) != "" {
+					return nil, g.refuse(it.ID) // it would write into what it cannot read
 				}
 				if _, err := v.Apply(it.Space, core.Op{Via: core.ViaMCP, Type: core.OpComment, Item: it.ID,
 					Payload: mustJSON(core.Comment{Body: text, From: in.Agent})}); err != nil {
@@ -376,6 +382,13 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 				if err := s.asUser(ctx, user, "GET", "/api/v1/engage?"+q.Encode(), nil, &out); err != nil {
 					return nil, err
 				}
+				if slices.ContainsFunc(in.Context, func(c string) bool { return strings.HasPrefix(c, "agenda:") }) {
+					// Asked for a person's agenda: a redacted entry must not
+					// say that it is on it.
+					out.Items = slices.DeleteFunc(out.Items, func(b Brief) bool {
+						return strings.HasPrefix(b.Context, "agenda:") && g.withheld(b.Space, b.ID) != ""
+					})
+				}
 				return mcpCut(inSpace(briefs(out.Items), in.Space), in.Limit), nil
 			},
 		},
@@ -399,7 +412,11 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 					return nil, err
 				}
 				if in.On != "" {
-					out.Items = slices.DeleteFunc(out.Items, func(b Brief) bool { return !strings.EqualFold(b.WaitingOn, in.On) })
+					// By name: a redacted entry is left out, or the list would
+					// say whom it waits for.
+					out.Items = slices.DeleteFunc(out.Items, func(b Brief) bool {
+						return !strings.EqualFold(b.WaitingOn, in.On) || g.withheld(b.Space, b.ID) != ""
+					})
 				}
 				return mcpCut(inSpace(briefs(out.Items), in.Space), in.Limit), nil
 			},
@@ -443,15 +460,20 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 					core.SortEngage(next, today)
 					slices.SortFunc(projects, func(a, b *core.Item) int { return strings.Compare(a.ID, b.ID) })
 					for _, p := range projects {
-						m := mcpBrief(brief(st, p, today, nil))
+						m := g.item(brief(st, p, today, nil))
 						if at := slices.IndexFunc(next, func(a *core.Item) bool { return a.ForProject(p.ID) }); at >= 0 {
-							m.NextAction = next[at].Title
+							if m.NextAction = next[at].Title; m.Restricted != "" || g.withheld(st.Space.ID, next[at].ID) != "" {
+								m.NextAction = redactedTitle
+							}
 						} else {
 							// Without a next action it is stuck, unless a project
 							// it builds on moves: then it moves with that one.
 							r := core.Rollups(st, today)[p.ID]
 							m.Stuck = r.Stuck()
 							for _, f := range r.Rests {
+								if g.withheld(st.Space.ID, f.ID) != "" {
+									f.Title = redactedTitle
+								}
 								m.MovesWith = append(m.MovesWith, f.Title)
 							}
 						}
@@ -496,9 +518,14 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 					Updated time.Time    `json:"updated,omitzero"`
 					Thread  []mcpComment `json:"thread"`
 					Earlier int          `json:"earlier_comments,omitempty"` // not shown
-				}{mcpItem: mcpBrief(brief(st, it, s.today(), nil)), Text: it.Body, Created: it.Created, Updated: it.Updated}
+					Note    string       `json:"note,omitempty"`
+				}{mcpItem: g.item(brief(st, it, s.today(), nil)), Text: it.Body, Created: it.Created, Updated: it.Updated}
 				if out.Text == "" {
 					out.Text = it.Original
+				}
+				if out.Restricted != "" {
+					// The same redacted entry the lists show, and why.
+					out.Text, thread, out.Note = "", nil, redactedNote
 				}
 				if it.Confidential {
 					// The user keeps this note's text to themselves: an
@@ -529,6 +556,15 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 				var p Plan
 				if err := s.asUser(ctx, user, "GET", "/api/v1/plan/"+url.PathEscape(in.ID), nil, &p); err != nil {
 					return nil, err
+				}
+				if len(p.Projects) > 0 && g.withheld(p.Projects[0].Space, p.Root) != "" {
+					// The project itself is kept from this assistant: the
+					// redacted entry, and nothing of what is in it.
+					root := p.Projects[slices.IndexFunc(p.Projects, func(b Brief) bool { return b.ID == p.Root })]
+					return struct {
+						mcpItem
+						Note string `json:"note"`
+					}{g.item(root), redactedNote}, nil
 				}
 				const most = 100
 				cut := func(list []Brief) ([]mcpItem, int) {
@@ -569,7 +605,7 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 					}
 					list := []foundation{}
 					for _, f := range p.BuiltOn {
-						list = append(list, foundation{mcpBrief(f.Brief), briefs(f.Next)})
+						list = append(list, foundation{g.item(f.Brief), briefs(f.Next)})
 					}
 					out["builds_on"] = list
 				}
@@ -610,6 +646,9 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 				}
 				hits := []hit{}
 				for _, h := range res.Hits {
+					if g.withheld(h.Space, h.ID) != "" {
+						continue // a hit would confirm what its title or text contains
+					}
 					if in.Space == "" || h.Space == in.Space {
 						hits = append(hits, hit{h.ID, h.Kind, h.State, h.Title, h.Space, h.Created.Format(time.DateOnly), h.Similar})
 					}
@@ -658,13 +697,23 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 					Project string `json:"project,omitempty"`
 					Written string `json:"written"`
 					Excerpt string `json:"excerpt,omitempty"`
+					// The user keeps this note from assistants of this kind.
+					Restricted string `json:"restricted,omitempty"`
 				}
 				notes := []note{}
 				for _, b := range res.Notes {
 					if in.Space != "" && b.Space != in.Space || in.State == "" && b.State == core.StArchived {
 						continue
 					}
-					notes = append(notes, note{b.ID, b.State, b.Title, b.Space, b.ProjectTitle, b.Created.Format(time.DateOnly), b.Excerpt})
+					m := g.item(b)
+					if m.Restricted != "" && strings.TrimSpace(in.Query) != "" {
+						continue // found by words: that would confirm what it says
+					}
+					n := note{b.ID, b.State, m.Title, b.Space, m.Project, b.Created.Format(time.DateOnly), b.Excerpt, m.Restricted}
+					if m.Restricted != "" {
+						n.Excerpt = ""
+					}
+					notes = append(notes, n)
 				}
 				out := map[string]any{"notes": notes}
 				if limit := mcpLimit(in.Limit); len(notes) > limit {
@@ -798,7 +847,9 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 					for _, c := range e.Who {
 						x.People = append(x.People, c.Name)
 					}
-					x.Others, x.Small, x.Project = e.Others, e.Small, e.ProjectTitle
+					if x.Others, x.Small, x.Project = e.Others, e.Small, e.ProjectTitle; g.withheldID(e.Project) != "" {
+						x.Project = redactedTitle
+					}
 					if e.AllDay { // the last day it covers, not the midnight after
 						x.Start, x.End = e.Start.Format(time.DateOnly), e.End.AddDate(0, 0, -1).Format(time.DateOnly)
 					}
@@ -842,7 +893,11 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 				}
 				rows := []row{}
 				for _, r := range runs {
-					rows = append(rows, row{mcpBrief(r.Brief), r.Agent, r.Status, r.Line, r.At})
+					m := g.item(r.Brief)
+					if m.Restricted != "" {
+						r.Line = "" // a report's first line is the item's content
+					}
+					rows = append(rows, row{m, r.Agent, r.Status, r.Line, r.At})
 				}
 				out := map[string]any{"work": rows}
 				if limit := mcpLimit(in.Limit); len(rows) > limit {

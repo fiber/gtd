@@ -23,7 +23,23 @@ type mcpClient struct {
 
 func (s *site) mcp(user string, scopes ...string) *mcpClient {
 	s.t.Helper()
-	plain, _, err := s.st.AddToken(user, "assistant", "", scopes)
+	plain, tok, err := s.st.AddToken(user, "assistant", "", scopes)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	// An assistant on our own machines: it reads what a space with the
+	// default AI setting (local) holds. cloudMCP is the other kind.
+	if _, err := s.st.SetTokenLocal(user, tok.ID, true); err != nil {
+		s.t.Fatal(err)
+	}
+	return &mcpClient{t: s.t, url: s.url + "/mcp", token: plain}
+}
+
+// cloudMCP is an assistant that does not run on our own machines: what a
+// newly made token is.
+func (s *site) cloudMCP(user string) *mcpClient {
+	s.t.Helper()
+	plain, _, err := s.st.AddToken(user, "cloud assistant", "", []string{store.ScopeMCP})
 	if err != nil {
 		s.t.Fatal(err)
 	}

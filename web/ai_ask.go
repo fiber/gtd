@@ -114,8 +114,8 @@ func (s *Server) ask(w http.ResponseWriter, r *http.Request, a actor) error {
 		if it == nil || it.Kind != core.KindNote || it.State == core.StTrashed || it.State == core.StArchived || it.Confidential {
 			continue // what was put away is not asked: it is history, not how things stand
 		}
-		if _, err := s.aiFor(a.user, st.Space); err != nil {
-			skipped++ // this space's text stays where it is
+		if _, err := s.aiFor(a.user, st.Space); err != nil || !mayAI(st, it, p) {
+			skipped++ // this space's text, or this note's, stays where it is
 			continue
 		}
 		text := passage(it.Body, q)
