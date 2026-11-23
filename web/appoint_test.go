@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strings"
@@ -335,5 +336,75 @@ func TestAppointmentsAndPeople(t *testing.T) {
 		if code := tokenCall(t, s, plain, c[0], c[1]); code != 403 {
 			t.Errorf("%s %s with a token: %d", c[0], c[1], code)
 		}
+	}
+}
+
+// TestAppointmentInAnArea: what is no project can belong to an area: the
+// link shows it, Prepare and Notes are made in the area, and the area's
+// page lists the appointment.
+func TestAppointmentInAnArea(t *testing.T) {
+	s := newSite(t)
+	now := time.Date(2026, 11, 24, 6, 0, 0, 0, time.UTC)
+	s.st.Now = func() time.Time { return now }
+	feed := newFeedServer(t, testFeed)
+	s.srv.calHTTP = feed.Client()
+	robin := s.login("robin")
+	robin.ok("POST", "/api/v1/me/calendars", map[string]string{"name": "Home", "url": feed.URL + feedPath}, nil)
+	s.srv.FetchCalendars(context.Background())
+	area := robin.create("robin", map[string]any{"kind": "area", "title": "House"})
+	var day struct{ Events []apptRes }
+	robin.ok("GET", "/api/v1/day?tz=Europe/Berlin", nil, &day)
+	var drum apptRes
+	for _, e := range day.Events {
+		if e.Title == "Drum lesson" {
+			drum = e
+		}
+	}
+	if drum.UID == "" {
+		t.Fatalf("no drum lesson today: %+v", day.Events)
+	}
+	ref := map[string]any{"cal": drum.Cal, "uid": drum.UID, "at": drum.At}
+	in := map[string]any{"cal": drum.Cal, "uid": drum.UID, "at": drum.At, "scope": "one", "people": nil, "project": area}
+	var out struct {
+		Project string
+		InArea  bool `json:"in_area"`
+		Title   string
+	}
+	var tagged struct {
+		Project      string
+		ProjectTitle string `json:"project_title"`
+		InArea       bool   `json:"in_area"`
+	}
+	robin.ok("PUT", "/api/v1/appointments/tag", in, &tagged)
+	if tagged.Project != area || tagged.ProjectTitle != "House" || !tagged.InArea {
+		t.Fatalf("linked to an area: %+v", tagged)
+	}
+	_ = out
+	var made struct {
+		ID   string
+		Made bool
+	}
+	robin.ok("POST", "/api/v1/appointments/prepare", ref, &made)
+	var iv ItemView
+	robin.ok("GET", "/api/v1/items/"+made.ID, nil, &iv)
+	if iv.Kind != core.KindAction || iv.Area != area || iv.Project != "" || iv.Target != "2026-11-24" {
+		t.Errorf("the preparation in the area: %+v", iv.Item)
+	}
+	robin.ok("POST", "/api/v1/appointments/notes", ref, &made)
+	robin.ok("GET", "/api/v1/items/"+made.ID, nil, &iv)
+	if iv.Kind != core.KindNote || iv.Area != area || iv.Project != "" || iv.State != core.StFiled {
+		t.Errorf("the notes in the area: %+v", iv.Item)
+	}
+	var av struct {
+		Appointments []struct{ Title string }
+	}
+	robin.ok("GET", "/api/v1/items/"+area, nil, &av)
+	if len(av.Appointments) != 1 || av.Appointments[0].Title != "Drum lesson" {
+		t.Errorf("the area's appointments: %+v", av.Appointments)
+	}
+	// An action is neither: it cannot be what an appointment belongs to.
+	in["project"] = robin.create("robin", map[string]any{"kind": "action", "title": "Not a home for it"})
+	if code, _ := robin.do("PUT", "/api/v1/appointments/tag", in, nil); code != 404 {
+		t.Errorf("linking to an action: %d", code)
 	}
 }

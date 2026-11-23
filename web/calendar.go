@@ -531,10 +531,11 @@ type dayEvent struct {
 	Listed       bool      `json:"listed,omitempty"` // the calendar lists its participants
 	Project      string    `json:"project,omitempty"`
 	ProjectTitle string    `json:"project_title,omitempty"`
-	Tagged       string    `json:"tagged,omitempty"` // "one" or "series": the user said something about it
-	Named        bool      `json:"named,omitempty"`  // … namely who it is with
-	Prep         string    `json:"prep,omitempty"`   // the action made to prepare for it
-	Notes        string    `json:"notes,omitempty"`  // the note made for it
+	InArea       bool      `json:"in_area,omitempty"` // what it belongs to is an area, not a project
+	Tagged       string    `json:"tagged,omitempty"`  // "one" or "series": the user said something about it
+	Named        bool      `json:"named,omitempty"`   // … namely who it is with
+	Prep         string    `json:"prep,omitempty"`    // the action made to prepare for it
+	Notes        string    `json:"notes,omitempty"`   // the note made for it
 
 	people []ical.Participant
 }

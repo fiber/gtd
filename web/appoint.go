@@ -217,8 +217,10 @@ func (d *dresser) dress(events []dayEvent) {
 		}
 		e.Project, e.ProjectTitle = "", ""
 		if tag.Project != "" {
-			if p, err := d.v.Find(tag.Project); err == nil && p.Kind == core.KindProject && p.State != core.StTrashed {
-				e.Project, e.ProjectTitle = p.ID, p.Title
+			// What it belongs to: a project, or an area for what is no
+			// project (a delivery to be at home for).
+			if p, err := d.v.Find(tag.Project); err == nil && (p.Kind == core.KindProject || p.Kind == core.KindArea) && p.State != core.StTrashed {
+				e.Project, e.ProjectTitle, e.InArea = p.ID, p.Title, p.Kind == core.KindArea
 			}
 		}
 		made := d.tags.Made[occKey(e.Cal, e.UID, e.At)]
@@ -479,8 +481,8 @@ func (s *Server) tagAppointment(w http.ResponseWriter, r *http.Request, a actor)
 	}
 	if in.Project != "" {
 		p, err := v.Find(in.Project)
-		if err != nil || p.Kind != core.KindProject {
-			return fmt.Errorf("%w: project %q", core.ErrNotFound, in.Project)
+		if err != nil || p.Kind != core.KindProject && p.Kind != core.KindArea {
+			return fmt.Errorf("%w: project or area %q", core.ErrNotFound, in.Project)
 		}
 		tag.Project = p.ID
 	}
@@ -545,6 +547,9 @@ func (s *Server) makeFor(w http.ResponseWriter, r *http.Request, a actor) error 
 	}
 	day := e.Start.Format(time.DateOnly)
 	it := core.Item{ID: s.st.NewID(), Project: project.ID, Area: project.Area}
+	if project.Kind == core.KindArea {
+		it.Project, it.Area = "", project.ID // it belongs to the area itself
+	}
 	if notes {
 		it.Kind, it.State, it.Title = core.KindNote, core.StFiled, name+", "+day
 	} else {

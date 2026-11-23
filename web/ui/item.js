@@ -6,6 +6,7 @@
 import { store } from './store.js';
 import { t, fmtTime, fmtDate } from './i18n.js';
 import { View, html, nothing, stateChip, chips, dateField, select, go, back, toast, icon } from './widgets.js';
+import { whenOf } from './appoint.js';
 import { contactCard } from './contacts.js';
 
 const ENERGIES = ['low', 'med', 'high'].map((v) => ({ value: v, label: 'energy.' + v }));
@@ -635,6 +636,8 @@ class Note extends View {
         ${(it.attachments || []).length ? html`<div class="related"><label>${t('item.attachments')}</label>
           ${it.attachments.map((a) => html`<span class="chip file"><a href=${'api/v1/att/' + a.sha256} target="_blank" rel="noopener">${a.name}</a>
             ${editable && !this.editing && it.state !== 'trashed' ? html`<button class="x" title=${t('item.detach')} aria-label=${t('item.detach')} @click=${() => this.detach(a)}>×</button>` : nothing}</span>`)}</div>` : nothing}
+        ${(it.appointments || []).length ? html`<div class="related appts"><label>${t('plan.appointments')}</label>
+          <ul>${it.appointments.map((e) => html`<li><b>${whenOf(e)}</b> ${e.title || t('day.untitled')} <span class="chip calendar">${e.calendar}</span></li>`)}</ul></div>` : nothing}
         ${this.related('item.sources', it.sources)}
         ${this.related('item.derived', it.derived)}
         ${this.related('item.dependents', it.dependents)}

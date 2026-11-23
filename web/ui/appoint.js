@@ -13,7 +13,7 @@ export function whoChips(e) {
     ${(e.who || []).map((c) => html`<a class="chip link who" href=${'people/' + encodeURIComponent(c.name)}
       title=${c.agenda ? t('appoint.who_agenda', { name: c.name, n: c.agenda }) : c.name}>${c.initials}${c.agenda ? html`<b>${c.agenda}</b>` : nothing}</a>`)}
     ${e.others ? html`<span class="chip who others" title=${t('appoint.others', { n: e.others })}>+${e.others}</span>` : nothing}
-    ${e.project ? html`<a class="chip project" href=${'p/' + e.project}>${e.project_title}</a>` : nothing}`;
+    ${e.project ? html`<a class="chip ${e.in_area ? 'context' : 'project'}" href=${(e.in_area ? 'i/' : 'p/') + e.project}>${e.project_title}</a>` : nothing}`;
 }
 
 // editButton: the one small control on an appointment's row.
@@ -39,11 +39,12 @@ export const whenOf = (e) => (e.all_day ? dayOf(e.start) : `${dayOf(e.start)}, $
 // belongs to, for this one or for every time it repeats; and make what you
 // want to have for it. It lies over the page and goes away when done.
 class Appointment extends View {
-  static properties = { event: {}, projects: { state: true }, busy: { state: true }, known: { state: true }, picked: { state: true } };
+  static properties = { event: {}, projects: { state: true }, busy: { state: true }, known: { state: true }, picked: { state: true }, areas: { state: true } };
 
   async reload() {
     const list = await this.run(() => store.projects());
     this.projects = (list || []).filter((p) => p.state === 'active' || p.state === 'someday');
+    this.areas = ((await this.run(() => store.areas())) || []).filter((a) => a.state === 'active');
     // The people to tap: everyone gtd knows for this user.
     const people = await this.run(() => store.people());
     this.known = (people?.people || people || []).map((p) => p.name);
@@ -115,7 +116,10 @@ class Appointment extends View {
           <div class="field"><label>${t('appoint.project')}</label>
             <select name="project">
               <option value="" ?selected=${!e.project}>${t('option.no_project')}</option>
-              ${(this.projects || []).map((p) => html`<option value=${p.id} ?selected=${p.id === e.project}>${p.title}</option>`)}
+              ${(this.projects || []).length ? html`<optgroup label=${t('nav.projects')}>
+                ${this.projects.map((p) => html`<option value=${p.id} ?selected=${p.id === e.project}>${p.title}</option>`)}</optgroup>` : nothing}
+              ${(this.areas || []).length ? html`<optgroup label=${t('nav.areas')}>
+                ${this.areas.map((a) => html`<option value=${a.id} ?selected=${a.id === e.project}>${a.title}</option>`)}</optgroup>` : nothing}
             </select>
             <small>${t('appoint.project_hint')}</small></div>
           ${e.repeats ? html`<div class="field"><label>${t('appoint.scope')}</label>

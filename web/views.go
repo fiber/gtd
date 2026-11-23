@@ -244,11 +244,14 @@ type ItemView struct {
 	// Hand-over between linked servers (handover.go): the link this item
 	// came from (and may be handed back to), the link it was handed to, or
 	// the links it could be handed to.
-	FromLink string   `json:"from_link,omitempty"`
-	HandBack bool     `json:"hand_back,omitempty"` // it is still open: it can be handed back
-	Locked   bool     `json:"locked,omitempty"`    // confidential, and not unlocked in this session: no text here
-	HandedTo string   `json:"handed_to,omitempty"`
-	HandTo   []string `json:"hand_to,omitempty"`
+	FromLink string `json:"from_link,omitempty"`
+	HandBack bool   `json:"hand_back,omitempty"` // it is still open: it can be handed back
+	Locked   bool   `json:"locked,omitempty"`    // confidential, and not unlocked in this session: no text here
+	// Appointments of the next two weeks that the user said belong to this
+	// area (their own link: calendars are per user).
+	Appointments []dayEvent `json:"appointments,omitempty"`
+	HandedTo     string     `json:"handed_to,omitempty"`
+	HandTo       []string   `json:"hand_to,omitempty"`
 	// CanNudge: the user waits for someone on this; a follow-up can be drafted.
 	CanNudge bool `json:"can_nudge,omitempty"`
 	// ContactCard: what the viewer's own contacts know about whom this
@@ -366,6 +369,9 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 		Templates: []core.Template{}, Options: spaceOptions(st, v.User())}
 	iv.BodyEdit, iv.Refs = editForm(it.Body, tk)
 	iv.Locked = locked
+	if it.Kind == core.KindArea {
+		iv.Appointments = s.forProject(v, v.User(), it.ID)
+	}
 	if link, _ := fromLink(it); link != "" && it.Source.By == v.User() {
 		iv.FromLink = link
 		iv.HandBack = core.HandoverOutcome(core.OutcomeReopened, it.State) == ""
