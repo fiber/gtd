@@ -123,10 +123,10 @@ type Item struct {
 	// Confidential: a note whose text is shown only after the reader has
 	// unlocked it, and never to a machine (search, similarity, AI, MCP see
 	// its title only). It is discretion, not encryption.
-	Confidential bool `json:"confidential,omitempty"`
-	Conflict    json.RawMessage   `json:"conflict,omitempty"`
-	Imported    map[string]any    `json:"imported,omitempty"`
-	Body        string            `json:"body,omitempty"`
+	Confidential bool            `json:"confidential,omitempty"`
+	Conflict     json.RawMessage `json:"conflict,omitempty"`
+	Imported     map[string]any  `json:"imported,omitempty"`
+	Body         string          `json:"body,omitempty"`
 }
 
 type FieldChange struct {
