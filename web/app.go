@@ -376,9 +376,12 @@ func (s *Server) saw(user string, now time.Time, login bool) {
 	s.st.PutUserState(user, presenceKey, p)
 }
 
-func (s *Server) setCookie(w http.ResponseWriter, value string, maxAge int) {
+// setCookie sets the session cookie. It is Secure when the server is set up
+// for https, and for any request that arrived over TLS itself (a server
+// reached through a gateway ends TLS in this process).
+func (s *Server) setCookie(w http.ResponseWriter, r *http.Request, value string, maxAge int) {
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: value, Path: Prefix + "/", MaxAge: maxAge,
-		HttpOnly: true, Secure: s.SecureCookies, SameSite: http.SameSiteLaxMode})
+		HttpOnly: true, Secure: s.SecureCookies || r.TLS != nil, SameSite: http.SameSiteLaxMode})
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
@@ -439,7 +442,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.saw(u.ID, now, true)
-	s.setCookie(w, id, int(sessionTTL/time.Second))
+	s.setCookie(w, r, id, int(sessionTTL/time.Second))
 	reply(w, map[string]string{"user": u.ID})
 }
 
@@ -447,7 +450,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(cookieName); err == nil {
 		s.st.DeleteSession(c.Value)
 	}
-	s.setCookie(w, "", -1)
+	s.setCookie(w, r, "", -1)
 	reply(w, map[string]bool{"ok": true})
 }
 

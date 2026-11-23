@@ -20,6 +20,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"golang.org/x/crypto/ssh"
 	"golang.org/x/term"
 
 	"github.com/fiber/gtd/core"
@@ -40,6 +41,8 @@ const usage = `usage: gtd [-data dir] [-user id] [-key pubkey-file] <command>
                                             (add prints the token once)
   agent -url <server> -code-file <f> [-state dir] [-timeout 30m] [-every 1m] [-once] [-- command...]
                                             work on actions handed over to a link (default command: claude -p)
+  key                                       print this server's SSH public key (for a gateway or a linked server)
+  gateway [-dir d]                          run a gateway for servers behind a home router (gtd gateway -h)
   capture-mail [-server url] [-token-file f]
                                             capture one mail message from stdin (token from the file or $GTD_TOKEN)
   calibrate [-space id]                     similarity score distributions and cluster statistics
@@ -93,6 +96,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		// It talks to a server with a token: no data directory, no SSH key.
 		return cmdCaptureMail(args[1:], stdin, stdout)
 	}
+	if args[0] == "gateway" {
+		// It serves no data of its own: it passes connections on to servers at home.
+		return cmdGateway(args[1:], stdout, stderr)
+	}
 	if args[0] == "agent" {
 		// It talks to a server with a link's code, from anywhere.
 		return cmdAgent(args[1:], stdout, stderr)
@@ -122,6 +129,15 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	switch cmd {
 	case "serve":
 		return serve(g, stdout, stderr)
+	case "key":
+		// The server's own key: what a gateway's admin lists for this server,
+		// and what a linked server reached over SSH authorizes.
+		signer, err := linkKey(g.data)
+		if err != nil {
+			return err
+		}
+		_, err = stdout.Write(ssh.MarshalAuthorizedKey(signer.PublicKey()))
+		return err
 	case "add":
 		return cmdAdd(g, args, stdin, stdout)
 	case "grep":

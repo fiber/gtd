@@ -56,6 +56,9 @@ type config struct {
 		Schedule string     `yaml:"schedule"` // "", hourly or daily
 		Keep     store.Keep `yaml:"keep"`
 	} `yaml:"snapshots"`
+	// Reach makes a server behind a home router reachable through a gateway
+	// (reach.go). Empty: the server is reached as it always was.
+	Reach reachConfig `yaml:"reach"`
 }
 
 func loadConfig(dir string) (config, error) {

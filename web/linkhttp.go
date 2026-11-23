@@ -498,7 +498,20 @@ func dialThrough(ctx context.Context, proxy, u *url.URL) (net.Conn, error) {
 	if u.Port() == "" {
 		target = net.JoinHostPort(u.Hostname(), map[string]string{"https": "443", "http": "80"}[u.Scheme])
 	}
-	d := net.Dialer{Timeout: 15 * time.Second}
+	// Dialled as the sealed requests are: with the default transport's
+	// dialer and TLS settings, where it has its own.
+	d := struct {
+		DialContext func(context.Context, string, string) (net.Conn, error)
+	}{(&net.Dialer{Timeout: 15 * time.Second}).DialContext}
+	tlsCfg := &tls.Config{}
+	if tr, ok := http.DefaultTransport.(*http.Transport); ok {
+		if tr.DialContext != nil {
+			d.DialContext = tr.DialContext
+		}
+		if tr.TLSClientConfig != nil {
+			tlsCfg = tr.TLSClientConfig.Clone()
+		}
+	}
 	var conn net.Conn
 	var err error
 	if proxy == nil {
@@ -522,7 +535,8 @@ func dialThrough(ctx context.Context, proxy, u *url.URL) (net.Conn, error) {
 		return nil, err
 	}
 	if u.Scheme == "https" {
-		tc := tls.Client(conn, &tls.Config{ServerName: u.Hostname()})
+		tlsCfg.ServerName, tlsCfg.NextProtos = u.Hostname(), nil // HTTP/1.1: a WebSocket follows
+		tc := tls.Client(conn, tlsCfg)
 		if err := tc.HandshakeContext(ctx); err != nil {
 			conn.Close()
 			return nil, err

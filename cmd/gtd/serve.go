@@ -195,6 +195,20 @@ func serve(g globals, stdout, stderr io.Writer) error {
 			}
 		}()
 	}
+	// A server at home: one connection out to a gateway, through which the
+	// connections for this server's name come in, still encrypted (reach.go).
+	if cfg.Reach.Gateway != "" {
+		tlsCfg, err := reachTLS(g.data, cfg.Reach)
+		if err != nil {
+			return err
+		}
+		r, err := newReacher(cfg.Reach, app.LinkKey, func(format string, a ...any) { fmt.Fprintf(stderr, format+"\n", a...) })
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(stdout, "gtd: this server's key, for the gateway's gateway.yaml:\n  %s", ssh.MarshalAuthorizedKey(app.LinkKey.PublicKey()))
+		serveReach(ctx, r, tlsCfg, app.Handler())
+	}
 	for _, id := range cfg.Admins {
 		if st.User(id) == nil {
 			fmt.Fprintf(stderr, "gtd: config.yaml names admin %q, but there is no such user\n", id)
