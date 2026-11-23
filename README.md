@@ -238,7 +238,7 @@ your own account. If Dana runs her own gtd, she adds a link on her server (named
 after you) and gives you the code; you add a link on yours, named "Dana". Then:
 
 - On an action's page, **Hand over to Dana** (or pick Dana at Clarify's "Who does
-  it?"). The action stays with you, waiting for Dana, and arrives in her inbox marked
+  it"). The action stays with you, waiting for Dana, and arrives in her inbox marked
   "from" you. It is hers to clarify, file and prioritize; you see none of that.
 - What either of you writes in the item's thread is added to the other's copy.
 - When Dana finishes it, drops it, or hands it back with a reason, your copy gets a
