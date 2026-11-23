@@ -32,6 +32,9 @@ type Event struct {
 	// HasRecurID: this event replaces the occurrence of its UID that would
 	// have started at recurID.
 	HasRecurID bool
+	// Join is where to join the meeting online, if the feed says so and it
+	// is one of the meeting services this package knows (JoinLink).
+	Join string
 
 	wall    time.Time     // DTSTART as a wall-clock time (held in UTC)
 	zone    *Zone         // nil: floating or all-day, read in the viewer's zone
@@ -63,6 +66,7 @@ type Occurrence struct {
 	Start, End  time.Time
 	AllDay      bool
 	Transparent bool
+	Join        string
 }
 
 type line struct {
@@ -267,8 +271,15 @@ func (c *Calendar) event(ls []line, zones map[string]*Zone) *Event {
 	var rrule string
 	var exdates []line
 	recur := -1
+	var joinProp, description string
 	for i, l := range ls {
 		switch l.name {
+		case "X-MICROSOFT-SKYPETEAMSMEETINGURL", "X-GOOGLE-CONFERENCE":
+			if joinProp == "" {
+				joinProp = l.value
+			}
+		case "DESCRIPTION":
+			description = text(l.value)
 		case "UID":
 			e.UID = l.value
 		case "SUMMARY":
@@ -296,6 +307,7 @@ func (c *Calendar) event(ls []line, zones map[string]*Zone) *Event {
 	if !hasStart {
 		return nil
 	}
+	e.Join = JoinLink(joinProp, e.Location, description)
 	switch {
 	case hasEnd && e.AllDay:
 		e.dur = end.Sub(e.wall)
@@ -434,7 +446,7 @@ func (c *Calendar) Occurrences(from, to time.Time, viewer *time.Location) []Occu
 			return
 		}
 		out = append(out, Occurrence{UID: e.UID, Summary: e.Summary, Location: e.Location, Start: start, End: end,
-			AllDay: e.AllDay, Transparent: e.Transparent})
+			AllDay: e.AllDay, Transparent: e.Transparent, Join: e.Join})
 	}
 	for _, e := range c.Events {
 		switch {
@@ -462,4 +474,44 @@ func (c *Calendar) Occurrences(from, to time.Time, viewer *time.Location) []Occu
 		return out[i].Summary < out[j].Summary
 	})
 	return out
+}
+
+// Span says what stretch of time a calendar covers, in the viewer's zone:
+// the start of its first appointment and the end of its last. open is true
+// when an appointment repeats without an end: such a calendar never runs
+// out, and last is not meaningful. ok is false for a calendar without
+// appointments.
+//
+// It is for calendars that come as a file for a year (a waste-collection
+// plan): the user sees when it is used up.
+func (c *Calendar) Span(viewer *time.Location) (first, last time.Time, open, ok bool) {
+	if viewer == nil {
+		viewer = time.UTC
+	}
+	for _, e := range c.Events {
+		if e.Cancelled {
+			continue
+		}
+		start := instant(e.wall, e.zone, viewer)
+		if !ok || start.Before(first) {
+			first = start
+		}
+		ok = true
+		if e.rule != nil && !e.HasRecurID && e.rule.count == 0 && !e.rule.hasUntil {
+			open = true
+		}
+	}
+	if !ok || open {
+		return first, time.Time{}, open, ok
+	}
+	// Every rule ends: follow them all. A hundred years holds any of them.
+	for _, o := range c.Occurrences(first, first.AddDate(100, 0, 0), viewer) {
+		if o.End.After(last) {
+			last = o.End
+		}
+	}
+	if last.IsZero() {
+		last = first
+	}
+	return first, last, false, true
 }
