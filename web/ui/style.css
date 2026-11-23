@@ -603,3 +603,9 @@ p.hint { color: var(--muted); font-size: .86rem; margin: 10px 2px; }
 .dialog.quick { width: min(560px, 100%); }
 .dialog.quick textarea { margin: 10px 0; font-size: 1.1rem; resize: vertical; }
 .dialog.quick .buttons small { color: var(--faint); margin-left: auto; }
+
+/* A suggested choice carries the spark, in the row where it is chosen */
+.fields .chip.pick.has::before { content: "✦"; margin-right: 5px; font-size: .9em; }
+.fields .chip.pick.has:not(.on) { background: var(--accent-soft); color: var(--accent-strong); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.row.placing .questions .chip.has::before { content: "✦"; width: auto; height: auto; background: none; border-radius: 0; margin-right: 5px; font-size: .9em; vertical-align: 0; }
+.row.placing .questions .chip.has { border-style: solid; }

@@ -160,7 +160,8 @@ class Wizard extends View {
         input = select(f.options, v, (x) => this.set(f.key, x));
         break;
       case 'chips':
-        input = chips(f.options, v, (x) => this.set(f.key, x === v ? '' : x));
+        // What is suggested is marked in the row itself (a spark on the chip).
+        input = chips(f.options, v, (x) => this.set(f.key, x === v ? '' : x), (f.suggest || []).map((o) => o.value));
         break;
       case 'checks': { // a list to tick; the value is the ticked ones, comma-separated
         const on = v ? v.split(',') : [];
@@ -181,7 +182,7 @@ class Wizard extends View {
     return html`
       <div class="field ${this.error?.field === f.key ? 'invalid' : ''}" data-key=${f.key} data-type=${f.type}>
         <label>${t(f.label)}${f.required ? ' *' : ''}</label>
-        ${f.suggest?.length ? html`<div class="suggest"><span>${t('wizard.suggested')}</span>
+        ${f.suggest?.length && f.type !== 'chips' ? html`<div class="suggest"><span>✦ ${t('wizard.suggested')}</span>
           ${chips(f.suggest, v, (x) => this.set(f.key, x === v ? '' : x))}</div>` : nothing}
         ${input}
         ${f.hint ? html`<small>${t(f.hint)}</small>` : nothing}
