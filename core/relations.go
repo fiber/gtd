@@ -18,6 +18,9 @@ import (
 //     is not stuck: it rests on the foundation (Rollup.Rests).
 //   - An action ALSO COUNTS FOR other projects (Item.AlsoFor) besides its
 //     home project: one action, done once, a next action for each of them.
+//     A note can also be for other projects in the same way: one note,
+//     edited in one place, listed with each of them. Notes do not make a
+//     project alive.
 //   - An item is in SEVERAL AREAS (Item.MoreAreas) besides its first.
 //
 // They are lists of IDs and nothing more: no tags, no free links.
@@ -117,7 +120,7 @@ func relate(before *Item, op *Op, after *Item) bool {
 			set("more_areas", before.MoreAreas, rest)
 		}
 	}
-	if after.Kind == KindAction {
+	if after.Kind == KindAction || after.Kind == KindNote {
 		home, also := after.Project, dedup(after.AlsoFor, after.Project)
 		if home == "" && len(also) > 0 {
 			home, also = also[0], also[1:]
@@ -198,7 +201,7 @@ func validateRelations(ws *State, it *Item) error {
 	if len(it.MoreAreas) > 0 && (it.Area == "" || slices.Contains(it.MoreAreas, it.Area)) {
 		return bad("more_areas are the areas besides the first: area must be set and not repeated in it")
 	}
-	if err := list("also_for", it.AlsoFor, KindProject, KindAction); err != nil {
+	if err := list("also_for", it.AlsoFor, KindProject, KindAction, KindNote); err != nil {
 		return err
 	}
 	if len(it.AlsoFor) > 0 && (it.Project == "" || slices.Contains(it.AlsoFor, it.Project)) {

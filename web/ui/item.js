@@ -424,10 +424,11 @@ class Note extends View {
     if (it.kind === 'action' || it.kind === 'note') {
       belongs.push(f('project', select(o.projects, it.project, (v) => this.set('project', v), t('option.no_project'))));
     }
-    if (it.kind === 'action' && it.project) {
-      // One action, done once, that is a next action for other projects too.
+    if ((it.kind === 'action' || it.kind === 'note') && it.project) {
+      // One action, done once, that is a next action for other projects
+      // too; or one note that is listed with other projects too.
       belongs.push(this.multi(t('item.also_for'), it.also_for_list, o.projects.filter((p) => p.id !== it.project), 'p/',
-        (ids) => this.set('also_for', ids), t('option.add_also_for'), t('item.also_for_about')));
+        (ids) => this.set('also_for', ids), t('option.add_also_for'), t(it.kind === 'note' ? 'item.also_for_about_note' : 'item.also_for_about')));
     }
     if (it.kind === 'project') {
       belongs.push(f('parent', select(o.projects.filter((p) => p.id !== it.id), it.parent, (v) => this.set('parent', v), t('option.none'))));

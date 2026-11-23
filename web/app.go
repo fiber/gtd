@@ -1223,7 +1223,7 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request, a actor) error {
 			if it.Kind != core.KindNote || it.State == core.StTrashed {
 				return
 			}
-			if p := q.Get("project"); p != "" && it.Project != p {
+			if p := q.Get("project"); p != "" && !it.ForProject(p) {
 				return
 			}
 			if ar := q.Get("area"); ar != "" && !it.InArea(ar) {
@@ -1267,7 +1267,7 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request, a actor) error {
 			}
 			it := st.Item(h.ID)
 			if it == nil || listed[it.ID] || it.Kind != core.KindNote || it.State == core.StTrashed ||
-				q.Get("project") != "" && it.Project != q.Get("project") || q.Get("area") != "" && !it.InArea(q.Get("area")) {
+				q.Get("project") != "" && !it.ForProject(q.Get("project")) || q.Get("area") != "" && !it.InArea(q.Get("area")) {
 				continue
 			}
 			// A note that has the words but another state is counted already.

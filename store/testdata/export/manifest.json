@@ -6,7 +6,7 @@
     "created": "2026-11-19T08:00:01.123+01:00"
   },
   "schema": 1,
-  "exported_at": "2026-11-19T07:00:32.123Z",
+  "exported_at": "2026-11-19T07:00:33.123Z",
   "spaces": [
     {
       "id": "dana",
@@ -24,10 +24,10 @@
     },
     {
       "id": "net",
-      "items": 12,
+      "items": 13,
       "comments": 2,
-      "ops": 26,
-      "seq": 26
+      "ops": 27,
+      "seq": 27
     },
     {
       "id": "robin",

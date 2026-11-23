@@ -65,7 +65,19 @@ func TestRelationRules(t *testing.T) {
 		{"for two", "act", "also_for", []string{"assist", "reports"}, nil, ""},
 		{"twice", "act", "also_for", []string{"assist", "assist", "reports"}, nil, ""}, // named once (relate)
 		{"for something that is no project", "act", "also_for", []string{"work"}, nil, "is not a project in space"},
-		{"a note counts for no other project", "note", "also_for", []string{"assist"}, nil, "a note has no also_for"},
+		{"a note is also for a project", "note", "also_for", []string{"assist"},
+			func(w *world) { w.must(w.patch("robin", "note", "project", "store")) }, ""},
+		{"a note without a project: the first becomes its project", "note", "also_for", []string{"assist", "reports"}, nil, ""},
+		{"a note for its own project again", "note", "also_for", []string{"store", "assist"},
+			func(w *world) { w.must(w.patch("robin", "note", "project", "store")) }, ""}, // named once (relate)
+		{"a note for something that is no project", "note", "also_for", []string{"work"},
+			func(w *world) { w.must(w.patch("robin", "note", "project", "store")) }, "is not a project in space"},
+		{"a note for a project in the trash", "note", "also_for", []string{"reports"},
+			func(w *world) {
+				w.must(w.patch("robin", "note", "project", "store"))
+				w.must(w.move("robin", "reports", StTrashed))
+			}, "is in the trash"},
+		{"a project counts for no other project", "assist", "also_for", []string{"store"}, nil, "a project has no also_for"},
 		{"for a project in the trash", "act", "also_for", []string{"reports"},
 			func(w *world) { w.must(w.move("robin", "reports", StTrashed)) }, "is in the trash"},
 
@@ -95,6 +107,7 @@ func TestRelationRules(t *testing.T) {
 		"also for without a home project": {ID: "n1", Kind: KindAction, Owner: "robin", AlsoFor: []string{"assist"}},
 		"more areas without an area":      {ID: "n2", Kind: KindNote, MoreAreas: []string{"work"}},
 		"the home project named again":    {ID: "n3", Kind: KindAction, Owner: "robin", Project: "store", AlsoFor: []string{"store"}},
+		"a note also for without a home":  {ID: "n4", Kind: KindNote, AlsoFor: []string{"assist"}},
 	} {
 		if err := w.create("robin", it); !errors.Is(err, ErrInvalid) {
 			t.Errorf("create with %s: %v", name, err)
@@ -371,5 +384,32 @@ func TestRepeatKeepsRelations(t *testing.T) {
 	}
 	if next == nil || next.Project != "store" || !slices.Equal(next.AlsoFor, []string{"assist"}) || next.Area != "work" || !slices.Equal(next.MoreAreas, []string{"home"}) {
 		t.Errorf("the next instance: %+v", next)
+	}
+}
+
+// TestNoteAlsoFor: a note is also for other projects like an action is, the
+// next one becomes its home when the home is cleared, and it makes no
+// project alive.
+func TestNoteAlsoFor(t *testing.T) {
+	w := relWorld(t)
+	note := func() *Item { return w.st.Items["note"] }
+	w.must(w.patch("robin", "note", "project", "store"))
+	w.must(w.patch("robin", "note", "also_for", []string{"assist", "reports"}))
+	if !note().ForProject("store") || !note().ForProject("assist") || !note().ForProject("reports") || note().ForProject("part") {
+		t.Errorf("ForProject: %q %v", note().Project, note().AlsoFor)
+	}
+	rolls := Rollups(w.st, "2026-11-23")
+	if r := rolls["assist"]; r.Alive || r.Total != 0 {
+		t.Errorf("a note made a project alive or was counted: %+v", r)
+	}
+	w.must(w.patch("robin", "note", "project", ""))
+	if note().Project != "assist" || !slices.Equal(note().AlsoFor, []string{"reports"}) {
+		t.Errorf("after clearing the home: %q %v", note().Project, note().AlsoFor)
+	}
+	// Moved along with one of its projects, it keeps only what moves too.
+	other := &State{Space: &Space{ID: "robin", Kind: SpacePersonal, Members: []string{"robin"}}, Items: map[string]*Item{}}
+	moved := Relocate(note(), other, func(id string) bool { return id == "reports" })
+	if moved.Project != "reports" || len(moved.AlsoFor) != 0 {
+		t.Errorf("relocated: %q %v", moved.Project, moved.AlsoFor)
 	}
 }

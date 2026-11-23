@@ -165,13 +165,14 @@ func fixture(t testing.TB, dir string) *Store {
 	// The relations beside the tree: a project that builds on another, an
 	// action that also counts for it, an item in two areas; and the fields
 	// that came later (a contact, a confidential note).
-	area2, found, shared, secret := id(9), id(10), id(11), id(12)
+	area2, found, shared, secret, both := id(9), id(10), id(11), id(12), id(13)
 	must(robin.Apply("net",
 		createOp(core.Item{ID: area2, Kind: core.KindArea, Title: "Boats"}),
 		createOp(core.Item{ID: found, Kind: core.KindProject, Title: "Data store", Area: area, MoreAreas: []string{area2}}),
 		createOp(core.Item{ID: shared, Kind: core.KindAction, Title: "Check the import", Project: found, AlsoFor: []string{proj},
 			Owner: "robin", Area: area2, MoreAreas: []string{area}, Contact: "Kim Example"}),
 		createOp(core.Item{ID: secret, Kind: core.KindNote, Title: "Kept to myself", Body: "not for lists\n", Confidential: true}),
+		createOp(core.Item{ID: both, Kind: core.KindNote, State: core.StFiled, Title: "How the import works", Body: "for both projects\n", Project: found, AlsoFor: []string{proj}}),
 	))
 	must(robin.Apply("net", patchOp(must(robin.Item("net", proj)), "builds_on", []string{found})))
 	return s

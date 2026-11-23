@@ -632,6 +632,9 @@ type Plan struct {
 	// Shared are actions of other projects that also count for a project of
 	// this plan: each is shown there, marked with its home project.
 	Shared []SharedStep `json:"shared"`
+	// SharedNotes are notes of other projects that are also for a project
+	// of this plan, marked in the same way.
+	SharedNotes []SharedStep `json:"shared_notes"`
 	// BuiltOn are the projects the root builds on, each with its next
 	// actions, so that the plan shows what is moving underneath it; Supports
 	// are the projects that build on the root.
@@ -639,7 +642,7 @@ type Plan struct {
 	Supports []Brief      `json:"supports"`
 }
 
-// SharedStep is an action in the plan of a project it also counts for.
+// SharedStep is an action or note in the plan of a project it is also for.
 type SharedStep struct {
 	Brief
 	In string `json:"in"` // the project of this plan it is shown in
@@ -673,10 +676,10 @@ func plan(st *core.State, root *core.Item, today string) *Plan {
 		order = append(order, kids...)
 	}
 	p := &Plan{Root: root.ID, Space: root.Space, Projects: briefs(st, order, today, roll), Warnings: []core.Warning{}, Suggested: []Brief{},
-		Shared: []SharedStep{}, BuiltOn: []Foundation{}, Supports: briefs(st, core.Supports(st, root.ID), today, roll)}
+		Shared: []SharedStep{}, SharedNotes: []SharedStep{}, BuiltOn: []Foundation{}, Supports: briefs(st, core.Supports(st, root.ID), today, roll)}
 	var actions, notes, shared []*core.Item
 	st.Each(func(it *core.Item) {
-		if it.Kind == core.KindAction && it.State != core.StTrashed && slices.ContainsFunc(it.AlsoFor, func(id string) bool { return in[id] }) {
+		if (it.Kind == core.KindAction || it.Kind == core.KindNote) && it.State != core.StTrashed && slices.ContainsFunc(it.AlsoFor, func(id string) bool { return in[id] }) {
 			shared = append(shared, it)
 		}
 		if !in[it.Project] || it.State == core.StTrashed {
@@ -695,7 +698,11 @@ func plan(st *core.State, root *core.Item, today string) *Plan {
 	sort.Slice(shared, func(i, j int) bool { return shared[i].ID < shared[j].ID })
 	for _, it := range shared {
 		for _, id := range it.AlsoFor {
-			if in[id] {
+			switch {
+			case !in[id] || in[it.Project]: // its home is in this plan too: it is listed there
+			case it.Kind == core.KindNote:
+				p.SharedNotes = append(p.SharedNotes, SharedStep{brief(st, it, today, nil), id})
+			default:
 				p.Shared = append(p.Shared, SharedStep{brief(st, it, today, nil), id})
 			}
 		}

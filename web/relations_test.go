@@ -174,6 +174,51 @@ func TestRelationsOverHTTP(t *testing.T) {
 		t.Errorf("after taking it out of the plan: shared %+v, the action %s/%s", pl.Shared, iv.Project, iv.State)
 	}
 
+	// A note is also for another project: listed in that plan, marked with
+	// its home, found by the notes filter under either, and taken out of
+	// the other plan without touching the note. It makes no project alive.
+	shared := mk(map[string]any{"kind": "note", "state": "filed", "title": "How the import works", "project": found})
+	ok(shared, map[string]any{"also_for": []string{third}})
+	pl = Plan{}
+	robin.ok("GET", "/api/v1/plan/"+third, nil, &pl)
+	if len(pl.SharedNotes) != 1 || pl.SharedNotes[0].ID != shared || pl.SharedNotes[0].In != third || pl.SharedNotes[0].ProjectTitle != "Data store" || len(pl.Notes) != 0 {
+		t.Errorf("the shared note in the other plan: %+v / %+v", pl.SharedNotes, pl.Notes)
+	}
+	pl = Plan{}
+	robin.ok("GET", "/api/v1/plan/"+found, nil, &pl)
+	if briefNames(pl.Notes) != "How the import works" || len(pl.SharedNotes) != 0 {
+		t.Errorf("the note in its home plan: %q, shared %+v", briefNames(pl.Notes), pl.SharedNotes)
+	}
+	for _, p := range []string{found, third} {
+		var n struct{ Notes []Brief }
+		robin.ok("GET", "/api/v1/notes?project="+p, nil, &n)
+		if briefNames(n.Notes) != "How the import works" {
+			t.Errorf("the notes of project %s: %q", p, briefNames(n.Notes))
+		}
+	}
+	if iv := item(robin, shared); names(iv.AlsoForList) != "Reports" {
+		t.Errorf("the note's page: also for %q", names(iv.AlsoForList))
+	}
+	if gp := m.ok("get_project", map[string]any{"id": third}); titles(gp, "notes_shared_from_other_projects") != "How the import works" {
+		t.Errorf("MCP get_project with a shared note: %v", gp)
+	}
+	projects = nil
+	robin.ok("GET", "/api/v1/projects", nil, &projects)
+	for _, p := range projects {
+		if p.ID == third && (p.Rollup == nil || p.Rollup.Alive) {
+			t.Errorf("a note made the third project alive: %+v", p.Rollup)
+		}
+	}
+	ok(shared, map[string]any{"also_for": []string{}})
+	pl = Plan{}
+	robin.ok("GET", "/api/v1/plan/"+third, nil, &pl)
+	if iv := item(robin, shared); len(pl.SharedNotes) != 0 || iv.Project != found || iv.State != core.StFiled {
+		t.Errorf("after taking the note out of the plan: %+v, the note %s/%s", pl.SharedNotes, iv.Project, iv.State)
+	}
+	if code, body, _ := patch(robin, shared, map[string]any{"also_for": []string{private}}); code != 400 || !strings.Contains(body, "is not a project in space") {
+		t.Errorf("a note for a project of another space: %d %s", code, body)
+	}
+
 	// Several areas: counted in each, found under each.
 	ok(a2, map[string]any{"area": home, "more_areas": []string{work}})
 	ok(note, map[string]any{"more_areas": []string{home}})

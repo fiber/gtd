@@ -43,7 +43,7 @@ area: 01JD…                         # item id of an area
 project: 01JD…                      # owning project (actions, notes)
 parent: 01JD…                       # parent project (projects only)
 more_areas: [01JD…]                 # further areas besides `area` (actions, projects, notes; §6.7)
-also_for: [01JD…]                   # actions: other projects it also counts for, besides `project` (§6.7)
+also_for: [01JD…]                   # actions, notes: other projects it is also for, besides `project` (§6.7)
 builds_on: [01JD…]                  # projects: the projects it builds on (§6.7)
 context: errands                    # actions only; canonical or personal key (D-06)
 owner: sven
@@ -391,7 +391,10 @@ space, and moving an item to another space drops what does not move along.
   marked "from <home project>", where it can be taken out of that plan), and when it
   is finished each project left without a next action is asked about once. Lists
   that show an action once (Engage, Board, a person's page) file it under the home
-  project.
+  project. A note can be also for other projects in the same way: one note, edited
+  in one place, listed with each project's notes (in the others marked "from <home
+  project>"), found by the Notes project filter under each. Notes do not make a
+  project alive.
 - **`more_areas`** (actions, projects, notes): further areas besides `area`, which
   stays the first and the one lists show it under. "In area X" means `area` is X or
   X is among `more_areas`: area counts, the Board and Notes filters, Review.

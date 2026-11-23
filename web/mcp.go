@@ -555,6 +555,13 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 					}
 					out["actions_shared_from_other_projects"], _ = cut(shared)
 				}
+				if len(p.SharedNotes) > 0 {
+					shared := make([]Brief, len(p.SharedNotes))
+					for i, sh := range p.SharedNotes {
+						shared[i] = sh.Brief
+					}
+					out["notes_shared_from_other_projects"], _ = cut(shared)
+				}
 				if len(p.BuiltOn) > 0 {
 					type foundation struct {
 						mcpItem

@@ -307,6 +307,12 @@ class Plan extends View {
             <button @click=${() => openMade(this, e, true)}>${t(e.notes ? 'appoint.notes_open' : 'appoint.notes')}</button></span></div>`)}` : nothing}
       <h2>${t('plan.notes')}</h2>
       ${pl.notes.map((n) => row(n, { noProject: true }))}
+      ${(pl.shared_notes || []).map((n) => html`
+        <div class="plan-action shared">
+          ${row(n, { noProject: true, noAlso: true, actions: html`
+            <span class="chip project from" title=${t('plan.shared_note_hint')}>${t('plan.shared_from', { title: n.project_title })}</span>
+            <button title=${t('plan.unshare_hint')} @click=${() => this.unshare(n, { id: n.in })}>${t('plan.unshare')}</button>` })}
+        </div>`)}
       <button @click=${() => this.newNote()}>${t('note.new')}</button>
 
       <h2>${t('thread.title')}</h2>
