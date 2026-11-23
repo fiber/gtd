@@ -29,8 +29,8 @@ const (
 var reviewPhases = []string{PhaseClear, PhaseUnsorted, PhaseProjects, PhaseStale, PhaseWaiting, PhaseDates, PhaseSomeday, PhaseAreas}
 
 const (
-	staleDays    = 14
-	waitingDays  = 7
+	staleDays    = core.StaleDays // the briefing before the review (core.ReviewPrep) counts the same
+	waitingDays  = core.WaitingDays
 	somedayBatch = 10
 )
 
