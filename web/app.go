@@ -150,6 +150,8 @@ func (s *Server) initApp() {
 	m.HandleFunc("POST /api/v1/wizard/{kind}/{session}/step", s.user(s.wizardStep))
 	m.HandleFunc("PUT /api/v1/admin/users/{id}/password", s.admin(s.setPassword))
 	m.HandleFunc("PUT /api/v1/me/password", s.user(s.changePassword))
+	m.HandleFunc("PUT /api/v1/me/ai", s.user(s.setUserAI))
+	m.HandleFunc("DELETE /api/v1/me/ai", s.user(s.setUserAI))
 	m.HandleFunc("GET /api/v1/me/links", s.user(s.links))
 	m.HandleFunc("POST /api/v1/me/links", s.user(s.links))
 	m.HandleFunc("PUT /api/v1/me/links/{name}", s.user(s.links))
@@ -515,7 +517,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request, a actor) error {
 	return reply(w, map[string]any{
 		"user": map[string]any{"id": u.ID, "name": u.Name, "admin": slices.Contains(s.Admins, u.ID), "personal_contexts": contexts,
 			"aliases": append([]string{}, u.Aliases...)},
-		"ai":      s.aiInfo(),
+		"ai":      s.aiInfo(a.user),
 		"lang":    s.lang(r, a.user),
 		"spaces":  v.Spaces(),
 		"today":   s.today(),
@@ -1853,11 +1855,21 @@ func (s *Server) moveItem(w http.ResponseWriter, r *http.Request, a actor) error
 
 // aiInfo tells the client whether there is a generation backend and of
 // which kind, so that it shows AI buttons only where they can work.
-func (s *Server) aiInfo() map[string]any {
-	if s.AI == nil {
-		return map[string]any{"on": false}
+// own says that it is the user's own setup, and which provider and model
+// they chose (never the key); server says whether the server has one to fall
+// back on.
+func (s *Server) aiInfo(user string) map[string]any {
+	p, own, err := s.aiOf(user)
+	out := map[string]any{"on": p != nil && err == nil, "own": own, "server": s.AI != nil}
+	if own {
+		var cfg userAI
+		s.st.GetUserState(user, userAIKey, &cfg)
+		out["provider"], out["model"] = cfg.Provider, cfg.Model
 	}
-	return map[string]any{"on": true, "name": s.AI.Name(), "local": s.AI.Local()}
+	if p != nil && err == nil {
+		out["name"], out["local"] = p.Name(), p.Local()
+	}
+	return out
 }
 
 func jsonOf(v any) json.RawMessage {

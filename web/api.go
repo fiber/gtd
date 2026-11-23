@@ -44,6 +44,9 @@ type Server struct {
 	// only when a user presses a button, and only for spaces whose policy
 	// allows this backend.
 	AI ai.Provider
+	// NewAI builds a user's own backend from their setup; ai.New when nil.
+	// Tests replace it so that no request leaves the machine.
+	NewAI func(ai.Options) (ai.Provider, error)
 	// LinkKey is this server's SSH key for connecting to linked servers.
 	LinkKey ssh.Signer
 	// Kick, if set, asks the daemon to run SyncLinks soon.
