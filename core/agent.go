@@ -1,0 +1,175 @@
+package core
+
+import (
+	"slices"
+	"sort"
+	"strings"
+	"time"
+)
+
+// Work an agent does for a user. An agent is a program acting with one of
+// the user's tokens: a session that reports through MCP, or the runner at
+// the other end of a link an action was handed to (link.go). Like every
+// machine it only suggests (invariant 2): what it says arrives as a capture
+// and as comments, and no state changes by it. The user sees in one list
+// which of that work waits for them (AgentState, SortAgentRuns).
+
+// ViaMCP marks an op made through the MCP endpoint with a user's token.
+const ViaMCP = "mcp"
+
+// What an agent says about its work in a report (Comment.Status).
+const (
+	AgentWorking  = "working"
+	AgentNeedsYou = "needs_you" // it cannot go on without the user
+	AgentDone     = "done"      // finished: the user looks at the result
+	AgentFailed   = "failed"
+)
+
+// Notification types for an agent's report.
+const (
+	NoteAgentNeedsYou = "agent_needs_you"
+	NoteAgentDone     = "agent_done"
+	NoteAgentFailed   = "agent_failed"
+)
+
+const maxAgentName = 60
+
+// AgentRef is the Source.Ref of the capture an agent session's reports
+// belong to: every later report of that session finds it by this.
+func AgentRef(agent, session string) string { return "agent:" + agent + ":" + session }
+
+// AgentOf returns the agent named in a source made by AgentRef, or "".
+func AgentOf(src Source) string {
+	rest, ok := strings.CutPrefix(src.Ref, "agent:")
+	if src.Via != ViaMCP || !ok {
+		return ""
+	}
+	name, _, _ := strings.Cut(rest, ":")
+	return name
+}
+
+// ValidAgentName says whether s can name an agent: short, one line, and
+// without the colon that separates it from the session in AgentRef.
+func ValidAgentName(s string) bool {
+	return s != "" && len(s) <= maxAgentName && s == strings.TrimSpace(s) && !strings.ContainsAny(s, ":\n\r\t\x00")
+}
+
+// agentComment checks a comment that came through MCP: it may name the
+// agent that wrote it, and with that carry one of the known statuses.
+func agentComment(c *Comment) bool {
+	if c.From != "" && !ValidAgentName(c.From) {
+		return false
+	}
+	switch c.Status {
+	case "":
+		return true
+	case AgentWorking, AgentNeedsYou, AgentDone, AgentFailed:
+		return c.From != ""
+	}
+	return false
+}
+
+// notifyAgent tells the user whose token it was that their agent needs
+// them, is done or failed. That it works is no news.
+func notifyAgent(res *Result, c *Comment, op Op) {
+	typ := map[string]string{AgentNeedsYou: NoteAgentNeedsYou, AgentDone: NoteAgentDone, AgentFailed: NoteAgentFailed}[c.Status]
+	if op.Via != ViaMCP || typ == "" {
+		return
+	}
+	res.Notifications = append(res.Notifications, Notification{V: Version, User: op.Actor, Type: typ,
+		Space: op.Space, Item: c.Item, Comment: c.ID, From: c.From, TS: op.TS})
+}
+
+// AgentRun is one piece of work an agent does for a user, as its thread
+// tells it.
+type AgentRun struct {
+	Item   *Item
+	Agent  string
+	Status string    // AgentWorking, AgentNeedsYou, AgentDone or AgentFailed
+	Line   string    // the first line of the agent's latest report
+	At     time.Time // when the agent last reported
+	Since  time.Time // since when the work has been in this status
+}
+
+// AgentState reads what an agent's work on an item is at, from the item's
+// thread (oldest first). link names the agent's link if the item was handed
+// over to one; an item that came from an MCP session needs none. ok is false
+// if the item is no agent's work, or the user has closed it.
+//
+// A report sets the status. From a link, where the agent's runner speaks the
+// words of a hand-over, "handed back" is a question to the user, "done" is
+// done and "dropped" a failure. When the user writes after a report, the
+// agent has its answer and the work counts as going on.
+func AgentState(it *Item, thread []*Comment, link string) (run AgentRun, ok bool) {
+	agent := AgentOf(it.Source)
+	if link != "" {
+		agent = link
+	}
+	if agent == "" || resolved(it.State) || it.State == StTrashed {
+		return run, false
+	}
+	run = AgentRun{Item: it, Agent: agent, Status: AgentWorking, Since: it.Created}
+	set := func(status string, ts time.Time) {
+		if run.Status != status {
+			run.Status, run.Since = status, ts
+		}
+	}
+	for _, c := range thread {
+		if c.Deleted {
+			continue
+		}
+		status := ""
+		switch {
+		case c.From == "":
+			set(AgentWorking, c.TS) // the user answered
+			continue
+		case link != "" && c.From == link:
+			status = map[string]string{OutcomeHandedBack: AgentNeedsYou, OutcomeDone: AgentDone,
+				OutcomeDropped: AgentFailed, OutcomeReopened: AgentWorking}[c.Outcome]
+		case link == "" && c.Outcome == "":
+			status = c.Status
+			run.Agent = c.From
+		default:
+			continue // from another link: not this agent's
+		}
+		if line := firstLine(c.Body); line != "" {
+			run.Line = line
+		}
+		run.At = c.TS
+		if status == "" {
+			status = AgentWorking // it said something, without saying where it stands
+		}
+		set(status, c.TS)
+	}
+	return run, true
+}
+
+func firstLine(s string) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(s), "\n")
+	r := []rune(strings.TrimSpace(line))
+	if len(r) > 200 {
+		return string(r[:199]) + "…"
+	}
+	return string(r)
+}
+
+var agentRank = []string{AgentNeedsYou, AgentFailed, AgentDone, AgentWorking}
+
+// SortAgentRuns orders agent work by what it asks of the user: questions
+// first, then failures, then finished work to look at, each oldest first,
+// and last what is still running, the latest report first.
+func SortAgentRuns(runs []AgentRun) {
+	sort.SliceStable(runs, func(i, j int) bool {
+		a, b := runs[i], runs[j]
+		ra, rb := slices.Index(agentRank, a.Status), slices.Index(agentRank, b.Status)
+		switch {
+		case ra != rb:
+			return ra < rb
+		case a.Status == AgentWorking && !a.At.Equal(b.At):
+			return a.At.After(b.At)
+		case a.Status != AgentWorking && !a.Since.Equal(b.Since):
+			return a.Since.Before(b.Since)
+		}
+		return a.Item.ID < b.Item.ID
+	})
+}

@@ -94,6 +94,7 @@ func Apply(st *State, op Op, newID func() string) (*Result, error) {
 		res.Ops = []Op{op}
 		if op.Type == OpComment {
 			notifyLink(res, c, op)
+			notifyAgent(res, c, op)
 		}
 		return res, nil
 	}
@@ -506,9 +507,9 @@ func prepareComment(ws *State, op *Op, newID func() string) error {
 		c.ID = newID()
 	}
 	if !linkComment(&c, op.Via) {
-		return fmt.Errorf("%w: a comment from a linked server names the link, and a known outcome or none (%q)", ErrInvalid, c.Outcome)
+		return fmt.Errorf("%w: a comment from a linked server names the link, and a known outcome or none (%q); one from an agent names the agent, and a known status or none (%q)", ErrInvalid, c.Outcome, c.Status)
 	}
-	if strings.TrimSpace(c.Body) == "" && len(c.Attachments) == 0 && c.Outcome == "" {
+	if strings.TrimSpace(c.Body) == "" && len(c.Attachments) == 0 && c.Outcome == "" && c.Status == "" {
 		return fmt.Errorf("%w: empty comment", ErrInvalid)
 	}
 	for _, m := range c.Mentions {
