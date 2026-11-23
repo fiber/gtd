@@ -136,8 +136,8 @@ func TestLoad50k(t *testing.T) {
 		}),
 		timeIt("one item by id", func() int { must(v.Item("net", "01JD8X4Q9V3T6M2K7P5R000001")); return 1 }),
 	}
-	grep := timeIt("grep, two words, 37,500 items scanned", func() int { return len(v.Grep("engine zzz")) })
-	timeIt("grep, common word (sorting 37,500 hits)", func() int { return len(v.Grep("boat")) })
+	grep := timeIt("grep, two words, 37,500 items scanned", func() int { return len(v.Grep("engine zzz", false)) })
+	timeIt("grep, common word (sorting 37,500 hits)", func() int { return len(v.Grep("boat", false)) })
 
 	if raceEnabled {
 		t.Log("timing limits are not enforced under the race detector")

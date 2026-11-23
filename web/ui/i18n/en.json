@@ -718,6 +718,7 @@
  "search.events": "Appointments",
  "search.hide_archived": "Hide archived",
  "search.items": "Actions, projects and notes",
+ "search.locked": "Confidential notes are searched by title only. Enter your PIN to search in their text too.",
  "search.people": "People",
  "search.placeholder": "Search titles, notes and fields",
  "search.similar": "Similar in meaning",

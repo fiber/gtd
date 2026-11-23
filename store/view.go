@@ -156,7 +156,11 @@ func (v *View) Items(spaceID string, match func(*core.Item) bool) ([]*core.Item,
 
 // Grep returns the items in the user's spaces whose title, body or field values
 // contain every word of the query, ignoring case. Sorted by space, then ID.
-func (v *View) Grep(query string) []*core.Item {
+//
+// open says whether the text of confidential notes may be matched: only
+// for a reader who has unlocked them. Otherwise such a note is found by its
+// title alone, so that searching cannot be used to guess what it says.
+func (v *View) Grep(query string, open bool) []*core.Item {
 	words := strings.Fields(strings.ToLower(query))
 	if len(words) == 0 {
 		return nil
@@ -170,6 +174,9 @@ func (v *View) Grep(query string) []*core.Item {
 		}
 	next:
 		for id, text := range sp.text {
+			if it := sp.items[id]; it != nil && it.Confidential && !open {
+				text = strings.ToLower(it.Title)
+			}
 			for _, w := range words {
 				if !strings.Contains(text, w) {
 					continue next

@@ -801,3 +801,5 @@ input.pin::placeholder { letter-spacing: normal; }
 .plan-action.shared { border-left: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); }
 .plan-node.foundation { opacity: .92; }
 .plan-node.foundation .plan-action { pointer-events: auto; }
+.search-options.unlock-search { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.search-options.unlock-search input { width: 8em; }

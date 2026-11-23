@@ -354,7 +354,7 @@ func TestBackendDown(t *testing.T) {
 	// Writes and exact search work as always.
 	id := s.add("robin", "robin", core.Item{Kind: core.KindNote, Title: "Example API notes"})
 	robin := s.view("robin")
-	if hits := robin.Grep("example"); len(hits) != 1 {
+	if hits := robin.Grep("example", false); len(hits) != 1 {
 		t.Fatalf("text search with the embedder down: %d hits", len(hits))
 	}
 	deadline := time.Now().Add(5 * time.Second)
@@ -558,7 +558,7 @@ func TestPDFText(t *testing.T) {
 	sha := strings.Repeat("ab", 32)
 	id := s.add("robin", "robin", core.Item{Kind: core.KindNote, Title: "Report", Attachments: []core.Attachment{{SHA256: sha, Name: "q3.pdf", MIME: "application/pdf", Size: 1}}})
 	robin := s.view("robin")
-	if hits := robin.Grep("quarterly"); len(hits) != 0 {
+	if hits := robin.Grep("quarterly", false); len(hits) != 0 {
 		t.Fatal("found before extraction")
 	}
 	// The blob does not exist, so pdftotext (if installed) yields nothing: the
@@ -570,7 +570,7 @@ func TestPDFText(t *testing.T) {
 	if err := s.st.PutPDFText(sha, "Quarterly numbers for the engine fleet"); err != nil {
 		t.Fatal(err)
 	}
-	if hits := robin.Grep("quarterly fleet"); len(hits) != 1 || hits[0].ID != id {
+	if hits := robin.Grep("quarterly fleet", false); len(hits) != 1 || hits[0].ID != id {
 		t.Errorf("text search over the PDF: %v", hits)
 	}
 	it, _ := robin.Item("robin", id)

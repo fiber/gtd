@@ -109,6 +109,20 @@ func TestConfidentialNotes(t *testing.T) {
 	if code, _ := robin.do("GET", "/api/v1/att/"+sha, nil, nil); code != 200 {
 		t.Errorf("the open attachment: %d", code)
 	}
+	// Unlocked, the search looks into the text too; another browser, and an
+	// assistant, still find it by title only. No excerpt is shown either way.
+	if _, body := robin.do("GET", "/api/v1/search?q=number", nil, nil); !strings.Contains(body, note) || strings.Contains(body, "345") || strings.Contains(body, `"locked":true`) {
+		t.Errorf("searching the text while unlocked: %s", body)
+	}
+	if _, body := robin.do("GET", "/api/v1/notes?q=number", nil, nil); !strings.Contains(body, note) || strings.Contains(body, "345") {
+		t.Errorf("the notes list by a word of the text while unlocked: %s", body)
+	}
+	if _, body := other.do("GET", "/api/v1/search?q=number", nil, nil); strings.Contains(body, note) || !strings.Contains(body, `"locked":true`) {
+		t.Errorf("another browser searching the text: %s", body)
+	}
+	if _, text, _, _ := m.call("search", map[string]any{"query": "number"}); strings.Contains(text, note) {
+		t.Errorf("an assistant found a confidential note by its text: %s", text)
+	}
 	if _, body := robin.do("GET", "/api/v1/items/"+note+"/comments", nil, nil); !strings.Contains(body, "letter of March") {
 		t.Errorf("the open thread: %s", body)
 	}
