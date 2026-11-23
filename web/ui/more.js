@@ -416,8 +416,8 @@ class Settings extends View {
             <span class="meta"><span class="chip">${d.space_name || d.space}</span>
               <span class="chip">${t('docs.notes', { n: d.notes })}</span>
               ${d.gone ? html`<span class="chip">${t('docs.gone', { n: d.gone })}</span>` : nothing}
-              <span class="chip">${d.synced ? t('docs.synced', { when: fmtAgo(d.synced) }) : t('docs.never_synced')}</span>
-              ${d.root ? html`<span class="chip">${d.root}</span>` : nothing}</span>
+              <span class="chip">${d.synced ? t('docs.synced', { when: fmtAgo(d.synced) }) : t('docs.never_synced')}</span></span>
+            ${d.root ? html`<small class="from">${d.root}${d.remote ? ' · ' + d.remote : ''}</small>` : nothing}
             <code class="token">${d.command}</code></span>
             <span class="row-actions"><button title=${t('docs.remove_hint')} @click=${() => this.removeDocs(d.name)}>${t('docs.remove')}</button></span></div>`)}
         <p><small>${t('docs.token_hint')}</small></p>
