@@ -83,7 +83,7 @@ func (w *world) describe() []string {
 		for _, f := range []struct{ k, v string }{
 			{"project", it.Project}, {"parent", it.Parent}, {"area", it.Area}, {"owner", it.Owner}, {"waiting_on", it.WaitingOn},
 			{"context", it.Context}, {"defer", it.DeferUntil}, {"target", it.Target}, {"due", it.Due},
-			{"energy", it.Energy}, {"time", it.Time}, {"template", it.Template},
+			{"energy", it.Energy}, {"time", it.Time}, {"template", it.Template}, {"restrict", it.Restrict},
 			{"blocked_by", strings.Join(it.BlockedBy, ",")}, {"from", strings.Join(it.DerivedFrom, ",")}, {"body", it.Body},
 		} {
 			if f.v != "" {

@@ -66,19 +66,35 @@ type Clarify struct {
 	Due        string      `json:"due,omitempty"`
 	Energy     string      `json:"energy,omitempty"`
 	Time       string      `json:"time,omitempty"`
+	// Restrict is what may leave (core/restrict.go), chosen in the panel
+	// for whatever the capture becomes; OldRestrict is the capture's mark
+	// when the wizard started.
+	Restrict    string `json:"restrict,omitempty"`
+	OldRestrict string `json:"old_restrict,omitempty"`
 }
 
 // StartClarify begins with a capture from the inbox.
 func StartClarify(capture *core.Item) Clarify {
-	return Clarify{Item: capture.ID, Rev: capture.Rev, Original: capture.Original,
+	c := Clarify{Item: capture.ID, Rev: capture.Rev, Original: capture.Original,
 		OldTitle: capture.Title, OldBody: capture.Body, Attachments: capture.Attachments,
-		Values: map[string]string{"title": capture.Title, "body": capture.Body}}
+		OldRestrict: capture.Restrict,
+		Values:      map[string]string{"title": capture.Title, "body": capture.Body, "restrict": tierOpen}}
+	if capture.Restrict != "" {
+		c.Values["restrict"] = capture.Restrict
+	}
+	return c
 }
+
+// tierOpen stands for the open tier in the panel, where a chip needs a value.
+const tierOpen = "open"
 
 var (
 	kinds     = labels("clarify.opt.", "action", "project", "reference", "someday")
 	energies  = labels("energy.", "low", "med", "high")
 	durations = labels("time.", "5m", "15m", "30m", "1h", "2h+")
+	// What may leave: asked for every kind, so that a capture is classified
+	// when it is processed.
+	tiers = labels("item.restrict.", tierOpen, core.RestrictLocal, core.RestrictNoAI, core.RestrictPrivate)
 )
 
 // among returns v if it is one of the options, and otherwise fallback: what
@@ -264,6 +280,7 @@ func (c Clarify) Step(env Env) Step {
 			Field{Key: "target", Type: "date", Label: "field.target", Value: v["target"], Options: DatePresets(env.Today)},
 			Field{Key: "due", Type: "date", Label: "field.due", Value: v["due"], Hint: "hint.due"})
 	}
+	add(Field{Key: "restrict", Type: "chips", Label: "field.restrict", Value: among(v["restrict"], tiers, tierOpen), Options: tiers, Hint: "hint.restrict"})
 	add(Field{Key: "body", Type: "textarea", Label: "field.body", Value: v["body"]})
 	if kind == "project" {
 		// Anything after that? Each planned step waits for the one before.
@@ -442,6 +459,12 @@ func (c Clarify) Next(env Env, in Input, newID func() string) (next Clarify, ops
 	// apply, done or complete: read the decision from the values.
 	kind := c.kind()
 	c.Body = strings.TrimRight(in.Values["body"], " \t\r\n")
+	if c.Restrict, err = oneOf(in, "restrict", tiers); err != nil {
+		return fail(err)
+	}
+	if c.Restrict == tierOpen {
+		c.Restrict = core.RestrictOpen
+	}
 	// The first space is the one the capture is in: it stays. No chip
 	// selected means the same.
 	if f, ok := has("space"); ok {
@@ -595,6 +618,7 @@ func (c Clarify) ops(env Env, newID func() string) []core.Op {
 			{Field: "kind", New: quote(kind)}, {Field: "state", New: quote(state)}}})
 		rev++
 		changes = change(changes, "body", c.OldBody, c.Body)
+		changes = change(changes, "restrict", c.OldRestrict, c.Restrict)
 		if len(changes) > 0 {
 			ops = append(ops, core.Op{Via: "web", Type: core.OpPatch, Item: c.Item, BaseRev: rev, Changes: changes})
 			rev++
@@ -604,6 +628,7 @@ func (c Clarify) ops(env Env, newID func() string) []core.Op {
 		it.ID = newID()
 		it.Source = core.Source{Via: "web"}
 		it.DerivedFrom = []string{c.Item}
+		it.Restrict = c.Restrict // what comes of the capture is classified like it
 		ops = append(ops, core.Op{Via: "web", Type: core.OpCreate, Payload: mustJSON(it)})
 		return it.ID
 	}
@@ -655,7 +680,7 @@ func (c Clarify) ops(env Env, newID func() string) []core.Op {
 			project = newID()
 			ops = append(ops, core.Op{Via: "web", Type: core.OpCreate, Payload: mustJSON(core.Item{
 				ID: project, Kind: core.KindProject, Title: c.NewProject.Title, Area: c.NewProject.Area,
-				Source: core.Source{Via: "web"}, DerivedFrom: []string{c.Item}})})
+				Source: core.Source{Via: "web"}, DerivedFrom: []string{c.Item}, Restrict: c.Restrict})})
 		}
 		if project != "" || c.Area != "" {
 			state = core.StFiled
