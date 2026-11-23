@@ -519,18 +519,33 @@ func (v *View) Move(from, to, item string, then ...core.Op) ([]core.Op, error) {
 	ts := v.s.Now()
 
 	// What stays behind and was blocked by something that leaves is no longer
-	// blocked by it. The dependency rule then does what it always does.
+	// blocked by it. The dependency rule then does what it always does. The
+	// same goes for an action that also counted for a project that leaves,
+	// and for a project that built on one.
+	leaves := func(id string) bool { return moving[id] }
 	var staying []*core.Item
 	out.st.Each(func(x *core.Item) {
-		if !moving[x.ID] && slices.ContainsFunc(x.BlockedBy, func(id string) bool { return moving[id] }) {
+		if !moving[x.ID] && (slices.ContainsFunc(x.BlockedBy, leaves) || slices.ContainsFunc(x.AlsoFor, leaves) || slices.ContainsFunc(x.BuildsOn, leaves)) {
 			staying = append(staying, x)
 		}
 	})
 	sort.Slice(staying, func(i, j int) bool { return staying[i].ID < staying[j].ID })
 	for _, x := range staying {
-		left := slices.DeleteFunc(slices.Clone(x.BlockedBy), func(id string) bool { return moving[id] })
-		op := core.Op{Via: "web", Type: core.OpPatch, Item: x.ID, BaseRev: x.Rev, TS: ts,
-			Changes: []core.FieldChange{{Field: "blocked_by", Old: mustJSON(x.BlockedBy), New: mustJSON(left)}}}
+		var changes []core.FieldChange
+		for _, f := range []struct {
+			name string
+			ids  []string
+		}{{"blocked_by", x.BlockedBy}, {"also_for", x.AlsoFor}, {"builds_on", x.BuildsOn}} {
+			if !slices.ContainsFunc(f.ids, leaves) {
+				continue
+			}
+			c := core.FieldChange{Field: f.name, Old: mustJSON(f.ids)}
+			if left := slices.DeleteFunc(slices.Clone(f.ids), leaves); len(left) > 0 {
+				c.New = mustJSON(left)
+			}
+			changes = append(changes, c)
+		}
+		op := core.Op{Via: "web", Type: core.OpPatch, Item: x.ID, BaseRev: x.Rev, TS: ts, Changes: changes}
 		if err := v.s.stageOps(b, out, v.user, []core.Op{op}, seen); err != nil {
 			return nil, err
 		}

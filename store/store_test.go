@@ -161,6 +161,19 @@ func fixture(t testing.TB, dir string) *Store {
 	must(dana.Apply("net", moveOp(must(dana.Item("net", b)), core.StDropped)))
 	must(robin.Apply("net", moveOp(must(robin.Item("net", a)), core.StNext)))
 	must(robin.Apply("net", patchOp(must(robin.Item("net", d)), "target", "2026-12-24")))
+
+	// The relations beside the tree: a project that builds on another, an
+	// action that also counts for it, an item in two areas; and the fields
+	// that came later (a contact, a confidential note).
+	area2, found, shared, secret := id(9), id(10), id(11), id(12)
+	must(robin.Apply("net",
+		createOp(core.Item{ID: area2, Kind: core.KindArea, Title: "Boats"}),
+		createOp(core.Item{ID: found, Kind: core.KindProject, Title: "Data store", Area: area, MoreAreas: []string{area2}}),
+		createOp(core.Item{ID: shared, Kind: core.KindAction, Title: "Check the import", Project: found, AlsoFor: []string{proj},
+			Owner: "robin", Area: area2, MoreAreas: []string{area}, Contact: "Kim Example"}),
+		createOp(core.Item{ID: secret, Kind: core.KindNote, Title: "Kept to myself", Body: "not for lists\n", Confidential: true}),
+	))
+	must(robin.Apply("net", patchOp(must(robin.Item("net", proj)), "builds_on", []string{found})))
 	return s
 }
 
@@ -1062,6 +1075,58 @@ func TestCaptureOnce(t *testing.T) {
 
 // TestMoveProject: a project moves with everything in it; what does not come
 // along is let go on both sides.
+// TestMoveRelations: when a project moves to another space, what stays
+// behind no longer builds on it or counts for it, and what comes along
+// keeps only what comes along too.
+func TestMoveRelations(t *testing.T) {
+	s := must(Create(t.TempDir(), "test"))
+	defer s.Close()
+	deterministic(s)
+	for _, u := range []string{"robin", "dana"} {
+		check0(s.AddUser(core.User{ID: u}))
+	}
+	check0(s.CreateSpace("net", "NET", []string{"robin", "dana"}))
+	robin := must(s.View("robin"))
+	mk := func(it core.Item) string {
+		it.ID = s.NewID()
+		must(robin.Apply("robin", createOp(it)))
+		return it.ID
+	}
+	home := mk(core.Item{Kind: core.KindArea, Title: "Home"})
+	garden := mk(core.Item{Kind: core.KindArea, Title: "Garden"})
+	found := mk(core.Item{Kind: core.KindProject, Title: "Data store", Area: home, MoreAreas: []string{garden}})
+	stays := mk(core.Item{Kind: core.KindProject, Title: "Reports"})
+	overlay := mk(core.Item{Kind: core.KindProject, Title: "Assistant", BuildsOn: []string{found, stays}})
+	goes := mk(core.Item{Kind: core.KindAction, Title: "Check the import", Project: found, AlsoFor: []string{stays}})
+	behind := mk(core.Item{Kind: core.KindAction, Title: "Write it up", Project: stays, AlsoFor: []string{found, overlay}})
+
+	if _, err := robin.Move("robin", "net", found); err != nil {
+		t.Fatal(err)
+	}
+	it := func(space, id string) *core.Item { return must(robin.Item(space, id)) }
+	if p := it("net", found); p.Area != "" || p.MoreAreas != nil || p.BuildsOn != nil {
+		t.Errorf("the moved project: %+v", p)
+	}
+	if a := it("net", goes); a.Project != found || a.AlsoFor != nil {
+		t.Errorf("its action: project %q also for %v", a.Project, a.AlsoFor)
+	}
+	if o := it("robin", overlay); !slices.Equal(o.BuildsOn, []string{stays}) {
+		t.Errorf("what built on it and stays: %v", o.BuildsOn)
+	}
+	if a := it("robin", behind); a.Project != stays || !slices.Equal(a.AlsoFor, []string{overlay}) {
+		t.Errorf("what also counted for it and stays: project %q also for %v", a.Project, a.AlsoFor)
+	}
+	// Everything left can still be changed: nothing points at what is gone.
+	for _, id := range []string{overlay, behind} {
+		if _, err := robin.Apply("robin", patchOp(it("robin", id), "title", "Changed")); err != nil {
+			t.Errorf("patching %s after the move: %v", id, err)
+		}
+	}
+	for _, p := range check(s) {
+		t.Errorf("after the move: %s", p)
+	}
+}
+
 func TestMoveProject(t *testing.T) {
 	s := must(Create(t.TempDir(), "test"))
 	defer s.Close()

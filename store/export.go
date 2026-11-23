@@ -44,39 +44,44 @@ type ManifestSpace struct {
 // order of SPEC §2, without the body. Its JSON names equal core.Item's, so the
 // two convert through JSON. Times are strings so that YAML cannot reformat them.
 type itemFM struct {
-	ID          string            `yaml:"id" json:"id"`
-	Space       string            `yaml:"space" json:"space"`
-	Kind        string            `yaml:"kind" json:"kind"`
-	Title       string            `yaml:"title,omitempty" json:"title,omitempty"`
-	State       string            `yaml:"state" json:"state"`
-	Rev         uint64            `yaml:"rev" json:"rev"`
-	Created     string            `yaml:"created" json:"created"`
-	Updated     string            `yaml:"updated" json:"updated"`
-	UpdatedBy   string            `yaml:"updated_by" json:"updated_by"`
-	Original    string            `yaml:"original,omitempty" json:"original,omitempty"`
-	Source      core.Source       `yaml:"source,omitempty" json:"source,omitzero"`
-	AIGenerated bool              `yaml:"ai_generated,omitempty" json:"ai_generated,omitempty"`
-	Area        string            `yaml:"area,omitempty" json:"area,omitempty"`
-	Project     string            `yaml:"project,omitempty" json:"project,omitempty"`
-	Parent      string            `yaml:"parent,omitempty" json:"parent,omitempty"`
-	Context     string            `yaml:"context,omitempty" json:"context,omitempty"`
-	Owner       string            `yaml:"owner,omitempty" json:"owner,omitempty"`
-	DelegatedBy string            `yaml:"delegated_by,omitempty" json:"delegated_by,omitempty"`
-	WaitingOn   string            `yaml:"waiting_on,omitempty" json:"waiting_on,omitempty"`
-	BlockedBy   []string          `yaml:"blocked_by,omitempty" json:"blocked_by,omitempty"`
-	DeferUntil  string            `yaml:"defer_until,omitempty" json:"defer_until,omitempty"`
-	Target      string            `yaml:"target,omitempty" json:"target,omitempty"`
-	Due         string            `yaml:"due,omitempty" json:"due,omitempty"`
-	Energy      string            `yaml:"energy,omitempty" json:"energy,omitempty"`
-	Time        string            `yaml:"time,omitempty" json:"time,omitempty"`
-	Repeat      string            `yaml:"repeat,omitempty" json:"repeat,omitempty"`
-	Template    string            `yaml:"template,omitempty" json:"template,omitempty"`
-	Fields      map[string]string `yaml:"fields,omitempty" json:"fields,omitempty"`
-	Attachments []core.Attachment `yaml:"attachments,omitempty" json:"attachments,omitempty"`
-	DerivedFrom []string          `yaml:"derived_from,omitempty" json:"derived_from,omitempty"`
-	Generated   bool              `yaml:"generated,omitempty" json:"generated,omitempty"`
-	Conflict    any               `yaml:"conflict,omitempty" json:"conflict,omitempty"`
-	Imported    map[string]any    `yaml:"imported,omitempty" json:"imported,omitempty"`
+	ID           string            `yaml:"id" json:"id"`
+	Space        string            `yaml:"space" json:"space"`
+	Kind         string            `yaml:"kind" json:"kind"`
+	Title        string            `yaml:"title,omitempty" json:"title,omitempty"`
+	State        string            `yaml:"state" json:"state"`
+	Rev          uint64            `yaml:"rev" json:"rev"`
+	Created      string            `yaml:"created" json:"created"`
+	Updated      string            `yaml:"updated" json:"updated"`
+	UpdatedBy    string            `yaml:"updated_by" json:"updated_by"`
+	Original     string            `yaml:"original,omitempty" json:"original,omitempty"`
+	Source       core.Source       `yaml:"source,omitempty" json:"source,omitzero"`
+	AIGenerated  bool              `yaml:"ai_generated,omitempty" json:"ai_generated,omitempty"`
+	Area         string            `yaml:"area,omitempty" json:"area,omitempty"`
+	Project      string            `yaml:"project,omitempty" json:"project,omitempty"`
+	Parent       string            `yaml:"parent,omitempty" json:"parent,omitempty"`
+	MoreAreas    []string          `yaml:"more_areas,omitempty" json:"more_areas,omitempty"`
+	AlsoFor      []string          `yaml:"also_for,omitempty" json:"also_for,omitempty"`
+	BuildsOn     []string          `yaml:"builds_on,omitempty" json:"builds_on,omitempty"`
+	Context      string            `yaml:"context,omitempty" json:"context,omitempty"`
+	Owner        string            `yaml:"owner,omitempty" json:"owner,omitempty"`
+	DelegatedBy  string            `yaml:"delegated_by,omitempty" json:"delegated_by,omitempty"`
+	WaitingOn    string            `yaml:"waiting_on,omitempty" json:"waiting_on,omitempty"`
+	Contact      string            `yaml:"contact,omitempty" json:"contact,omitempty"`
+	BlockedBy    []string          `yaml:"blocked_by,omitempty" json:"blocked_by,omitempty"`
+	DeferUntil   string            `yaml:"defer_until,omitempty" json:"defer_until,omitempty"`
+	Target       string            `yaml:"target,omitempty" json:"target,omitempty"`
+	Due          string            `yaml:"due,omitempty" json:"due,omitempty"`
+	Energy       string            `yaml:"energy,omitempty" json:"energy,omitempty"`
+	Time         string            `yaml:"time,omitempty" json:"time,omitempty"`
+	Repeat       string            `yaml:"repeat,omitempty" json:"repeat,omitempty"`
+	Template     string            `yaml:"template,omitempty" json:"template,omitempty"`
+	Fields       map[string]string `yaml:"fields,omitempty" json:"fields,omitempty"`
+	Attachments  []core.Attachment `yaml:"attachments,omitempty" json:"attachments,omitempty"`
+	DerivedFrom  []string          `yaml:"derived_from,omitempty" json:"derived_from,omitempty"`
+	Generated    bool              `yaml:"generated,omitempty" json:"generated,omitempty"`
+	Confidential bool              `yaml:"confidential,omitempty" json:"confidential,omitempty"`
+	Conflict     any               `yaml:"conflict,omitempty" json:"conflict,omitempty"`
+	Imported     map[string]any    `yaml:"imported,omitempty" json:"imported,omitempty"`
 }
 
 const fmSep = "---\n"
@@ -85,8 +90,9 @@ const fmSep = "---\n"
 // in it. Keys not listed (fields, imported) follow in alphabetical order.
 var fmOrder = func() map[string]int {
 	keys := strings.Fields(`id space kind title state rev created updated updated_by original source ai_generated
-		area project parent context owner delegated_by waiting_on blocked_by defer_until target due energy time repeat
-		template fields attachments derived_from generated conflict imported
+		area project parent more_areas also_for builds_on context owner delegated_by waiting_on contact blocked_by
+		defer_until target due energy time repeat
+		template fields attachments derived_from generated confidential conflict imported
 		via ref by sha256 name mime size`)
 	m := map[string]int{}
 	for i, k := range keys {
