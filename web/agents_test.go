@@ -1,0 +1,191 @@
+package web
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/fiber/gtd/core"
+	"github.com/fiber/gtd/store"
+)
+
+// linkCall is a request with a link's token, as an agent's runner makes it.
+func linkCall(t *testing.T, s *site, token, method, path string, in any) (int, string) {
+	t.Helper()
+	var body io.Reader
+	if in != nil {
+		data, _ := json.Marshal(in)
+		body = bytes.NewReader(data)
+	}
+	req, _ := http.NewRequest(method, s.url+path, body)
+	req.Header.Set("Authorization", "Bearer "+token)
+	if in != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	data, _ := io.ReadAll(res.Body)
+	return res.StatusCode, string(data)
+}
+
+// TestAgentReports: a session reports through MCP. Its first report makes a
+// capture, later ones follow it wherever the user files it, the user is told
+// when they are needed, and the agent reads their answer in its next report.
+func TestAgentReports(t *testing.T) {
+	s := newSite(t)
+	now := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
+	s.st.Now = func() time.Time { now = now.Add(time.Minute); return now }
+	robin := s.login("robin")
+	m := s.mcp("robin", store.ScopeMCP)
+	report := func(session, status, message string) map[string]any {
+		t.Helper()
+		return m.ok("report", map[string]any{"agent": "builder", "session": session, "status": status, "message": message, "title": "Fix the login page"})
+	}
+	type run struct {
+		ID, Title, Kind, State, Agent, Status, Line string
+		Handed                                      bool
+	}
+	list := func() ([]run, int) {
+		t.Helper()
+		var out struct {
+			Runs    []run
+			Waiting int
+		}
+		robin.ok("GET", "/api/v1/agents", nil, &out)
+		return out.Runs, out.Waiting
+	}
+
+	first := report("run-7", core.AgentWorking, "Reading the code.")
+	id := first["item_id"].(string)
+	if first["started"] != true || first["state"] != core.StInbox || len(first["user_wrote"].([]any)) != 0 {
+		t.Fatalf("the first report: %v", first)
+	}
+	var iv ItemView
+	robin.ok("GET", "/api/v1/items/"+id, nil, &iv)
+	if iv.Kind != core.KindCapture || iv.Title != "Fix the login page" || iv.Space != "robin" || !iv.AIGenerated ||
+		iv.Source != (core.Source{Via: core.ViaMCP, Ref: "agent:builder:run-7", By: "robin"}) {
+		t.Fatalf("the session's capture: %+v", iv.Item)
+	}
+	// The same session reports again: no second capture.
+	if again := report("run-7", core.AgentNeedsYou, "Which branch should this go to?\nmain or release?"); again["item_id"] != id || again["started"] != false {
+		t.Errorf("the second report: %v", again)
+	}
+	var inbox struct {
+		Captures      []struct{ ID string }
+		Notifications []struct{ Type, From, Item string }
+	}
+	robin.ok("GET", "/api/v1/inbox", nil, &inbox)
+	if len(inbox.Captures) != 1 || len(inbox.Notifications) != 1 || inbox.Notifications[0].Type != core.NoteAgentNeedsYou ||
+		inbox.Notifications[0].From != "builder" || inbox.Notifications[0].Item != id {
+		t.Errorf("the inbox: %+v", inbox)
+	}
+	runs, waiting := list()
+	if len(runs) != 1 || waiting != 1 || runs[0] != (run{ID: id, Title: "Fix the login page", Kind: "capture", State: "inbox", Agent: "builder", Status: "needs_you", Line: "Which branch should this go to?"}) {
+		t.Errorf("the list: %+v, %d waiting", runs, waiting)
+	}
+
+	// The user clarifies the capture into an action: the reference stays, so
+	// the next report finds it there.
+	var w struct {
+		Session string
+		Done    bool
+	}
+	robin.ok("POST", "/api/v1/wizard/clarify/start", map[string]string{"item": id}, &w)
+	robin.ok("POST", "/api/v1/wizard/clarify/"+w.Session+"/step", map[string]any{"choice": "apply",
+		"values": map[string]string{"kind": "action", "title": "Review the login fix", "context": "computer"}}, &w)
+	if !w.Done {
+		t.Fatal("clarify did not finish")
+	}
+	// The user answers in the thread: the work is the agent's again.
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "comment", "item": id, "payload": map[string]string{"body": "main"}}}}, nil)
+	if runs, waiting := list(); len(runs) != 1 || waiting != 0 || runs[0].Status != "working" || runs[0].Kind != "action" || runs[0].Title != "Review the login fix" {
+		t.Errorf("after the answer: %+v, %d waiting", runs, waiting)
+	}
+	done := report("run-7", core.AgentDone, "Merged into main.")
+	wrote := done["user_wrote"].([]any)
+	if done["item_id"] != id || done["state"] != core.StNext || len(wrote) != 1 || wrote[0].(map[string]any)["text"] != "main" || wrote[0].(map[string]any)["by"] != "Robin" {
+		t.Errorf("the report after the answer: %v", done)
+	}
+	// The report changed nothing but the thread.
+	robin.ok("GET", "/api/v1/items/"+id, nil, &iv)
+	if iv.State != core.StNext || iv.Title != "Review the login fix" || iv.Context != "computer" {
+		t.Errorf("the item after the reports: %+v", iv.Item)
+	}
+
+	// More work: another session that failed, one that runs, and an action
+	// handed to an agent's link.
+	report("run-8", core.AgentFailed, "The tests do not build.")
+	report("run-9", core.AgentWorking, "Halfway.")
+	var links struct {
+		Links []struct{ Name, Token string }
+	}
+	robin.ok("POST", "/api/v1/me/links", map[string]string{"name": "helper"}, &links)
+	token, _ := splitCode(links.Links[0].Token)
+	handed := robin.create("robin", map[string]any{"kind": "action", "title": "Find three hotels"})
+	robin.ok("POST", "/api/v1/items/"+handed+"/handover", map[string]string{"link": "helper"}, nil)
+	if runs, _ := list(); len(runs) != 3 {
+		t.Errorf("a link nobody collects from yet counts as a person's: %+v", runs)
+	}
+	// The runner comes to collect and says what it is.
+	if code, body := linkCall(t, s, token, "GET", "/api/v1/outbox?agent=1", nil); code != 200 || !strings.Contains(body, "Find three hotels") {
+		t.Fatalf("the runner's outbox: %d %s", code, body)
+	}
+	if code, body := linkCall(t, s, token, "POST", "/api/v1/outbox/notes", []linkNote{
+		{ID: "q1", Origin: handed, To: noteToOrigin, Kind: noteOutcome, Outcome: core.OutcomeHandedBack, Text: "Which city?"}}); code != 200 || !strings.Contains(body, "q1") {
+		t.Fatalf("the runner's question: %d %s", code, body)
+	}
+	runs, waiting = list()
+	var got []string
+	for _, r := range runs {
+		got = append(got, r.Status+":"+r.Line)
+	}
+	// Questions first, the older first; then the failure, what is done, what runs.
+	want := "needs_you:Which city? | failed:The tests do not build. | done:Merged into main. | working:Halfway."
+	if strings.Join(got, " | ") != want || waiting != 2 || !runs[0].Handed || runs[0].Agent != "helper" || runs[0].Line != "Which city?" {
+		t.Errorf("the list:\n got %s\nwant %s (%d waiting, %+v)", strings.Join(got, " | "), want, waiting, runs[0])
+	}
+	// The same through MCP, for an agent that looks after other agents.
+	work := m.ok("list_agent_work", map[string]any{"limit": 2})
+	if rows := work["work"].([]any); len(rows) != 2 || work["more"] != float64(2) || rows[0].(map[string]any)["status"] != "needs_you" || rows[0].(map[string]any)["agent"] != "helper" {
+		t.Errorf("list_agent_work: %v", work)
+	}
+
+	// When the user closes an item, its work is off the list, and the agent
+	// is told so with its next report.
+	robin.ok("GET", "/api/v1/items/"+id, nil, &iv)
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "transition", "item": id, "base_rev": iv.Rev,
+		"changes": []map[string]any{{"field": "state", "new": "done"}}}}}, nil)
+	if runs, _ := list(); len(runs) != 3 {
+		t.Errorf("after closing one: %+v", runs)
+	}
+	if late := report("run-7", core.AgentWorking, "One more thing."); late["closed_by_user"] != true || late["item_id"] != id {
+		t.Errorf("a report on closed work: %v", late)
+	}
+
+	// Another user sees none of it, and their session with the same names is their own.
+	if code, body := s.login("dana").do("GET", "/api/v1/agents", nil, nil); code != 200 || !strings.Contains(body, `"runs":[]`) {
+		t.Errorf("dana's list: %d %s", code, body)
+	}
+	theirs := s.mcp("dana", store.ScopeMCP).ok("report", map[string]any{"agent": "builder", "session": "run-7", "status": "working", "message": "Dana's task."})
+	if theirs["started"] != true || theirs["item_id"] == id {
+		t.Errorf("another user's session with the same name: %v", theirs)
+	}
+	for name, args := range map[string]map[string]any{
+		"an unknown status": {"agent": "builder", "session": "s", "status": "thinking", "message": "x"},
+		"no message":        {"agent": "builder", "session": "s", "status": "working", "message": " "},
+		"no session":        {"agent": "builder", "session": "", "status": "working", "message": "x"},
+		"a name with colon": {"agent": "a:b", "session": "s", "status": "working", "message": "x"},
+		"no agent":          {"session": "s", "status": "working", "message": "x"},
+	} {
+		if _, _, _, code := m.call("report", args); code != -32602 {
+			t.Errorf("report with %s: code %v", name, code)
+		}
+	}
+}

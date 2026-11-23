@@ -64,6 +64,8 @@ type Server struct {
 	linkMu sync.Mutex
 	// quiet holds IDs of ops that onOps does not pass on to a linked server.
 	quiet sync.Map
+	// mcpCalls limits how often one token calls the MCP endpoint (mcp.go).
+	mcpCalls mcpLimiter
 	// Admins are the users who may administer the server (config.yaml,
 	// `admins`): users, spaces, backups. Being listed is not enough: admin
 	// routes also need the SSH-key challenge, not a web session (D-21).

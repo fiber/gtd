@@ -1,0 +1,717 @@
+package web
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/fiber/gtd/core"
+	"github.com/fiber/gtd/mcp"
+	"github.com/fiber/gtd/store"
+)
+
+// The MCP endpoint (COLLAB §7): an assistant or agent works with a user's
+// gtd through one of that user's tokens. It reads what the user can read and
+// passes the same membership checks, because every tool acts as that user.
+// It writes only what a machine may (invariant 2): captures into the user's
+// inbox and comments on items the user can see. No tool changes a state or a
+// field, deletes or moves anything.
+//
+// A token with the scope `mcp` gets every tool. A capture-only token gets
+// the capture tool and nothing else: an outside assistant can drop
+// follow-ups without reading anything.
+
+const (
+	mcpMaxText  = 20000 // characters of a capture, comment or report
+	mcpPerMin   = 120   // calls of one token per minute
+	mcpBodyShow = 20000 // characters of an item's text shown
+)
+
+// mcpLimiter counts each token's calls in the running minute.
+type mcpLimiter struct {
+	mu     sync.Mutex
+	minute int64
+	calls  map[string]int
+}
+
+func (l *mcpLimiter) allow(token string, now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if m := now.Unix() / 60; m != l.minute || l.calls == nil {
+		l.minute, l.calls = m, map[string]int{}
+	}
+	l.calls[token]++
+	return l.calls[token] <= mcpPerMin
+}
+
+// mcpServe is the endpoint. It has its own door for tokens: the routes of
+// the web API stay closed to an MCP token.
+func (s *Server) mcpServe(w http.ResponseWriter, r *http.Request) {
+	// A browser page on another site must not reach this with a token it
+	// got hold of: requests that name an origin name ours.
+	if o := r.Header.Get("Origin"); o != "" {
+		if u, err := url.Parse(o); err != nil || u.Host != r.Host {
+			http.Error(w, "this origin may not use the MCP endpoint", http.StatusForbidden)
+			return
+		}
+	}
+	token, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	user, tok, valid := "", store.Token{}, false
+	if bearer && strings.HasPrefix(token, "gtd_") {
+		user, tok, valid = s.st.TokenUser(token)
+	}
+	u := s.st.User(user)
+	if !valid || u == nil || u.Disabled || tok.Link != "" {
+		w.Header().Set("WWW-Authenticate", `Bearer realm="gtd"`)
+		http.Error(w, "an API token is needed: Authorization: Bearer gtd_…", http.StatusUnauthorized)
+		return
+	}
+	full := slices.Contains(tok.Scopes, store.ScopeMCP)
+	if !full && !slices.Contains(tok.Scopes, store.ScopeCapture) {
+		http.Error(w, "this token is not for the MCP endpoint (scope mcp or capture)", http.StatusForbidden)
+		return
+	}
+	if !s.mcpCalls.allow(tok.ID, s.st.Now()) {
+		w.Header().Set("Retry-After", "60")
+		http.Error(w, fmt.Sprintf("more than %d calls in a minute with this token", mcpPerMin), http.StatusTooManyRequests)
+		return
+	}
+	tools := s.mcpTools(u.ID)
+	if !full {
+		tools = slices.DeleteFunc(tools, func(t mcp.Tool) bool { return t.Name != "capture" })
+	}
+	mcp.Serve(w, r, mcp.Info{Name: "gtd", Version: "1", Instructions: mcpInstructions}, tools)
+}
+
+const mcpInstructions = `This is the user's GTD system (Getting Things Done): an inbox, next actions, projects, things they wait for, and notes.
+You act with the user's token. You can read, capture into their inbox and comment on items. You cannot change, complete, move or delete anything: the user decides what becomes of what you write.
+- Something the user should do, decide or remember later: "capture" it, one thing per capture, in the user's language.
+- If you are an agent working on a task for the user, tell them where it stands with "report": when you start, when you need an answer from them (status needs_you, with the question), and when you are done or failed. Use the same agent name and session for the whole task. The answer to a report lists what the user wrote back.
+- Read before you ask: "list_next_actions", "list_projects", "search" and "get_item" show what the user already has.`
+
+// asUser runs a request of the web API in this process as the user and
+// decodes its JSON answer. The handlers apply their checks for that user.
+func (s *Server) asUser(ctx context.Context, user, method, path string, in, out any) error {
+	var body bytes.Buffer
+	if in != nil {
+		json.NewEncoder(&body).Encode(in)
+	}
+	req, err := http.NewRequestWithContext(context.WithValue(ctx, actorKey{}, actor{user: user}), method, path, &body)
+	if err != nil {
+		return err
+	}
+	if in != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	rec := &recorder{code: http.StatusOK, header: http.Header{}}
+	s.mux.ServeHTTP(rec, req)
+	if rec.code != http.StatusOK {
+		var e struct {
+			Error string `json:"error"`
+		}
+		if json.Unmarshal(rec.body.Bytes(), &e) != nil || e.Error == "" {
+			e.Error = strings.TrimSpace(rec.body.String())
+		}
+		return errors.New(e.Error)
+	}
+	if out == nil {
+		return nil
+	}
+	return json.Unmarshal(rec.body.Bytes(), out)
+}
+
+// mcpItem is an item as a tool shows it in a list.
+type mcpItem struct {
+	ID        string `json:"id"`
+	Kind      string `json:"kind"`
+	State     string `json:"state"`
+	Title     string `json:"title"`
+	Space     string `json:"space"`
+	Project   string `json:"project,omitempty"` // its project's title
+	Context   string `json:"context,omitempty"`
+	Owner     string `json:"owner,omitempty"`
+	WaitingOn string `json:"waiting_on,omitempty"`
+	NotBefore string `json:"not_before,omitempty"`
+	Target    string `json:"target,omitempty"`
+	Due       string `json:"due,omitempty"`
+	Time      string `json:"time,omitempty"`
+	Energy    string `json:"energy,omitempty"`
+	// More next actions of the same project, not listed (one per project).
+	More int `json:"more_in_project,omitempty"`
+	// For a project: its next action, or that it has none.
+	NextAction string `json:"next_action,omitempty"`
+	Stuck      bool   `json:"stuck,omitempty"`
+}
+
+func mcpBrief(b Brief) mcpItem {
+	return mcpItem{ID: b.ID, Kind: b.Kind, State: b.State, Title: b.Title, Space: b.Space, Project: b.ProjectTitle,
+		Context: b.Context, Owner: b.Owner, WaitingOn: b.WaitingOn, NotBefore: b.DeferUntil, Target: b.Target, Due: b.Due,
+		Time: b.Time, Energy: b.Energy, More: b.More}
+}
+
+// mcpList is a list a tool returns: at most limit entries, and how many more
+// there are.
+type mcpList struct {
+	Items []mcpItem `json:"items"`
+	More  int       `json:"more,omitempty"` // not shown: ask with a higher limit, or narrow down
+}
+
+func mcpLimit(n int) int {
+	switch {
+	case n <= 0:
+		return 25
+	case n > 100:
+		return 100
+	}
+	return n
+}
+
+func mcpCut(items []mcpItem, limit int) mcpList {
+	limit = mcpLimit(limit)
+	out := mcpList{Items: items}
+	if len(items) > limit {
+		out.Items, out.More = items[:limit], len(items)-limit
+	}
+	if out.Items == nil {
+		out.Items = []mcpItem{}
+	}
+	return out
+}
+
+func mcpText(name, s string) (string, error) {
+	s = strings.TrimSpace(s)
+	if s == "" || len([]rune(s)) > mcpMaxText {
+		return "", fmt.Errorf("%w: %s needs text of up to %d characters", mcp.ErrArgs, name, mcpMaxText)
+	}
+	return s, nil
+}
+
+func schema(properties string, required ...string) json.RawMessage {
+	req := "[]"
+	if len(required) > 0 {
+		b, _ := json.Marshal(required)
+		req = string(b)
+	}
+	return json.RawMessage(`{"type":"object","properties":{` + properties + `},"required":` + req + `,"additionalProperties":false}`)
+}
+
+const (
+	propLimit = `"limit":{"type":"integer","description":"How many to return (default 25, at most 100)."}`
+	propSpace = `"space":{"type":"string","description":"Only this space (its id). Leave out for all the user's spaces."}`
+)
+
+// mcpTools are the tools for one user.
+func (s *Server) mcpTools(user string) []mcp.Tool {
+	view := func() (*store.View, error) { return s.st.View(user) }
+	inSpace := func(items []mcpItem, space string) []mcpItem {
+		if space == "" {
+			return items
+		}
+		return slices.DeleteFunc(items, func(it mcpItem) bool { return it.Space != space })
+	}
+	briefs := func(list []Brief) []mcpItem {
+		out := make([]mcpItem, 0, len(list))
+		for _, b := range list {
+			out = append(out, mcpBrief(b))
+		}
+		return out
+	}
+	return []mcp.Tool{
+		{
+			Name:        "capture",
+			Description: "Put something into the user's inbox: a thing to do, decide or remember. One thing per capture. The user decides later what it becomes; nothing else changes.",
+			Schema: schema(`"text":{"type":"string","description":"What to capture. The first line becomes the title."},`+
+				`"space":{"type":"string","description":"The shared space it probably belongs to (its id). The capture still lands in the user's own inbox; this is offered when they process it."},`+
+				`"source_ref":{"type":"string","description":"Where it comes from, such as a conversation link or a file path."}`, "text"),
+			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var in struct {
+					Text      string `json:"text"`
+					Space     string `json:"space"`
+					SourceRef string `json:"source_ref"`
+				}
+				if err := mcp.Args(raw, &in); err != nil {
+					return nil, err
+				}
+				text, err := mcpText("capture", in.Text)
+				if err != nil {
+					return nil, err
+				}
+				if len(in.SourceRef) > 500 || strings.HasPrefix(in.SourceRef, "agent:") {
+					return nil, fmt.Errorf("%w: source_ref has up to 500 characters and does not start with \"agent:\" (use report for an agent's work)", mcp.ErrArgs)
+				}
+				var out struct {
+					ID string `json:"id"`
+				}
+				err = s.asUser(ctx, user, "POST", "/api/v1/capture", map[string]any{"text": text, "space": in.Space,
+					"source": core.Source{Via: core.ViaMCP, Ref: in.SourceRef}}, &out)
+				if err != nil {
+					return nil, err
+				}
+				return map[string]string{"id": out.ID, "captured": "in the user's inbox"}, nil
+			},
+		},
+		{
+			Name:        "comment",
+			Description: "Add a comment to the thread of an item the user can see. It changes nothing else about the item.",
+			Schema: schema(`"item_id":{"type":"string"},"text":{"type":"string","description":"The comment, Markdown allowed."},`+
+				`"agent":{"type":"string","description":"Your name, shown as the author's agent (optional)."}`, "item_id", "text"),
+			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var in struct {
+					Item  string `json:"item_id"`
+					Text  string `json:"text"`
+					Agent string `json:"agent"`
+				}
+				if err := mcp.Args(raw, &in); err != nil {
+					return nil, err
+				}
+				text, err := mcpText("comment", in.Text)
+				if err != nil {
+					return nil, err
+				}
+				if in.Agent != "" && !core.ValidAgentName(in.Agent) {
+					return nil, fmt.Errorf("%w: agent is a short name without a colon", mcp.ErrArgs)
+				}
+				v, err := view()
+				if err != nil {
+					return nil, err
+				}
+				it, err := v.Find(in.Item)
+				if err != nil {
+					return nil, err
+				}
+				if _, err := v.Apply(it.Space, core.Op{Via: core.ViaMCP, Type: core.OpComment, Item: it.ID,
+					Payload: mustJSON(core.Comment{Body: text, From: in.Agent})}); err != nil {
+					return nil, err
+				}
+				return map[string]string{"item_id": it.ID, "commented": "added to the thread"}, nil
+			},
+		},
+		{
+			Name: "report",
+			Description: "For an agent working on a task for the user: say where the work stands. The first report of a session puts the task into the user's inbox; later reports with the same agent and session are added to it, wherever the user has filed it since. " +
+				"Status: working (progress, sparingly), needs_you (you cannot go on: put the question in message), done (with a short summary of the result), failed (with the reason). " +
+				"The answer lists what the user wrote back since your last report, and whether they have closed the task.",
+			Schema: schema(`"agent":{"type":"string","description":"Your name, the same for every report of this task, such as \"claude-code\"."},`+
+				`"session":{"type":"string","description":"A stable id of this piece of work, the same for every report: a session id, a branch, a working directory."},`+
+				`"status":{"type":"string","enum":["working","needs_you","done","failed"]},`+
+				`"message":{"type":"string","description":"One short paragraph: the progress, the question, the summary or the reason. The first line is what the user sees in their list."},`+
+				`"title":{"type":"string","description":"What the task is, in a few words. Used for the first report of a session."}`, "agent", "session", "status", "message"),
+			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var in struct {
+					Agent, Session, Status, Message, Title string
+				}
+				if err := mcp.Args(raw, &in); err != nil {
+					return nil, err
+				}
+				return s.agentReport(user, in.Agent, in.Session, in.Status, in.Message, in.Title)
+			},
+		},
+		{
+			Name:        "list_inbox",
+			Description: "The captures in the user's inbox that are not processed yet, in the order they will be processed.",
+			Schema:      schema(propLimit),
+			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var in struct {
+					Limit int `json:"limit"`
+				}
+				if err := mcp.Args(raw, &in); err != nil {
+					return nil, err
+				}
+				var out struct {
+					Captures []Brief `json:"captures"`
+				}
+				if err := s.asUser(ctx, user, "GET", "/api/v1/inbox", nil, &out); err != nil {
+					return nil, err
+				}
+				return mcpCut(briefs(out.Captures), in.Limit), nil
+			},
+		},
+		{
+			Name: "list_next_actions",
+			Description: "What the user could do now: their next actions, most pressing first, across their spaces. One action per project is listed (more_in_project says how many more); set all to list every one. " +
+				"context, time and energy narrow it down like the user's own view does.",
+			Schema: schema(`"context":{"type":"array","items":{"type":"string"},"description":"Places such as \"calls\", \"office\", \"home\", or \"agenda:<name>\". Actions for these places and those that can be done anywhere."},` +
+				`"time":{"type":"string","enum":["5m","15m","30m","1h","2h+"],"description":"The time available."},` +
+				`"energy":{"type":"string","enum":["low","med","high"],"description":"The energy available."},` +
+				`"all":{"type":"boolean","description":"Every next action, not one per project."},` + propSpace + `,` + propLimit),
+			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var in struct {
+					Context []string `json:"context"`
+					Time    string   `json:"time"`
+					Energy  string   `json:"energy"`
+					All     bool     `json:"all"`
+					Space   string   `json:"space"`
+					Limit   int      `json:"limit"`
+				}
+				if err := mcp.Args(raw, &in); err != nil {
+					return nil, err
+				}
+				q := url.Values{"context": in.Context}
+				if in.Time != "" {
+					q.Set("time", in.Time)
+				}
+				if in.Energy != "" {
+					q.Set("energy", in.Energy)
+				}
+				if in.All {
+					q.Set("all", "1")
+				}
+				var out struct {
+					Items []Brief `json:"items"`
+				}
+				if err := s.asUser(ctx, user, "GET", "/api/v1/engage?"+q.Encode(), nil, &out); err != nil {
+					return nil, err
+				}
+				return mcpCut(inSpace(briefs(out.Items), in.Space), in.Limit), nil
+			},
+		},
+		{
+			Name:        "list_waiting_for",
+			Description: "What the user waits for from others: actions given to someone, and actions that wait for a person.",
+			Schema:      schema(propSpace + `,` + propLimit),
+			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var in struct {
+					Space string `json:"space"`
+					Limit int    `json:"limit"`
+				}
+				if err := mcp.Args(raw, &in); err != nil {
+					return nil, err
+				}
+				var out struct {
+					Items []Brief `json:"items"`
+				}
+				if err := s.asUser(ctx, user, "GET", "/api/v1/engage?tab=waiting", nil, &out); err != nil {
+					return nil, err
+				}
+				return mcpCut(inSpace(briefs(out.Items), in.Space), in.Limit), nil
+			},
+		},
+		{
+			Name:        "list_projects",
+			Description: "The user's active projects, each with its next action. A project without one is stuck.",
+			Schema:      schema(propSpace + `,` + propLimit),
+			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var in struct {
+					Space string `json:"space"`
+					Limit int    `json:"limit"`
+				}
+				if err := mcp.Args(raw, &in); err != nil {
+					return nil, err
+				}
+				v, err := view()
+				if err != nil {
+					return nil, err
+				}
+				today := s.today()
+				var out []mcpItem
+				for _, sp := range v.Spaces() {
+					if in.Space != "" && sp.ID != in.Space {
+						continue
+					}
+					st, err := v.State(sp.ID)
+					if err != nil {
+						return nil, err
+					}
+					var next []*core.Item
+					var projects []*core.Item
+					st.Each(func(it *core.Item) {
+						switch {
+						case it.Kind == core.KindProject && it.State == core.StActive:
+							projects = append(projects, it)
+						case it.Kind == core.KindAction && it.State == core.StNext && !core.Deferred(it, today):
+							next = append(next, it)
+						}
+					})
+					core.SortEngage(next, today)
+					slices.SortFunc(projects, func(a, b *core.Item) int { return strings.Compare(a.ID, b.ID) })
+					for _, p := range projects {
+						m := mcpBrief(brief(st, p, today, nil))
+						if at := slices.IndexFunc(next, func(a *core.Item) bool { return a.Project == p.ID }); at >= 0 {
+							m.NextAction = next[at].Title
+						} else {
+							m.Stuck = !core.Rollups(st, today)[p.ID].Alive
+						}
+						out = append(out, m)
+					}
+				}
+				return mcpCut(out, in.Limit), nil
+			},
+		},
+		{
+			Name:        "get_item",
+			Description: "One item with its text and its thread (comments, oldest first).",
+			Schema:      schema(`"id":{"type":"string"}`, "id"),
+			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var in struct {
+					ID string `json:"id"`
+				}
+				if err := mcp.Args(raw, &in); err != nil {
+					return nil, err
+				}
+				v, err := view()
+				if err != nil {
+					return nil, err
+				}
+				it, err := v.Find(in.ID)
+				if err != nil {
+					return nil, err
+				}
+				st, err := v.State(it.Space)
+				if err != nil {
+					return nil, err
+				}
+				thread, err := v.Comments(it.Space, it.ID)
+				if err != nil {
+					return nil, err
+				}
+				out := struct {
+					mcpItem
+					Text    string       `json:"text,omitempty"`
+					Cut     bool         `json:"text_cut,omitempty"`
+					Created time.Time    `json:"created"`
+					Updated time.Time    `json:"updated,omitzero"`
+					Thread  []mcpComment `json:"thread"`
+					Earlier int          `json:"earlier_comments,omitempty"` // not shown
+				}{mcpItem: mcpBrief(brief(st, it, s.today(), nil)), Text: it.Body, Created: it.Created, Updated: it.Updated}
+				if out.Text == "" {
+					out.Text = it.Original
+				}
+				if r := []rune(out.Text); len(r) > mcpBodyShow {
+					out.Text, out.Cut = string(r[:mcpBodyShow]), true
+				}
+				out.Thread = s.mcpThread(thread)
+				if n := len(out.Thread) - 50; n > 0 {
+					out.Thread, out.Earlier = out.Thread[n:], n
+				}
+				return out, nil
+			},
+		},
+		{
+			Name:        "get_project",
+			Description: "A project with its sub-projects, its actions in every state and its notes.",
+			Schema:      schema(`"id":{"type":"string"}`, "id"),
+			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var in struct {
+					ID string `json:"id"`
+				}
+				if err := mcp.Args(raw, &in); err != nil {
+					return nil, err
+				}
+				var p Plan
+				if err := s.asUser(ctx, user, "GET", "/api/v1/plan/"+url.PathEscape(in.ID), nil, &p); err != nil {
+					return nil, err
+				}
+				const most = 100
+				cut := func(list []Brief) ([]mcpItem, int) {
+					out := briefs(list)
+					if len(out) > most {
+						return out[:most], len(out) - most
+					}
+					return out, 0
+				}
+				out := map[string]any{}
+				for name, list := range map[string][]Brief{"projects": p.Projects, "actions": p.Actions, "notes": p.Notes} {
+					items, more := cut(list)
+					if out[name] = items; more > 0 {
+						out["more_"+name] = more
+					}
+				}
+				return out, nil
+			},
+		},
+		{
+			Name:        "search",
+			Description: "Find items by words in their title, text and attached PDFs. Where the server has a similarity index, items close in meaning follow (similar: true). Archived notes are left out.",
+			Schema:      schema(`"query":{"type":"string"},`+propSpace+`,`+propLimit, "query"),
+			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var in struct {
+					Query string `json:"query"`
+					Space string `json:"space"`
+					Limit int    `json:"limit"`
+				}
+				if err := mcp.Args(raw, &in); err != nil {
+					return nil, err
+				}
+				if strings.TrimSpace(in.Query) == "" || len(in.Query) > 500 {
+					return nil, fmt.Errorf("%w: search needs a query of up to 500 characters", mcp.ErrArgs)
+				}
+				var res SearchResult
+				if err := s.asUser(ctx, user, "GET", "/api/v1/search?archived=0&q="+url.QueryEscape(in.Query), nil, &res); err != nil {
+					return nil, err
+				}
+				type hit struct {
+					ID      string `json:"id"`
+					Kind    string `json:"kind"`
+					State   string `json:"state"`
+					Title   string `json:"title"`
+					Space   string `json:"space"`
+					Similar bool   `json:"similar,omitempty"`
+				}
+				hits := []hit{}
+				for _, h := range res.Hits {
+					if in.Space == "" || h.Space == in.Space {
+						hits = append(hits, hit{h.ID, h.Kind, h.State, h.Title, h.Space, h.Similar})
+					}
+				}
+				out := map[string]any{"hits": hits, "by_meaning": res.Semantic}
+				if limit := mcpLimit(in.Limit); len(hits) > limit {
+					out["hits"], out["more"] = hits[:limit], len(hits)-limit
+				}
+				return out, nil
+			},
+		},
+		{
+			Name:        "list_agent_work",
+			Description: "The work agents do for the user, as the user sees it: what waits for the user first, then what is finished, then what is running.",
+			Schema:      schema(propLimit),
+			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var in struct {
+					Limit int `json:"limit"`
+				}
+				if err := mcp.Args(raw, &in); err != nil {
+					return nil, err
+				}
+				v, err := view()
+				if err != nil {
+					return nil, err
+				}
+				runs, err := s.agentRuns(v, user)
+				if err != nil {
+					return nil, err
+				}
+				type row struct {
+					mcpItem
+					Agent  string    `json:"agent"`
+					Status string    `json:"status"`
+					Line   string    `json:"latest_report,omitempty"`
+					At     time.Time `json:"reported,omitzero"`
+				}
+				rows := []row{}
+				for _, r := range runs {
+					rows = append(rows, row{mcpBrief(r.Brief), r.Agent, r.Status, r.Line, r.At})
+				}
+				out := map[string]any{"work": rows}
+				if limit := mcpLimit(in.Limit); len(rows) > limit {
+					out["work"], out["more"] = rows[:limit], len(rows)-limit
+				}
+				return out, nil
+			},
+		},
+	}
+}
+
+// mcpComment is a comment as a tool shows it.
+type mcpComment struct {
+	By     string    `json:"by"`               // the user's name, or the agent or linked server that wrote it
+	Agent  bool      `json:"agent,omitempty"`  // written through a token, by an agent
+	Status string    `json:"status,omitempty"` // an agent's report
+	At     time.Time `json:"at"`
+	Text   string    `json:"text,omitempty"`
+}
+
+func (s *Server) mcpThread(thread []*core.Comment) []mcpComment {
+	out := []mcpComment{}
+	for _, c := range thread {
+		if c.Deleted {
+			continue
+		}
+		m := mcpComment{By: c.Author, At: c.TS, Text: c.Body, Status: c.Status}
+		if u := s.st.User(c.Author); u != nil && u.Name != "" {
+			m.By = u.Name
+		}
+		if c.From != "" {
+			m.By, m.Agent = c.From, c.Outcome == ""
+			if c.Outcome != "" {
+				m.Status = c.Outcome
+			}
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
+// agentReport is the report tool: it finds the capture of the agent's
+// session, or makes it, and adds the report to its thread. It answers with
+// what the user wrote there since the agent's last report.
+func (s *Server) agentReport(user, agent, session, status, message, title string) (any, error) {
+	if !core.ValidAgentName(agent) {
+		return nil, fmt.Errorf("%w: agent is a short name without a colon", mcp.ErrArgs)
+	}
+	if session = strings.TrimSpace(session); session == "" || len(session) > 200 || strings.ContainsAny(session, "\n\r\x00") {
+		return nil, fmt.Errorf("%w: session is one line of up to 200 characters", mcp.ErrArgs)
+	}
+	if !slices.Contains([]string{core.AgentWorking, core.AgentNeedsYou, core.AgentDone, core.AgentFailed}, status) {
+		return nil, fmt.Errorf("%w: status is working, needs_you, done or failed", mcp.ErrArgs)
+	}
+	message, err := mcpText("report", message)
+	if err != nil {
+		return nil, err
+	}
+	if title = strings.Join(strings.Fields(title), " "); len([]rune(title)) > 200 {
+		return nil, fmt.Errorf("%w: title has up to 200 characters", mcp.ErrArgs)
+	}
+	v, err := s.st.View(user)
+	if err != nil {
+		return nil, err
+	}
+	ref := core.AgentRef(agent, session)
+	find := func() *core.Item {
+		for _, sp := range v.Spaces() {
+			found, err := v.Items(sp.ID, func(it *core.Item) bool {
+				return it.Source.Via == core.ViaMCP && it.Source.Ref == ref && it.Source.By == user
+			})
+			if err == nil && len(found) > 0 {
+				return found[0]
+			}
+		}
+		return nil
+	}
+	it, started := find(), false
+	if it == nil {
+		// The session's capture. Its op ID is the same on every attempt, so
+		// two first reports at once make one capture.
+		text := title
+		if text == "" {
+			text, _, _ = strings.Cut(message, "\n")
+		}
+		sum := sha256.Sum256([]byte(user + "\x00" + ref))
+		if _, err := v.CaptureOnce("mcp-"+hex.EncodeToString(sum[:12]), text, agent, core.Source{Via: core.ViaMCP, Ref: ref}, nil); err != nil {
+			return nil, err
+		}
+		if it, started = find(), true; it == nil {
+			return nil, fmt.Errorf("the capture for session %q of agent %q was made and is gone again", session, agent)
+		}
+	}
+	thread, err := v.Comments(it.Space, it.ID)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := v.Apply(it.Space, core.Op{Via: core.ViaMCP, Type: core.OpComment, Item: it.ID,
+		Payload: mustJSON(core.Comment{Body: message, From: agent, Status: status})}); err != nil {
+		return nil, err
+	}
+	// What the user wrote since this agent's last report.
+	replies := []mcpComment{}
+	for _, c := range s.mcpThread(thread) {
+		if c.Agent || c.Status != "" {
+			replies = replies[:0]
+			continue
+		}
+		replies = append(replies, c)
+	}
+	out := map[string]any{"item_id": it.ID, "started": started, "state": it.State, "user_wrote": replies}
+	if it.State == core.StDone || it.State == core.StDropped || it.State == core.StTrashed {
+		out["closed_by_user"] = true // they are done with it: no need to report further
+	}
+	return out, nil
+}
