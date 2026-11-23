@@ -129,6 +129,12 @@ or ignore. The buttons:
   text; you tick the ones you want, and Process note takes it from there.
 - **Suggest** in Clarify: proposes what the capture is, a cleaner title, a project,
   place, time and energy. Each shows as "Suggested" at its field; a tap takes it.
+  For a forwarded mail it proposes what the mail asks for, and a deadline only if
+  the mail states one.
+- **Suggest for all** on the Inbox page: the model reads the captures that have no
+  proposals yet (30 per press, four at a time). Clarify then opens each of them with
+  its proposals marked ✦; `Alt+T` takes them all and Enter saves. The proposals wait
+  on the server with the capture and go when it is clarified or changed.
 - **Suggest** in Engage's "Give them a place": proposes place, time and energy for
   the actions without a place, marked with a dot; accept per action or all.
 

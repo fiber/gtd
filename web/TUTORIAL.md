@@ -96,6 +96,11 @@ on the left; everything you decide about it is in one panel on the right (below 
 a phone). Nothing has to be touched that is already right: for a plain next action,
 fix the title and press Enter.
 
+With an AI model set up, **✦ Suggest for all** on the Inbox page lets it read the
+whole inbox first. Each panel then opens with proposals marked ✦: look at them,
+press `Alt+T` to take them all (or tap the ones you want), and Enter saves. Nothing
+is decided until you do.
+
 | In the panel | What it decides |
 |---|---|
 | Becomes | **Action** (one step; it is set), **Project** (more than one step; a new one, or added to an existing one), **Reference** or **Someday**. The fields below change with it. |
