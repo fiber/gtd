@@ -23,7 +23,26 @@ async function request(method, path, body, raw) {
     init.headers['Content-Type'] = 'application/json';
     init.body = JSON.stringify(body);
   }
-  const res = await fetch(BASE + '/api/v1' + path, init);
+  // "Failed to fetch" is the browser saying that no answer came at all: the
+  // network dropped, the server was restarting, something in between cut the
+  // connection. A read is tried once more; then the error says which request
+  // it was, and the console has the details.
+  let res;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      res = await fetch(BASE + '/api/v1' + path, init);
+      break;
+    } catch (e) {
+      if (method === 'GET' && attempt === 0) {
+        await new Promise((r) => setTimeout(r, 400));
+        continue;
+      }
+      console.warn(`gtd: no answer to ${method} ${path} (${navigator.onLine ? 'online' : 'offline'}):`, e);
+      const err = new ApiError(0, { error: navigator.onLine ? 'net.no_answer' : 'net.offline' });
+      err.what = `${method} ${path.split('?')[0]}`;
+      throw err;
+    }
+  }
   let data = {};
   try { data = await res.json(); } catch { /* no JSON body */ }
   if (res.status === 401 && path !== '/login') {

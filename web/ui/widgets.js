@@ -79,7 +79,7 @@ export class View extends LitElement {
     try {
       return await action();
     } catch (e) {
-      toast(t(e.message), true);
+      toast(t(e.message) + (e.what ? ` [${e.what}]` : ''), true); // what: the request that got no answer
       return undefined;
     }
   }

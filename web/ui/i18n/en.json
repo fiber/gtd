@@ -356,6 +356,8 @@
  "nav.search": "Search",
  "nav.settings": "Settings",
  "nav.theme": "Theme",
+ "net.no_answer": "No answer from the server. Nothing was changed: try again. If it keeps happening, the browser's console says more.",
+ "net.offline": "You are offline. Nothing was changed: try again when you are connected.",
  "note.attach": "Attach",
  "note.done": "Done",
  "note.editor_hint": "Markdown. Type [[ to link an item. Lines starting with “- [ ]” become action candidates.",

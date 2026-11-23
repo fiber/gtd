@@ -356,6 +356,8 @@
  "nav.search": "Suche",
  "nav.settings": "Einstellungen",
  "nav.theme": "Darstellung",
+ "net.no_answer": "Keine Antwort vom Server. Es wurde nichts geändert: Versuch es noch einmal. Wenn es öfter passiert, steht in der Konsole des Browsers mehr.",
+ "net.offline": "Du bist offline. Es wurde nichts geändert: Versuch es wieder, wenn du verbunden bist.",
  "note.attach": "Anhängen",
  "note.done": "Fertig",
  "note.editor_hint": "Markdown. [[ tippen, um einen Eintrag zu verlinken. Zeilen mit „- [ ]“ werden Kandidaten für Schritte.",
