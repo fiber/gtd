@@ -41,6 +41,7 @@ const (
 	OpTransition    = "transition"
 	OpComment       = "comment"
 	OpAttach        = "attach"
+	OpDetach        = "detach" // takes an attachment off an item; the blob stays (invariant 6)
 	OpDeleteComment = "delete_comment"
 	OpImport        = "import" // marks the start or the end of an import run; changes nothing
 	OpMove          = "move"   // an item leaves this space, or arrives in it (move.go)

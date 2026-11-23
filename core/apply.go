@@ -122,6 +122,8 @@ func Apply(st *State, op Op, newID func() string) (*Result, error) {
 		err = prepareTransition(ws, before, &op)
 	case OpAttach:
 		err = prepareAttach(before, &op)
+	case OpDetach:
+		err = prepareDetach(before, &op)
 	default:
 		err = fmt.Errorf("%w: unknown op type %q", ErrInvalid, op.Type)
 	}
@@ -234,6 +236,18 @@ func replayItem(cur *Item, op Op) (*Item, error) {
 		}
 		n := *cur
 		n.Attachments = append(slices.Clone(cur.Attachments), a)
+		it = &n
+	case OpDetach:
+		if cur == nil {
+			return nil, fmt.Errorf("%w: item %s", ErrNotFound, op.Item)
+		}
+		var a Attachment
+		if err := strict(op.Payload, &a); err != nil {
+			return nil, fmt.Errorf("%w: op %s detach payload: %v", ErrInvalid, op.ID, err)
+		}
+		n := *cur
+		n.Attachments = slices.DeleteFunc(slices.Clone(cur.Attachments), func(x Attachment) bool { return x.SHA256 == a.SHA256 })
+		n.Body = withoutAttachment(cur.Body, a.SHA256)
 		it = &n
 	default:
 		return nil, fmt.Errorf("%w: op %s has unknown type %q", ErrInvalid, op.ID, op.Type)
@@ -383,6 +397,45 @@ func prepareAttach(cur *Item, op *Op) error {
 	op.Changes = nil
 	op.Payload = mustJSON(a)
 	return nil
+}
+
+// prepareDetach completes a detach op: the payload names the attachment by
+// its hash, and is stored as the whole entry, so that the log says what was
+// taken off. The blob itself is never deleted (invariant 6): the item's
+// history still refers to it.
+func prepareDetach(cur *Item, op *Op) error {
+	if cur == nil {
+		return fmt.Errorf("%w: item %s", ErrNotFound, op.Item)
+	}
+	var a Attachment
+	if err := strict(op.Payload, &a); err != nil {
+		return fmt.Errorf("%w: detach payload: %v", ErrInvalid, err)
+	}
+	for _, x := range cur.Attachments {
+		if x.SHA256 == a.SHA256 {
+			op.Changes = nil
+			op.Payload = mustJSON(x)
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: item %s has no attachment %s", ErrNotFound, cur.ID, a.SHA256)
+}
+
+// withoutAttachment takes an attachment's tokens (image or link) out of a
+// body. A line that held nothing else goes with them.
+func withoutAttachment(body, sha string) string {
+	if !strings.Contains(body, "[[att:"+sha+"]]") {
+		return body
+	}
+	var out []string
+	for _, line := range strings.Split(body, "\n") {
+		clean := strings.ReplaceAll(strings.ReplaceAll(line, "![[att:"+sha+"]]", ""), "[[att:"+sha+"]]", "")
+		if clean != line && strings.TrimSpace(clean) == "" {
+			continue
+		}
+		out = append(out, clean)
+	}
+	return strings.Join(out, "\n")
 }
 
 // checkBase detects conflicting edits and normalizes op.Changes. An op applies

@@ -230,6 +230,8 @@
  "item.delegated_to_you": "{name} gave you this.",
  "item.dependents": "Waiting for this",
  "item.derived": "Led to",
+ "item.detach": "Remove this attachment",
+ "item.detached": "{name} removed.",
  "item.details": "Details",
  "item.due": "Due",
  "item.files": "Files: {n}",

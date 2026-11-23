@@ -353,7 +353,7 @@ func opSummary(op core.Op) string {
 		var it core.Item
 		json.Unmarshal(op.Payload, &it)
 		return fmt.Sprintf("%s/%s %q", it.Kind, it.State, it.Title)
-	case core.OpAttach:
+	case core.OpAttach, core.OpDetach:
 		var a core.Attachment
 		json.Unmarshal(op.Payload, &a)
 		return fmt.Sprintf("%s (%d bytes)", a.Name, a.Size)

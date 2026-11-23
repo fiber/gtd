@@ -230,6 +230,8 @@
  "item.delegated_to_you": "{name} hat dir das gegeben.",
  "item.dependents": "Warten hierauf",
  "item.derived": "Daraus entstanden",
+ "item.detach": "Diesen Anhang entfernen",
+ "item.detached": "{name} entfernt.",
  "item.details": "Details",
  "item.due": "Fällig",
  "item.files": "Dateien: {n}",

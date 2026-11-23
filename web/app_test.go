@@ -1678,3 +1678,38 @@ func TestItemWarningNamesTheOther(t *testing.T) {
 		t.Errorf("warnings: %+v", iv.Warnings)
 	}
 }
+
+// TestDetachOverHTTP: an attachment taken off a note is gone from the note,
+// from its text and from what the user can fetch; a non-member cannot do it.
+func TestDetachOverHTTP(t *testing.T) {
+	s := newSite(t)
+	robin, jo := s.login("robin"), s.login("jo")
+	note := robin.create("net", map[string]any{"kind": "note", "title": "Site visit"})
+	sha := upload(t, robin, note, "plan.png", "not really a picture")
+	keep := upload(t, robin, note, "list.txt", "boxes, tape")
+	var iv ItemView
+	robin.ok("GET", "/api/v1/items/"+note, nil, &iv)
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "net", "ops": []map[string]any{{"type": "patch", "item": note, "base_rev": iv.Rev,
+		"changes": []map[string]any{{"field": "body", "new": "The plan:\n![[att:" + sha + "]]\nand the list [[att:" + keep + "]]"}}}}}, nil)
+	if code, _ := robin.do("GET", "/api/v1/att/"+sha, nil, nil); code != 200 {
+		t.Fatalf("the attachment before: %d", code)
+	}
+	detach := map[string]any{"space": "net", "ops": []map[string]any{{"type": "detach", "item": note, "payload": map[string]string{"sha256": sha}}}}
+	if code, _ := jo.do("POST", "/api/v1/ops", detach, nil); code == 200 {
+		t.Fatal("a non-member took an attachment off")
+	}
+	robin.ok("POST", "/api/v1/ops", detach, nil)
+	robin.ok("GET", "/api/v1/items/"+note, nil, &iv)
+	if len(iv.Attachments) != 1 || iv.Attachments[0].SHA256 != keep || iv.Body != "The plan:\nand the list [[att:"+keep+"]]" {
+		t.Errorf("after detaching: %+v, body %q", iv.Attachments, iv.Body)
+	}
+	if code, _ := robin.do("GET", "/api/v1/att/"+sha, nil, nil); code != 404 {
+		t.Errorf("the detached attachment can still be fetched: %d", code)
+	}
+	if code, _ := robin.do("GET", "/api/v1/att/"+keep, nil, nil); code != 200 {
+		t.Errorf("the other attachment: %d", code)
+	}
+	if code, _ := robin.do("POST", "/api/v1/ops", detach, nil); code != 404 {
+		t.Errorf("detaching twice: %d", code)
+	}
+}

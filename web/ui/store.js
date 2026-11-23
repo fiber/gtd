@@ -142,6 +142,8 @@ export const store = {
     await this.ops(item.space, [{ type: 'attach', item: item.id, payload: att }]);
     return att;
   },
+  // detach takes an attachment off an item; its tokens leave the text with it.
+  detach: (item, att) => store.ops(item.space, [{ type: 'detach', item: item.id, payload: { sha256: att.sha256 } }]),
   async dismiss(seq) {
     await post(`/notifications/${seq}/dismiss`);
     changed();

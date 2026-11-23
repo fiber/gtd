@@ -218,6 +218,20 @@ class Note extends View {
     }
   }
 
+  // detach takes an attachment off the item. Undo puts it back, and the
+  // text as it was.
+  async detach(att) {
+    const it = this.item;
+    const before = it.body || '';
+    if (!(await this.run(() => store.detach(it, att)))) return;
+    const undo = async () => {
+      await store.ops(it.space, [{ type: 'attach', item: it.id, payload: { sha256: att.sha256, name: att.name, mime: att.mime, size: att.size } }]);
+      const now = await store.item(it.id);
+      if ((now.body || '') !== before) await store.patch(now, { body: before });
+    };
+    toast(t('item.detached', { name: att.name }), false, { label: t('action.undo'), run: undo });
+  }
+
   async attachFiles(files) {
     for (const f of files) {
       const att = await this.run(() => store.attach(this.item, f));
@@ -564,7 +578,8 @@ class Note extends View {
         ${this.body()}
 
         ${(it.attachments || []).length ? html`<div class="related"><label>${t('item.attachments')}</label>
-          ${it.attachments.map((a) => html`<a class="chip file" href=${'api/v1/att/' + a.sha256} target="_blank" rel="noopener">${a.name}</a>`)}</div>` : nothing}
+          ${it.attachments.map((a) => html`<span class="chip file"><a href=${'api/v1/att/' + a.sha256} target="_blank" rel="noopener">${a.name}</a>
+            ${editable && !this.editing && it.state !== 'trashed' ? html`<button class="x" title=${t('item.detach')} aria-label=${t('item.detach')} @click=${() => this.detach(a)}>×</button>` : nothing}</span>`)}</div>` : nothing}
         ${this.related('item.sources', it.sources)}
         ${this.related('item.derived', it.derived)}
         ${this.related('item.dependents', it.dependents)}

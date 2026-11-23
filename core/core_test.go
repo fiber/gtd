@@ -787,6 +787,28 @@ func TestAttach(t *testing.T) {
 	if err := attach(Attachment{SHA256: "zz", Name: "x"}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("bad hash: %v", err)
 	}
+	// Detach takes the entry and its tokens off; the log keeps what it was.
+	other := strings.Repeat("cd", 32)
+	w.must(attach(Attachment{SHA256: other, Name: "plan.pdf", Size: 3}))
+	_, err := w.apply(Op{Actor: "dana", Type: OpPatch, Item: "n", BaseRev: w.st.Items["n"].Rev, Changes: []FieldChange{{Field: "body",
+		New: mustJSON("Before\n![[att:" + sha + "]]\nSee [[att:" + sha + "]] and [[att:" + other + "]].\n\nAfter")}}})
+	w.must(err)
+	detach := func(sha string) (*Result, error) {
+		return w.apply(Op{Actor: "dana", Type: OpDetach, Item: "n", Payload: mustJSON(Attachment{SHA256: sha})})
+	}
+	res, err := detach(sha)
+	w.must(err)
+	it = w.st.Items["n"]
+	if len(it.Attachments) != 1 || it.Attachments[0].SHA256 != other || it.Body != "Before\nSee  and [[att:"+other+"]].\n\nAfter" {
+		t.Fatalf("after detach: %+v body %q", it.Attachments, it.Body)
+	}
+	var logged Attachment
+	if json.Unmarshal(res.Ops[0].Payload, &logged); logged.Name != "board.png" || logged.Size != 12 {
+		t.Errorf("the op does not say what was taken off: %s", res.Ops[0].Payload)
+	}
+	if _, err := detach(sha); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("detaching what is not attached: %v", err)
+	}
 	checkReplay(t, w)
 }
 

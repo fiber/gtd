@@ -62,7 +62,7 @@ type Op struct {
     TS      time.Time
     Actor   string            // user or service user id; "system" for rules/tickler
     Via     string            // web | cli | mcp | offline | service | system | import
-    Type    string            // create | patch | transition | comment | attach | move | delete_comment
+    Type    string            // create | patch | transition | comment | attach | detach | move | delete_comment
     Item    string
     BaseRev uint64            // item rev the client based this on (0 for create)
     Changes []FieldChange     // {Field, Old, New}, with Old for conflict detection and undo

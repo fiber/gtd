@@ -88,6 +88,9 @@ renders Markdown itself.
   (dedup), then adds an `attachments` entry.
 - An image is embedded at the cursor as a token (§3.3). A non-image becomes a
   download chip.
+- An attachment can be taken off its item (op `detach`): the entry and its tokens in
+  the text go, and it can no longer be fetched through that item. The blob stays on
+  disk, because the item's history refers to it (invariant 6).
 - Limits: 25 MB per file (config). HEIC is stored but gets no preview (stdlib can't
   decode it). Thumbnails (max 1024 px) are generated for JPEG/PNG/WebP and cached.
 - PDFs: if `pdftotext` is on PATH, extracted text feeds search and embeddings. View
