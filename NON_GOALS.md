@@ -10,7 +10,9 @@ If a task seems to need one of these, stop and ask.
 - Any outbound call except the configured embedding and generation backends. A cloud
   generation provider is allowed only where the server's config names one (D-25).
   Since 2026-11-23 also: fetching the calendar feeds a user subscribed to (see
-  Product, "Calendar").
+  Product, "Calendar"); and, only where the server's config has a `reach:` section,
+  the tunnel to the gateway it names and Let's Encrypt for that server's own
+  certificate (README, "A server at home, reachable through a gateway").
 - Op-log compaction, sharding, replication, HA
 
 **Collaboration**

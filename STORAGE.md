@@ -3,7 +3,11 @@
 ## 1. Process model
 - `gtd serve` is the daemon. It opens the Pebble DB (exclusive lock), serves HTTP
   (behind nginx for TLS) and listens on a Unix socket
-  (`<data_dir>/gtd.sock`, mode 0660) for CLI and admin traffic.
+  (`<data_dir>/gtd.sock`, mode 0660) for CLI and admin traffic. With a `reach:`
+  section it also keeps one SSH connection open to a gateway and serves HTTPS, with
+  its own certificate, on the connections that arrive through it (README, "A server
+  at home, reachable through a gateway"). `gtd gateway` is a separate process on a
+  public machine: it has no database and passes TLS connections through unread.
 - Every other subcommand is a client:
   1. Try to connect to the socket (or `--server https://…` for remote use).
   2. If no daemon is running and the command is local, open the DB directly (taking
@@ -170,6 +174,8 @@ embed:  { provider: internal | gtt-nora | ollama, model_dir: "/home/sven/models/
 ai:     { provider: anthropic | gemini, api_key: "…", model: "…" }   # optional, as in nuro
 snapshots: { schedule: hourly, keep: { hourly: 24, daily: 14, weekly: 8 } }
 limits: { attachment_mb: 25 }
+reach:  { gateway: "gw.example.org:8622", gateway_key: "ssh-ed25519 …", host: "robin.gw.example.org",
+          accept_tos: true }   # optional: a server at home, reached through a gateway; or cert/key files in place of accept_tos
 admins: [sven]                     # who may administer (users, spaces, backups)
 similarity: { dup_threshold: 0.92, suggest_threshold: 0.60, search_threshold: 0.30 }
 ```

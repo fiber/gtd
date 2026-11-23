@@ -437,7 +437,10 @@ templates:
 ## 9. HTTP API (JSON, `/gtd/api/v1` over HTTP, stable)
 
 The paths below are relative to that. On the daemon's Unix socket, where only the CLI
-connects, the same routes are served without the `/gtd` prefix.
+connects, the same routes are served without the `/gtd` prefix. A server at home
+that is reached through a gateway serves the same app and API over HTTPS on the
+connections the gateway passes to it (STORAGE §1; README, "A server at home,
+reachable through a gateway").
 
 - `POST /capture` (JSON `{text, source?}` or multipart with files) → `{id}`
 - `GET /items/{id}` (`ETag: rev`) · `GET /items?space=&kind=&state=&project=&owner=&context=`

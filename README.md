@@ -480,6 +480,136 @@ What to know before you run it:
 - The runner sees the actions you hand to its link, their text and their thread.
   Nothing else of your gtd, unless you also give the command an MCP token.
 
+### A server at home, reachable through a gateway
+
+Everyone can run their own gtd server, on a machine at home behind an ordinary
+router. To reach it from outside (your phone, your office, another person's
+server) it needs a public address. If you have your own web server on the internet
+that can forward to your machine, use that as described under "Going live" and
+skip this section. If you do not, someone who has a public machine can run a
+**gateway** for you, and it is built so that they cannot read your data.
+
+**Roles.**
+
+- The *gateway* (`gtd gateway`) runs on the public machine. It serves no data.
+- Each *member's server* (`gtd serve` with a `reach:` section) keeps one outgoing
+  SSH connection open to the gateway. Outgoing connections pass a home router
+  without any setting there.
+- A browser, or another gtd server, connects to the member's own host name, say
+  `robin.gw.example.org`, which points at the gateway. The gateway reads the first
+  message of the TLS connection, which names the host in the clear, and pipes the
+  connection, unread, down that member's tunnel. TLS ends on the member's server,
+  which holds the certificate for its name.
+
+**What the gateway's owner can and cannot see.** They cannot read or change what
+passes: they hold no certificate and no key for a member's name. They can see
+which host name is connected to, from which address, when, for how long and how
+much; and from where each member's server connects. They can cut a member off.
+They could get a certificate for a name they control and take the traffic over,
+which the member's browser would not notice unless it checks the certificate, so
+a gateway is someone you trust not to attack you, without having to trust them
+with your data. Servers linked to each other seal their requests end to end in
+any case (see "Linked servers").
+
+**Setting up the gateway** (once, on the public machine).
+
+1. DNS: one name per member, each pointing at the gateway's address
+   (`robin.gw.example.org`, `dana.gw.example.org`). Exact names; the gateway knows
+   no wildcards.
+2. A directory with `gateway.yaml`:
+
+   ```yaml
+   tunnels: ":8622"            # where the members' servers connect (SSH); open it in the firewall
+   listen: "127.0.0.1:8443"    # where TLS for the members' names arrives (see step 4); ":443" if nothing else uses it
+   # redirect: ":80"           # optional: plain HTTP that only redirects to https
+   members:
+     - name: robin
+       host: robin.gw.example.org
+       keys: ["ssh-ed25519 AAAA…"]   # what `gtd key` prints on Robin's server
+   ```
+
+3. Start it, for example as a service (`/etc/systemd/system/gtd-gateway.service`):
+
+   ```ini
+   [Service]
+   User=gtd
+   Environment=GTD_GATEWAY=/var/lib/gtd-gateway
+   ExecStart=/usr/local/bin/gtd gateway
+   Restart=on-failure
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+   At its start it prints its host key (made on the first start). Give that line to
+   the members. `gateway.yaml` is read again when it changes: adding a member needs
+   no restart, and a member taken out is cut off within a minute.
+4. Port 443. If the machine runs nothing else on 443, set `listen: ":443"` and you
+   are done. If it runs nginx with other sites, nginx has to hand over the members'
+   names *before* TLS is opened, with its `stream` module, and its own sites move
+   to an internal port:
+
+   ```nginx
+   # in the main context of nginx.conf, not inside http { }
+   stream {
+       map $ssl_preread_server_name $backend {
+           robin.gw.example.org  127.0.0.1:8443;   # the gateway
+           dana.gw.example.org   127.0.0.1:8443;
+           default               127.0.0.1:8444;   # nginx's own https sites
+       }
+       server {
+           listen 443;
+           listen [::]:443;
+           ssl_preread on;
+           proxy_pass $backend;
+       }
+   }
+   ```
+
+   Every `listen 443 ssl` in the `http` part then becomes `listen 127.0.0.1:8444 ssl`.
+   This changes how all sites on that machine are reached, so test it in a quiet
+   hour; the sites behind it see connections coming from 127.0.0.1 unless you add
+   the PROXY protocol on both sides. (Not tried with a real nginx: see DECISIONS.)
+
+**Setting up a server at home.**
+
+1. On the machine: `gtd key` prints the server's key. Send that line to the
+   gateway's owner; they tell you your host name and the gateway's host key.
+2. In `config.yaml`:
+
+   ```yaml
+   reach:
+     gateway: gw.example.org:8622
+     gateway_key: "ssh-ed25519 AAAA…"   # the gateway's host key; nothing else is accepted
+     host: robin.gw.example.org
+     accept_tos: true                   # have Let's Encrypt issue the certificate; this accepts its subscriber agreement
+     # email: you@example.org           # optional, for Let's Encrypt's expiry notices
+     # cert: /path/fullchain.pem        # or, in place of accept_tos: a certificate you keep current yourself
+     # key:  /path/privkey.pem
+   ```
+
+3. Restart the daemon. It says `reachable at https://robin.gw.example.org/ through
+   gateway …` when the tunnel is up, and tries again by itself when it is lost.
+   The first visit takes a few seconds: that is when the certificate is issued
+   (Let's Encrypt checks the name through the same gateway; its rate limits apply,
+   so do not restart in a loop with a wrong name). Certificates are kept in
+   `<data>/certs` and renewed by the daemon.
+4. At home the server still answers on `server.listen` (`http://127.0.0.1:8640/gtd/`)
+   as before.
+5. Keep the machine awake (on a Mac: System Settings › Energy, "Prevent automatic
+   sleeping", or `sudo pmset -a sleep 0`) and back up the data directory: snapshots
+   plus `blobs/`, as for any gtd server.
+
+**Moving an existing server home.** On the old server `gtd export <dir>` writes
+everything; copy the directory and, on the new machine with an empty data
+directory, `gtd import -restore <dir>`. Users, spaces, items and history are the
+same afterwards. Passwords, tokens, sessions, links to other servers and per-user
+settings such as calendar feeds are not part of an export: set the passwords with
+`gtd user passwd` and the rest in Settings.
+
+A gtd under a path of someone else's site (`https://example.org/gtd/robin/`) is not
+possible yet: gtd lives at `/gtd/` of its host name. That form would also mean that
+the site's owner opens the TLS connection and can read everything.
+
 ### Linked servers
 
 If you have an account on two gtd servers (say home and work), a capture that
