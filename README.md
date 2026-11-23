@@ -131,6 +131,12 @@ or ignore. The buttons:
   place, time and energy. Each shows as "Suggested" at its field; a tap takes it.
 - **Suggest** in Engage's "Give them a place": proposes place, time and energy for
   the actions without a place, marked with a dot; accept per action or all.
+- **Propose steps** on a project's plan: proposes the next three to six steps in
+  order. You tick and reword; "Add" puts them into the plan, each waiting for the one
+  before, so only the first shows in Engage.
+- **Propose decisions** on the list above the weekly review ("Before you start"):
+  the list of what has not moved needs no model; with one, each entry gets a proposed
+  decision, which you take or not in the review itself.
 
 The config is the same as nuro's: one provider and one key per server.
 

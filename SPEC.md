@@ -244,6 +244,13 @@ Progress is stored per user. Steps:
    activate / keep / drop.
 8. **Areas:** active project counts. Flag areas with none.
 
+Above the review, a **briefing** ("Before you start") lists what has not moved:
+waiting-fors older than 7 days, active projects that are not alive, next actions
+unchanged for more than 14 days, someday items unchanged for more than 90 days; at
+most ten per reason, the rest counted. It is computed without AI and decides nothing.
+On request the user's backend proposes one decision per entry from a fixed set
+(per reason), for the spaces that allow it; the user decides in the steps above.
+
 A progress bar, then a summary. A banner on the configured weekday (the user's
 `review_weekday`, 1 Monday to 7 Sunday), until a review is finished that day, and
 whenever a review is in progress.

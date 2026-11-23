@@ -126,6 +126,10 @@ how many have none and offers **Give them a place**: one tap each for place, tim
 and energy. With an AI model set up, **✦ Suggest** there marks proposals with a dot
 for you to accept.
 
+On a project's plan, **✦ Propose steps** (with an AI model set up) drafts the next
+few steps in order. Tick the ones you want, reword them, and add them: each waits for
+the one before, so the plan grows without flooding Engage.
+
 Opening an action and pressing **Back** returns you to the list as you left it.
 Changes on an action's page are stored as you make them.
 
@@ -229,6 +233,12 @@ project), an area, or the archive. Skip a group you cannot decide on now.
 The review is what keeps the rest honest. Without it, lists fill with things that are
 no longer true and you stop trusting them. Once a week, **Review** walks you through
 everything, one decision per screen:
+
+Above it, **Before you start** lists what has not moved for a while: what you wait
+for, projects without a next action, next actions nobody touched and things parked as
+someday for months. It is there to read, not to work through: the review asks about
+each in turn. With an AI model set up, **✦ Propose decisions** adds a proposal to each
+entry.
 
 1. **Get clear.** The review does not start until the inbox is empty. Process it first.
 2. **Unsorted notes.** File what has piled up.
