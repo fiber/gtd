@@ -605,6 +605,7 @@ func (v *View) CaptureOnce(opID, text, fallbackTitle string, src core.Source, at
 		it.Body = text
 	}
 	it.Source.By = v.user
+	it.AIGenerated = src.Via == core.ViaMCP // written by an assistant or agent (COLLAB §7)
 	via := src.Via
 	if via == "" {
 		via = "web"

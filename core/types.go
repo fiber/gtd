@@ -206,6 +206,7 @@ type Comment struct {
 	AI          bool              `json:"ai,omitempty"`
 	From        string            `json:"from,omitempty"`    // the linked server it came from (link.go)
 	Outcome     string            `json:"outcome,omitempty"` // what became of the handed-over copy there
+	Status      string            `json:"status,omitempty"`  // an agent's report: where its work stands (agent.go)
 	Proposals   []json.RawMessage `json:"proposals,omitempty"`
 	Deleted     bool              `json:"deleted,omitempty"`
 }

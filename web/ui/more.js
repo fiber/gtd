@@ -150,7 +150,7 @@ class Settings extends View {
   async addToken(e) {
     e.preventDefault();
     const f = e.target;
-    this.madeToken = await this.run(() => store.addToken(f.label.value));
+    this.madeToken = await this.run(() => store.addToken(f.label.value, f.scope.value));
     f.reset();
     this.tokens = await this.run(() => store.tokens());
   }
@@ -291,11 +291,15 @@ class Settings extends View {
         ${(this.tokens || []).filter((k) => !k.link).map((k) => html`
           <div class="row"><span class="row-main"><span class="title">${k.label || k.id}</span>
             <span class="meta"><span class="chip">${k.id}</span>
+              ${k.scopes.includes('mcp') ? html`<span class="chip owner">${t('tokens.scope_mcp_chip')}</span>` : nothing}
               <span class="chip">${k.last_used ? t('tokens.used', { date: fmtDay(k.last_used) }) : t('tokens.never_used')}</span></span></span>
             <span class="row-actions"><button @click=${() => this.removeToken(k.id)}>${t('tokens.revoke')}</button></span></div>`)}
         ${this.madeToken ? html`<p class="notice">${t('tokens.once')}<br><code class="token">${this.madeToken.token}</code></p>` : nothing}
         <form class="password" @submit=${(e) => this.addToken(e)}>
           <div class="field"><label>${t('tokens.label')}</label><input type="text" name="label" required maxlength="40"></div>
+          <div class="field"><label>${t('tokens.scope')}</label>
+            <select name="scope"><option value="capture">${t('tokens.scope_capture')}</option><option value="mcp">${t('tokens.scope_mcp')}</option></select>
+            <small>${t('tokens.scope_hint')}</small></div>
           <button type="submit">${t('tokens.add')}</button>
         </form>
         <h2>${t('links.title')}</h2>

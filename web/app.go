@@ -182,6 +182,10 @@ func (s *Server) initApp() {
 	m.HandleFunc("POST /api/v1/outbox/notes/ack", s.user(s.linkNotes))
 	m.HandleFunc("POST /api/v1/items/{id}/handover", s.user(s.handOver))
 	m.HandleFunc("POST /api/v1/items/{id}/handback", s.user(s.handBack))
+	m.HandleFunc("GET /api/v1/agents", s.user(s.agents))
+	for _, method := range []string{"POST", "GET", "DELETE"} {
+		m.HandleFunc(method+" /mcp", s.mcpServe) // its own door for tokens (mcp.go)
+	}
 
 	assets := loadAssets()
 	m.HandleFunc("GET /ui/", s.static(assets))

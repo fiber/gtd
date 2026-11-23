@@ -23,9 +23,12 @@ import (
 // Scopes. ScopeCapture allows POST /capture into the owner's inbox.
 // ScopeOutbox allows a linked server to collect what the owner sent to it
 // (the token's Link) and to confirm it. Neither can read anything else.
+// ScopeMCP allows the MCP endpoint: to read what the owner can read, and to
+// capture and comment as the owner. It changes no state.
 const (
 	ScopeCapture = "capture"
 	ScopeOutbox  = "outbox"
+	ScopeMCP     = "mcp"
 )
 
 // Token is a stored API token. The secret is not in it.
@@ -51,8 +54,8 @@ func (s *Store) AddToken(user, label, link string, scopes []string) (plain strin
 		return "", tok, fmt.Errorf("%w: a token needs a scope", core.ErrInvalid)
 	}
 	for _, sc := range scopes {
-		if sc != ScopeCapture && sc != ScopeOutbox {
-			return "", tok, fmt.Errorf("%w: scope %q (want %q or %q)", core.ErrInvalid, sc, ScopeCapture, ScopeOutbox)
+		if sc != ScopeCapture && sc != ScopeOutbox && sc != ScopeMCP {
+			return "", tok, fmt.Errorf("%w: scope %q (want %q, %q or %q)", core.ErrInvalid, sc, ScopeCapture, ScopeOutbox, ScopeMCP)
 		}
 	}
 	raw := make([]byte, 6+24)

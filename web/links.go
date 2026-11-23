@@ -57,6 +57,7 @@ type Link struct {
 	Token   string `json:"token,omitempty"`    // the token to present there (dialing side)
 	PeerKey string `json:"peer_key,omitempty"` // the other server's sealing key (URL links)
 	Off     bool   `json:"off,omitempty"`      // paused: this side does not connect
+	Agent   bool   `json:"agent,omitempty"`    // an agent's runner collects from this link, not a person's server (agents.go)
 }
 
 // dials says whether this side connects. If not, the other side does, and
@@ -324,6 +325,9 @@ func (s *Server) outboxFor(w http.ResponseWriter, r *http.Request, a actor) erro
 		}
 		http.ServeFile(w, r, s.st.BlobPath(sha))
 		return nil
+	}
+	if r.URL.Query().Get("agent") != "" {
+		s.markAgentLink(a.user, a.link) // a runner says what it is when it comes to collect
 	}
 	out := []outItem{}
 	for _, e := range waiting {

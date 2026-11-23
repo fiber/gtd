@@ -1,0 +1,113 @@
+package web
+
+import (
+	"net/http"
+	"slices"
+	"time"
+
+	"github.com/fiber/gtd/core"
+	"github.com/fiber/gtd/store"
+)
+
+// Agents: the work programs do for a user, in one list ordered by what it
+// asks of the user (core/agent.go). Two kinds of work show up here:
+//
+//   - a session that reports through MCP (mcp.go): its first report made a
+//     capture, later ones are comments on it, wherever it is filed now;
+//   - an action handed over to a link that an agent's runner collects from
+//     (`gtd agent`, handover.go): the runner's answers arrive as comments
+//     over the link.
+//
+// Either way the item is the user's own, to give a context, a date or a
+// project like any other. This list only reads the threads.
+
+// agentRun is one row of the list.
+type agentRun struct {
+	Brief
+	Agent  string    `json:"agent"`
+	Status string    `json:"status"`
+	Line   string    `json:"line,omitempty"`   // the first line of the latest report
+	At     time.Time `json:"at,omitzero"`      // when the agent last reported
+	Since  time.Time `json:"since"`            // since when it is in this status
+	Handed bool      `json:"handed,omitempty"` // handed over to an agent's link
+}
+
+// markAgentLink notes that a link is collected by an agent's runner.
+func (s *Server) markAgentLink(user, link string) {
+	s.linkMu.Lock()
+	defer s.linkMu.Unlock()
+	links := s.userLinks(user)
+	at := slices.IndexFunc(links, func(l Link) bool { return l.Name == link })
+	if at < 0 || links[at].Agent {
+		return
+	}
+	links[at].Agent = true
+	s.st.PutUserState(user, "links", links)
+}
+
+// agentRuns collects the user's agent work across their spaces, ordered.
+func (s *Server) agentRuns(v *store.View, user string) ([]agentRun, error) {
+	agentLinks := map[string]bool{}
+	for _, l := range s.userLinks(user) {
+		agentLinks[l.Name] = l.Agent
+	}
+	handed := s.handed(user)
+	today := s.today()
+	var runs []core.AgentRun
+	states := map[string]*core.State{}
+	isHanded := map[string]bool{}
+	for _, sp := range v.Spaces() {
+		st, err := v.State(sp.ID)
+		if err != nil {
+			return nil, err
+		}
+		items, err := v.Items(sp.ID, func(it *core.Item) bool {
+			return agentLinks[handed[it.ID]] || core.AgentOf(it.Source) != "" && it.Source.By == user
+		})
+		if err != nil {
+			return nil, err
+		}
+		for _, it := range items {
+			thread, err := v.Comments(sp.ID, it.ID)
+			if err != nil {
+				return nil, err
+			}
+			link := ""
+			if agentLinks[handed[it.ID]] {
+				link = handed[it.ID]
+			}
+			if run, ok := core.AgentState(it, thread, link); ok {
+				runs = append(runs, run)
+				states[it.ID], isHanded[it.ID] = st, link != ""
+			}
+		}
+	}
+	core.SortAgentRuns(runs)
+	out := []agentRun{}
+	for _, r := range runs {
+		out = append(out, agentRun{Brief: brief(states[r.Item.ID], r.Item, today, nil), Agent: r.Agent, Status: r.Status,
+			Line: r.Line, At: r.At, Since: r.Since, Handed: isHanded[r.Item.ID]})
+	}
+	return out, nil
+}
+
+// agents lists the acting user's agent work.
+//
+//	GET /agents → {runs: [...], waiting: n}   waiting: how many need the user
+func (s *Server) agents(w http.ResponseWriter, r *http.Request, a actor) error {
+	v, err := s.st.View(a.user)
+	if err != nil {
+		return err
+	}
+	runs, err := s.agentRuns(v, a.user)
+	if err != nil {
+		return err
+	}
+	waiting := 0
+	for _, run := range runs {
+		if run.Status == core.AgentNeedsYou || run.Status == core.AgentFailed {
+			waiting++
+		}
+	}
+	return reply(w, map[string]any{"runs": runs, "waiting": waiting})
+}

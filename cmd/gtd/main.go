@@ -35,7 +35,11 @@ const usage = `usage: gtd [-data dir] [-user id] [-key pubkey-file] <command>
   ops tail [-space id] [-n 20]              show the last ops of a space
   export [-space id]... [-from snapshot] <dir>
   import -restore <dir>                     rebuild an empty data dir from a full export
-  token add [-label text] | list | rm <id>  your own capture-only API tokens (add prints the token once)
+  token add [-label text] [-mcp] | list | rm <id>
+                                            your own API tokens: capture-only, or with -mcp for an assistant
+                                            (add prints the token once)
+  agent -url <server> -code-file <f> [-state dir] [-timeout 30m] [-every 1m] [-once] [-- command...]
+                                            work on actions handed over to a link (default command: claude -p)
   capture-mail [-server url] [-token-file f]
                                             capture one mail message from stdin (token from the file or $GTD_TOKEN)
   calibrate [-space id]                     similarity score distributions and cluster statistics
@@ -88,6 +92,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	if args[0] == "capture-mail" {
 		// It talks to a server with a token: no data directory, no SSH key.
 		return cmdCaptureMail(args[1:], stdin, stdout)
+	}
+	if args[0] == "agent" {
+		// It talks to a server with a link's code, from anywhere.
+		return cmdAgent(args[1:], stdout, stderr)
 	}
 	if g.data == "" {
 		return errors.New("no data directory: set -data or GTD_DATA")
