@@ -722,10 +722,12 @@ class Note extends View {
         ${this.related('item.dependents', it.dependents)}
         ${this.related('item.supports', it.supports)}
         ${this.related('item.backlinks', it.backlinks)}
+        ${this.related('item.links_to', it.links_to || [])}
         ${it.related.length ? html`<div class="related"><label>${t('item.related')}</label>
           ${it.related.map((x) => html`<a class="chip link" data-state=${x.state} href=${'i/' + x.id}
             title=${`${x.space_name} · ${Math.round(x.score * 100)}%`}>${x.title}</a>`)}</div>` : nothing}
-        ${it.related_state === 'building' || it.related_state === 'offline' ? html`<small>${t('ai.note.' + it.related_state)}</small>` : nothing}
+        ${it.kind !== 'note' && (it.related_state === 'building' || it.related_state === 'offline') ? html`<small>${t('ai.note.' + it.related_state)}</small>` : nothing}
+        ${this.editing ? nothing : html`<gtd-note-extras .item=${it}></gtd-note-extras>`}
 
         <gtd-nudge .item=${it}></gtd-nudge>
         <section class="thread">

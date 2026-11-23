@@ -80,6 +80,9 @@ type Server struct {
 	// Embed answers similarity questions. It may be nil: then everything
 	// works without similarity and says so.
 	Embed *embed.Service
+	// notesCache holds per user what the notes' structure pages work out
+	// (notes_struct.go): in memory only.
+	notesCache notesCache
 }
 
 // actor is who a request acts as.

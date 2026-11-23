@@ -446,7 +446,7 @@ you never see it again.
 ## Similarity
 
 On the **Notes** list, **≈ Similar** on a note shows the notes most like it, nearest
-first. A note's own page lists them under "Related".
+first. A note's own page lists them under "Related notes".
 
 If the server has an embedding model configured, gtd compares items by meaning, in
 German and English alike, and only ever within the spaces you are a member of.
@@ -464,6 +464,35 @@ German and English alike, and only ever within the spaces you are a member of.
 
 A new capture is compared a second or two after you made it. If you clarify it
 faster than that, you get no suggestions for it.
+
+## Bringing order into many notes
+
+Three pages open from the top of the **Notes** list. None of them changes a note
+until you press a button, and all of them work without a language model.
+
+- **Map** shows your notes as dots, placed by what they are about. Dots of one colour
+  are a cluster, named by the words its titles share. Point at a dot to see its
+  title, click to open it; tap a cluster in the legend to list its notes. On a phone
+  you get the clusters as lists. The map needs the similarity index. It shows the
+  two strongest differences among your notes: take closeness as a hint.
+- **Suggest links** walks the notes in which a link could be made: a note names
+  another note's title, or still has a link from before the import. Tick what is
+  right and press **Link these**, or **Link all on this note**, or **Skip**.
+- **Thin notes** lists what has little in it and says why: empty, only the title,
+  only links, a copy of an older note, fewer than 12 words. Only notes with nothing
+  at all are ticked from the start. Notes with task lines, a thread, files, a link
+  from elsewhere or a place in a project are marked. **Archive** or **Trash** the
+  ticked ones (Undo is in the message), or **Keep** a note so it is not listed again.
+
+A note's own page shows **Related notes**: up to eight notes close in meaning, each
+with a **Link** button that adds it under "See also" at the end of the text. Three
+dots say how close: three means it says nearly the same. Below, **n links
+suggested** lists the links that could be made in this note.
+
+With a model set up, **Propose a structure** on a note asks it for headings and
+lists. You see the note as it is and the proposal side by side. gtd checks that every
+sentence is still there and nothing was added; a proposal that fails is discarded.
+**Use this structure** replaces the text; the original capture stays as it was.
 
 ## Settings
 

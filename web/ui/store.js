@@ -171,6 +171,25 @@ export const store = {
   areas: () => get('/areas'),
   notes: (params) => get('/notes' + query(params)),
   ideas: () => get('/ideas'),
+  // Structure for notes (notestruct.js): everything is worked out by the server.
+  notesMap: (archived) => get('/notes/map' + query({ archived: archived ? '1' : '' })),
+  nameGroups: (archived) => post('/notes/map/names' + query({ archived: archived ? '1' : '' })),
+  linksPass: () => get('/notes/links'),
+  noteLinks: (id) => get(`/items/${encodeURIComponent(id)}/links`),
+  async acceptLinks(id, targets) {
+    const res = await post(`/items/${encodeURIComponent(id)}/links`, { targets });
+    changed(res);
+    return res;
+  },
+  async seeAlso(id, to) {
+    const res = await post(`/items/${encodeURIComponent(id)}/seealso`, { to });
+    changed(res);
+    return res;
+  },
+  proposeStructure: (id) => post(`/items/${encodeURIComponent(id)}/structure`),
+  thinNotes: () => get('/notes/thin'),
+  keepThin: (id, keep) => put('/notes/thin/keep', { id, keep }),
+  forgetKept: () => request('DELETE', '/notes/thin/keep'),
   help: () => get('/help'),
   search: (q, opts = {}) => get('/search' + query({ q, ...opts })),
   pick: (q) => get('/pick' + query({ q })),

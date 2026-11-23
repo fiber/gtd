@@ -137,6 +137,24 @@ before a note was marked stay in its history. Keep passwords and the like in a
 password manager. Each user has their own PIN; in a shared space a confidential
 note opens for every member with theirs.
 
+### Structure for notes
+
+Four things on the Notes page and on a note help with a large pile of notes, none of
+them needs a language model, and none changes anything until you say so:
+
+- **Related notes** on a note's page: the notes nearest in meaning, with a one-tap
+  **Link** that adds them under "See also". Needs the similarity index (`embed:`).
+- **Suggest links**: where a note names another note's title, or still carries a
+  `[[wiki link]]` or a Markdown link to a file from before an import, gtd offers to
+  make it a real link. Accept one by one on the note, or note by note on the page.
+- **Map**: your notes placed by what they are about and grouped into clusters. Up to
+  2,000 notes; drawn on the server from the index's vectors. It shows the two
+  strongest differences among your notes, so read it as a hint, not a measurement.
+- **Thin notes**: notes that are empty, only repeat their title, hold only links, are
+  copies of an older note or have fewer than 12 words; and, apart, notes that say
+  nearly the same as another. Tick, then Archive or Trash, with Undo. **Keep** takes a
+  note off the list for good.
+
 ### AI (optional)
 
 gtd asks a language model only when someone presses an AI button, and only with the
@@ -170,6 +188,13 @@ or ignore. The buttons:
 - **Ask** on the Notes page: a question answered from your own notes, with the notes
   it rests on. It needs the similarity index (`embed:`); only the passages of the
   nearest notes are sent, and only from spaces that allow the model.
+- **Propose a structure** on a note: headings and lists for a wall of text, shown
+  beside the note as it is. The server checks the proposal before you see it: every
+  sentence must still be there in its own words and nothing may be added but
+  headings; otherwise it is discarded and you are told. A short summary on top is
+  marked as the model's and can be left out.
+- **Name the clusters** on the Notes map: short names for the groups, from note
+  titles only. Without it the groups are named by the words their titles share.
 
 The config is the same as nuro's: one provider and one key per server.
 
