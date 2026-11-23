@@ -130,6 +130,7 @@ func (s *Server) initApp() {
 	m.HandleFunc("POST /api/v1/render", s.user(s.render))
 	m.HandleFunc("GET /api/v1/pick", s.user(s.pick))
 	m.HandleFunc("GET /api/v1/inbox", s.user(s.inbox))
+	m.HandleFunc("POST /api/v1/inbox/suggest", s.user(s.suggestInbox))
 	m.HandleFunc("POST /api/v1/notifications/{seq}/dismiss", s.user(s.dismiss))
 	m.HandleFunc("GET /api/v1/engage", s.user(s.engage))
 	m.HandleFunc("POST /api/v1/engage/suggest", s.user(s.suggestLabels))
@@ -860,7 +861,9 @@ func (s *Server) inbox(w http.ResponseWriter, r *http.Request, a actor) error {
 		}
 		notes = append(notes, nt)
 	}
-	return reply(w, map[string]any{"captures": briefs(st, caps, s.today(), nil), "notifications": notes})
+	// Which captures have the model's proposals waiting (the fast lane, ai_inbox.go).
+	ready, unasked := s.inboxReady(v, a.user, caps)
+	return reply(w, map[string]any{"captures": briefs(st, caps, s.today(), nil), "notifications": notes, "proposed": ready, "unasked": unasked, "reading": s.reading(a.user)})
 }
 
 func (s *Server) dismiss(w http.ResponseWriter, r *http.Request, a actor) error {
@@ -1456,6 +1459,9 @@ func (s *Server) wizardStart(w http.ResponseWriter, r *http.Request, a actor) er
 				ws.space, ws.clarify.Values["space"] = hint, hint
 			}
 		}
+		// What the model proposed when the whole inbox was read (the fast
+		// lane): offered at the fields from the start, chosen by no one yet.
+		ws.proposed = s.storedProposal(a.user, it, ws.space)
 		// Top-3 similar items (a duplicate above the threshold) and the three
 		// nearest projects, if the capture has been embedded by now.
 		sim := s.Embed.SimilarTo(v, it, 3, func(x *core.Item) bool { return x.Kind != core.KindCapture })

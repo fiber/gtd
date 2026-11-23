@@ -1,25 +1,64 @@
 // Inbox: captures (oldest first) and "From others" (SPEC §5.1).
 import { store } from './store.js';
 import { t, fmtTime } from './i18n.js';
-import { View, html, nothing, row } from './widgets.js';
+import { View, html, nothing, row, toast } from './widgets.js';
 
 class Inbox extends View {
   static properties = { data: { state: true } };
 
+  // While the model reads the inbox (the server says so, whoever pressed
+  // and on whichever device), the page looks again every few seconds: the
+  // rows get their mark as answers arrive.
   async reload() {
     this.data = await this.run(() => store.inbox());
+    this.watch();
+  }
+
+  watch() {
+    clearTimeout(this._poll);
+    if (this.data?.reading && this.isConnected) this._poll = setTimeout(() => this.reload(), 2500);
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    clearTimeout(this._poll);
+  }
+
+  // AI, on request: the model reads the captures that have no proposals
+  // yet. The page stays usable meanwhile. Nothing is clarified: each panel
+  // in Clarify then opens with proposals.
+  async suggestAll() {
+    if (this.data.reading) return;
+    this.data = { ...this.data, reading: true };
+    this.watch();
+    const res = await this.run(() => store.suggestInbox());
+    // The inbox page on screen by now (this one, or a later one) shows the result.
+    document.querySelector('gtd-inbox')?.reload();
+    if (!res) return;
+    const said = [t(res.done ? 'inbox.suggested' : 'inbox.suggested_none', { n: res.done })];
+    if (res.skipped) said.push(t('inbox.suggest_skipped', { n: res.skipped }));
+    if (res.failed) said.push(t('inbox.suggest_failed', { n: res.failed }));
+    if (res.left) said.push(t('inbox.suggest_left', { n: res.left }));
+    toast(said.join(' '));
   }
 
   render() {
     const d = this.data;
     if (!d) return nothing;
+    const ready = d.proposed || [];
+    const spark = html`<span class="chip spark" title=${t('inbox.proposed_hint')}>✦</span>`;
     return html`
       <header class="bar">
         <h1>${t('nav.inbox')}</h1>
-        ${d.captures.length ? html`<a class="button primary" href="clarify">${t('inbox.process', { n: d.captures.length })}</a>` : nothing}
+        <span class="buttons">
+          ${store.me.ai?.on && (d.unasked || d.reading) ? html`<button ?disabled=${d.reading}
+            title=${t('inbox.suggest_hint', { model: store.me.ai.name })} @click=${() => this.suggestAll()}>
+            ${d.reading ? t('inbox.suggesting', { n: ready.length, total: d.captures.length }) : '✦ ' + t('inbox.suggest_all', { n: d.unasked })}</button>` : nothing}
+          ${d.captures.length ? html`<a class="button primary" href="clarify">${t('inbox.process', { n: d.captures.length })}</a>` : nothing}
+        </span>
       </header>
       <h2>${t('inbox.captures')}</h2>
-      ${d.captures.length ? d.captures.map((c) => row(c)) : html`<p class="empty">${t('inbox.zero')}</p>`}
+      ${d.captures.length ? d.captures.map((c) => row(c, { actions: ready.includes(c.id) ? spark : null })) : html`<p class="empty">${t('inbox.zero')}</p>`}
       <h2>${t('inbox.from_others')}</h2>
       ${d.notifications.length ? d.notifications.map((n) => html`
         <div class="row">
