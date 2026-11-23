@@ -26,7 +26,7 @@ const NAV = [
 class App extends LitElement {
   static properties = {
     path: { state: true }, ready: { state: true }, inbox: { state: true },
-    toastMsg: { state: true }, prompt: { state: true }, menu: { state: true }, zen: { state: true }, theme: { state: true }, private: { state: true },
+    toastMsg: { state: true }, prompt: { state: true }, menu: { state: true }, zen: { state: true }, theme: { state: true }, private: { state: true }, quick: { state: true },
   };
 
   createRenderRoot() { return this; }
@@ -89,7 +89,50 @@ class App extends LitElement {
     go(path + a.search);
   }
 
+  // Quick capture: a box over whatever is on screen. What was there stays as
+  // it is, a half-typed field included, and gets the focus back.
+  openQuick() {
+    if (this.quick) return;
+    this._before = document.activeElement;
+    this.quick = { text: '', busy: false };
+    this.updateComplete.then(() => this.querySelector('.quick textarea')?.focus());
+  }
+
+  closeQuick() {
+    this.quick = null;
+    const el = this._before;
+    this._before = null;
+    this.updateComplete.then(() => { if (el?.isConnected) el.focus(); });
+  }
+
+  async saveQuick() {
+    const q = this.quick;
+    if (!q || q.busy || !q.text.trim()) return;
+    q.busy = true;
+    try {
+      await store.capture(q.text);
+      this.closeQuick();
+      toast(t('capture.done'));
+    } catch (e) {
+      q.busy = false;
+      toast(t(e.message), true);
+    }
+  }
+
+  onQuickKey(e) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.closeQuick(); }
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); this.saveQuick(); }
+  }
+
   onKey(e) {
+    // Ctrl+N, on every page and also while typing: quick capture. Browsers
+    // on Windows and Linux keep Ctrl+N for "new window", so Alt+N does the
+    // same there.
+    if (store.me && e.code === 'KeyN' && !e.metaKey && !e.shiftKey && e.ctrlKey !== e.altKey) {
+      e.preventDefault();
+      this.openQuick();
+      return;
+    }
     if (e.metaKey || e.ctrlKey || e.altKey || !store.me) return;
     const el = e.target;
     if (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) {
@@ -239,6 +282,19 @@ class App extends LitElement {
       <main>${this.view()}</main>
       ${this.toastMsg ? html`<div class="toast ${this.toastMsg.isError ? 'error' : ''}" role="status">${this.toastMsg.message}
         ${this.toastMsg.action ? html`<button @click=${() => this.toastAction()}>${this.toastMsg.action.label}</button>` : nothing}</div>` : nothing}
+      ${this.quick ? html`
+        <div class="overlay" @click=${(e) => { if (e.target === e.currentTarget) this.closeQuick(); }}>
+          <form class="dialog quick" @submit=${(e) => { e.preventDefault(); this.saveQuick(); }}>
+            <h2>${t('quick.title')}</h2>
+            <textarea rows="3" placeholder=${t('capture.placeholder')} .value=${this.quick.text}
+              @input=${(e) => { this.quick.text = e.target.value; }} @keydown=${(e) => this.onQuickKey(e)}></textarea>
+            <div class="buttons">
+              <button class="primary" type="submit">${t('quick.save')}</button>
+              <button type="button" class="link" @click=${() => this.closeQuick()}>${t('action.cancel')}</button>
+              <small>${t('quick.hint')}</small>
+            </div>
+          </form>
+        </div>` : nothing}
       ${this.prompt ? html`
         <div class="overlay">
           <form class="dialog" @submit=${(e) => { e.preventDefault(); this.answerPrompt('add'); }}>

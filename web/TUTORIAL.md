@@ -143,7 +143,7 @@ because it repeats. It ignores the three questions above.
 
 The tabs **Waiting for** and **Due and targets** are for a quick look, not for working.
 
-Keys: `c` capture, `e` Engage, `n` new note, `/` search, `j`/`k` move, `x` done,
+Keys: `Ctrl+N` (or `Alt+N`) quick capture from any page without leaving it, `c` capture, `e` Engage, `n` new note, `/` search, `j`/`k` move, `x` done,
 `f` full screen, and number keys to answer a wizard question.
 
 ## Minutes and call notes
