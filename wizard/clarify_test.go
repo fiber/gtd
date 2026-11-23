@@ -238,7 +238,7 @@ func TestClarifyPanel(t *testing.T) {
 		live          string // the fields other fields depend on
 		titleRequired bool
 	}{
-		{"as it opens: an action", nil, "kind title " + action + " body", "apply done trash", "field.action", "kind who", true},
+		{"as it opens: an action", nil, "kind title " + action + " body", "apply done trash", "field.single_action", "kind who", true},
 		{"someday", []string{"kind", "someday"}, "kind title defer_until body", "apply trash", "field.title", "kind", true},
 		{"reference", []string{"kind", "reference"}, "kind title project new_project area template body", "apply trash", "field.title", "kind", true},
 		{"a new project", []string{"kind", "project"}, "kind project title action parent project_target " + action + " body followup followup_target",
@@ -248,8 +248,8 @@ func TestClarifyPanel(t *testing.T) {
 		{"a project that is not one: a new project", []string{"kind", "project", "project", "pdone"},
 			"kind project title action parent project_target " + action + " body followup followup_target", "apply done add trash", "field.outcome", "kind project who", true},
 		{"waiting for someone", []string{"who", "person"}, "kind title area who waiting_on context time energy defer_until target due body",
-			"apply done trash", "field.action", "kind who", true},
-		{"a kind that is not one: an action", []string{"kind", "wish"}, "kind title " + action + " body", "apply done trash", "field.action", "kind who", true},
+			"apply done trash", "field.single_action", "kind who", true},
+		{"a kind that is not one: an action", []string{"kind", "wish"}, "kind title " + action + " body", "apply done trash", "field.single_action", "kind who", true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			cl, ops, done, err := start.Next(env, in(ChoiceChange, append([]string{"title", "typed so far"}, c.values...)...), w.newID)

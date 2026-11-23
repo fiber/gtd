@@ -137,7 +137,9 @@ func (c Clarify) Step(env Env) Step {
 	add(Field{Key: "kind", Type: "chips", Label: "field.kind", Value: kind, Options: kinds, Live: true})
 	title := Field{Key: "title", Type: "text", Label: "field.title", Value: v["title"], Required: true}
 	if kind == "action" {
-		title.Label, title.Hint = "field.action", "hint.action"
+		// A single action is just "the action". "Next action" is said only
+		// where there is a project it is the next step of.
+		title.Label, title.Hint = "field.single_action", "hint.action"
 	}
 	if kind == "project" {
 		projects := refOptions("option.new_project", env.Projects)
