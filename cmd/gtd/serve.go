@@ -169,6 +169,7 @@ func serve(g globals, stdout, stderr io.Writer) error {
 	{
 		app.Kick = make(chan struct{}, 1)
 		go app.WatchLinks(ctx)
+		go app.WatchCalendars(ctx) // the users' calendar feeds, read every quarter of an hour
 		go func() {
 			tick := time.NewTicker(time.Minute)
 			defer tick.Stop()

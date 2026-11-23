@@ -114,7 +114,7 @@ func TestMCPDoor(t *testing.T) {
 		}
 		return strings.Join(got, " ")
 	}
-	if got, want := names(full), "capture comment report list_inbox list_next_actions list_waiting_for list_projects get_item get_project search list_notes add_note list_agent_work"; got != want {
+	if got, want := names(full), "capture comment report list_inbox list_next_actions list_waiting_for list_projects get_item get_project search list_notes add_note list_events list_agent_work"; got != want {
 		t.Errorf("tools of an mcp token: %s", got)
 	}
 	// A capture-only token drops follow-ups and reads nothing.

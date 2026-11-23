@@ -153,6 +153,10 @@ Changes on an action's page are stored as you make them.
 - When you complete a project's last open action, gtd asks for the next one. A
   project without a next action is stuck, and stuck projects are flagged everywhere.
 
+If you subscribed to a calendar (Settings › Calendars), **Today** starts with the
+day's appointments: what is fixed, before what is due. gtd only shows them; you keep
+your calendar where it is.
+
 **Today** is the short list to look at first in the morning: what is due or has its
 target today (or is overdue), and what came back today because you deferred it or
 because it repeats. It ignores the three questions above.

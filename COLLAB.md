@@ -129,7 +129,7 @@ Built (2026-11-23), `mcp/` and `web/mcp.go`:
   The other scopes of §6 do not exist, so tools are not filtered further.
 - Tools as above, with these differences: `list_next_actions` also takes `time`,
   `energy` and `all` (one action per project otherwise); added are `list_inbox`,
-  `list_projects`, `report`, `list_agent_work`, and (by the owner's decision of 2026-11-23) `list_notes` and `add_note`, which creates a note and nothing else; `capture` takes a `space` to
+  `list_projects`, `report`, `list_agent_work`, and (by the owner's decision of 2026-11-23) `list_notes` and `add_note`, which creates a note and nothing else, and `list_events`, which reads the appointments of the user's calendar feeds; `capture` takes a `space` to
   propose at Clarify; **`propose_actions` is not built**, because proposals on
   comments (§5) are not built either.
 - Writes carry `via: mcp`; captures are `ai_generated: true`. A comment may name the

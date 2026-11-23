@@ -674,3 +674,21 @@ h2.agent-group.s-needs_you .count, h2.agent-group.s-failed .count { background: 
 .item.locked .locked-title { font-size: 1.6rem; letter-spacing: -.03em; margin: 8px 0 14px; }
 .notice.unlock { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .notice.unlock input { width: 9em; }
+/* The day's appointments (Engage › Today): what is fixed, above what the lists ask for */
+.day { margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--r-m); background: var(--surface); }
+.day h2 { margin: 0 0 6px; font-size: .78rem; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.day ul { list-style: none; margin: 0; padding: 0; }
+.day li { display: grid; grid-template-columns: 10.5em minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; padding: 3px 0; }
+.day li + li { border-top: 1px solid var(--line); }
+.day .when { font-variant-numeric: tabular-nums; font-weight: 650; white-space: nowrap; }
+.day .what { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; min-width: 0; }
+.day .what .title { font-weight: 620; overflow-wrap: anywhere; }
+.day .place, .day .veiled { color: var(--muted); font-size: .9rem; }
+.day li.past { opacity: .5; }
+.day li.now .when { color: var(--accent-strong); }
+.day .tomorrow, .day .none, .day .stale { margin: 6px 0 0; color: var(--muted); font-size: .88rem; }
+.day .tomorrow label { display: inline; margin-right: 6px; font-weight: 700; }
+.day .stale { color: var(--warn); }
+.calendar-feed .meta small { flex-basis: 100%; }
+.calendar-feed .meta small.error { color: var(--warn); }
+@media (max-width: 560px) { .day li { grid-template-columns: minmax(0, 1fr) auto; } .day li .when { grid-column: 1 / -1; font-size: .86rem; } }
