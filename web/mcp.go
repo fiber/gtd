@@ -94,7 +94,9 @@ func (s *Server) mcpServe(w http.ResponseWriter, r *http.Request) {
 }
 
 const mcpInstructions = `This is the user's GTD system (Getting Things Done): an inbox, next actions, projects, things they wait for, and notes.
-You act with the user's token. You can read, capture into their inbox and comment on items. You cannot change, complete, move or delete anything: the user decides what becomes of what you write.
+You act with the user's token. You can read, capture into their inbox, comment on items and, when asked for one, add a note. You cannot change, complete, move or delete anything: the user decides what becomes of what you write.
+- A text the user asks you to write for them (a summary, minutes, a write-up): "add_note". A thing to do is never a note.
+- Notes are records of their day. "list_notes", "search" and "get_item" say when a note was written: say how old your source is, and do not present an old plan as open.
 - Something the user should do, decide or remember later: "capture" it, one thing per capture, in the user's language.
 - If you are an agent working on a task for the user, tell them where it stands with "report": when you start, when you need an answer from them (status needs_you, with the question), and when you are done or failed. Use the same agent name and session for the whole task. The answer to a report lists what the user wrote back.
 - Read before you ask: "list_next_actions", "list_projects", "search" and "get_item" show what the user already has.`
@@ -573,6 +575,107 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 					out["hits"], out["more"] = hits[:limit], len(hits)-limit
 				}
 				return out, nil
+			},
+		},
+		{
+			Name:        "list_notes",
+			Description: "The user's notes, newest first: reference material, meeting notes, texts. Narrow them by words in title or text, by state (unsorted, filed, archived) or by project. Each says when it was written: a note is a record of its day. Read one with get_item.",
+			Schema: schema(`"query":{"type":"string","description":"Words that must occur."},` +
+				`"state":{"type":"string","enum":["unsorted","filed","archived"],"description":"Only notes in this state. Without it, archived notes are left out."},` +
+				`"project":{"type":"string","description":"Only notes filed in this project (its id)."},` + propSpace + `,` + propLimit),
+			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var in struct {
+					Query   string `json:"query"`
+					State   string `json:"state"`
+					Project string `json:"project"`
+					Space   string `json:"space"`
+					Limit   int    `json:"limit"`
+				}
+				if err := mcp.Args(raw, &in); err != nil {
+					return nil, err
+				}
+				q := url.Values{}
+				for k, v := range map[string]string{"q": in.Query, "state": in.State, "project": in.Project} {
+					if v != "" {
+						q.Set(k, v)
+					}
+				}
+				var res struct {
+					Notes []Brief `json:"notes"`
+				}
+				if err := s.asUser(ctx, user, "GET", "/api/v1/notes?"+q.Encode(), nil, &res); err != nil {
+					return nil, err
+				}
+				type note struct {
+					ID      string `json:"id"`
+					State   string `json:"state"`
+					Title   string `json:"title"`
+					Space   string `json:"space"`
+					Project string `json:"project,omitempty"`
+					Written string `json:"written"`
+					Excerpt string `json:"excerpt,omitempty"`
+				}
+				notes := []note{}
+				for _, b := range res.Notes {
+					if in.Space != "" && b.Space != in.Space || in.State == "" && b.State == core.StArchived {
+						continue
+					}
+					notes = append(notes, note{b.ID, b.State, b.Title, b.Space, b.ProjectTitle, b.Created.Format(time.DateOnly), b.Excerpt})
+				}
+				out := map[string]any{"notes": notes}
+				if limit := mcpLimit(in.Limit); len(notes) > limit {
+					out["notes"], out["more"] = notes[:limit], len(notes)-limit
+				}
+				return out, nil
+			},
+		},
+		{
+			Name:        "add_note",
+			Description: "Write a note into the user's notes when they ask you for one: a summary, a write-up, minutes, a draft. It is stored as an unsorted note (or filed, if you name a project), marked as written by an assistant; the user files, edits or trashes it. Do not use it for things to do: those are captures. You cannot change or replace a note afterwards; add to its thread with comment.",
+			Schema: schema(`"title":{"type":"string","description":"The note's title, one line."},`+
+				`"text":{"type":"string","description":"The note's text, in Markdown."},`+
+				`"project":{"type":"string","description":"File it in this project (its id, in the same space)."},`+
+				`"space":{"type":"string","description":"The space it belongs to (its id). Without it, the user's own space."}`, "title", "text"),
+			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var in struct {
+					Title   string `json:"title"`
+					Text    string `json:"text"`
+					Project string `json:"project"`
+					Space   string `json:"space"`
+				}
+				if err := mcp.Args(raw, &in); err != nil {
+					return nil, err
+				}
+				text, err := mcpText("add_note", in.Text)
+				if err != nil {
+					return nil, err
+				}
+				title := strings.Join(strings.Fields(in.Title), " ")
+				if title == "" || len([]rune(title)) > 200 {
+					return nil, fmt.Errorf("%w: add_note needs a title of up to 200 characters", mcp.ErrArgs)
+				}
+				space := in.Space
+				if space == "" {
+					space = user
+				}
+				// A note, and nothing but a note: kind and state are set here,
+				// whatever the assistant sent. The space and the project are
+				// checked for the user as for any op of theirs.
+				note := map[string]any{"kind": core.KindNote, "state": core.StUnsorted, "title": title, "body": text, "generated": true}
+				if in.Project != "" {
+					note["state"], note["project"] = core.StFiled, in.Project
+				}
+				var res struct {
+					Ops []core.Op `json:"ops"`
+				}
+				if err := s.asUser(ctx, user, "POST", "/api/v1/ops", map[string]any{"space": space,
+					"ops": []map[string]any{{"type": core.OpCreate, "via": core.ViaMCP, "payload": note}}}, &res); err != nil {
+					return nil, err
+				}
+				if len(res.Ops) == 0 {
+					return nil, errors.New("the note was not stored")
+				}
+				return map[string]string{"added": "to the user's notes", "id": res.Ops[0].Item}, nil
 			},
 		},
 		{

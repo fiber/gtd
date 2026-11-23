@@ -207,13 +207,16 @@ session), and an assistant gets in with a token you make for it: Settings › To
 "An assistant or agent (MCP)", or `gtd token add -mcp -label claude`.
 
 What such a token can do: read what you can read (inbox, next actions, waiting for,
-projects, an item with its thread, search), **capture** into your inbox, and
-**comment** on an item. It cannot change, complete, move or delete anything, and it
+projects, notes, an item with its thread, search), **capture** into your inbox,
+**comment** on an item, and **add a note** when you ask the assistant for one ("write
+up what we just worked out as a note in gtd"). Such a note is unsorted, or filed in
+the project you name, and marked "Written by an assistant". It cannot change,
+complete, move or delete anything, and it
 opens no other route of the server. A capture-only token works here too and gets
 the capture tool alone. Revoke a token in Settings and the assistant is out.
 
-Tools: `capture`, `comment`, `report`, `list_inbox`, `list_next_actions`,
-`list_waiting_for`, `list_projects`, `get_item`, `get_project`, `search`,
+Tools: `capture`, `comment`, `report`, `add_note`, `list_inbox`, `list_next_actions`,
+`list_waiting_for`, `list_projects`, `list_notes`, `get_item`, `get_project`, `search`,
 `list_agent_work`.
 
 Connect Claude Code (the form `claude mcp add --help` of version 2.1.330 shows; the

@@ -667,3 +667,4 @@ h2.agent-group.s-needs_you .count, h2.agent-group.s-failed .count { background: 
 .chip.agent { --c: var(--accent); }
 .chip.agent-status[data-status=needs_you], .chip.agent-status[data-status=failed] { background: var(--accent); color: var(--on-accent); }
 .chip.agent-status[data-status=done] { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+.chip.generated { background: var(--accent-soft); color: var(--accent-strong); }

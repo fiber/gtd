@@ -114,7 +114,7 @@ func TestMCPDoor(t *testing.T) {
 		}
 		return strings.Join(got, " ")
 	}
-	if got, want := names(full), "capture comment report list_inbox list_next_actions list_waiting_for list_projects get_item get_project search list_agent_work"; got != want {
+	if got, want := names(full), "capture comment report list_inbox list_next_actions list_waiting_for list_projects get_item get_project search list_notes add_note list_agent_work"; got != want {
 		t.Errorf("tools of an mcp token: %s", got)
 	}
 	// A capture-only token drops follow-ups and reads nothing.
@@ -331,5 +331,80 @@ func TestMCPRateLimit(t *testing.T) {
 	now = now.Add(time.Minute)
 	if status, _ := m.post("ping", nil); status != 200 {
 		t.Errorf("the next minute: %d", status)
+	}
+}
+
+// TestMCPNotes: an assistant can read the user's notes and add one when
+// asked: always a note, never anything else, and only where the user may
+// write.
+func TestMCPNotes(t *testing.T) {
+	s := newSite(t)
+	robin, jo := s.login("robin"), s.login("jo")
+	m := s.mcp("robin", store.ScopeMCP)
+	project := robin.create("robin", map[string]any{"kind": "project", "title": "Move the office"})
+	old := robin.create("robin", map[string]any{"kind": "note", "title": "Old plan", "body": "The valve plan of last year."})
+	var o ItemView
+	robin.ok("GET", "/api/v1/items/"+old, nil, &o)
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "transition", "item": old, "base_rev": o.Rev,
+		"changes": []map[string]any{{"field": "state", "new": "archived"}}}}}, nil)
+	robin.create("robin", map[string]any{"kind": "note", "title": "Plumber call", "body": "He said the valve is from 1987."})
+	jo.create("jo", map[string]any{"kind": "note", "title": "Jo's own", "body": "valve secrets"})
+
+	out := m.ok("add_note", map[string]any{"title": "  Summary of\nthe move ", "text": "## Where we stand\n\n- boxes ordered"})
+	var iv ItemView
+	robin.ok("GET", "/api/v1/items/"+out["id"].(string), nil, &iv)
+	if iv.Kind != core.KindNote || iv.State != core.StUnsorted || iv.Space != "robin" || iv.Title != "Summary of the move" ||
+		iv.Body != "## Where we stand\n\n- boxes ordered" || !iv.Generated || iv.UpdatedBy != "robin" {
+		t.Errorf("the note: %+v", iv.Item)
+	}
+	filed := m.ok("add_note", map[string]any{"title": "Minutes", "text": "We agreed on Friday.", "project": project})
+	robin.ok("GET", "/api/v1/items/"+filed["id"].(string), nil, &iv)
+	if iv.State != core.StFiled || iv.Project != project {
+		t.Errorf("the filed note: %s %s", iv.State, iv.Project)
+	}
+	team := m.ok("add_note", map[string]any{"title": "For the team", "text": "x", "space": "net"})
+	robin.ok("GET", "/api/v1/items/"+team["id"].(string), nil, &iv)
+	if iv.Space != "net" {
+		t.Errorf("the team's note is in %q", iv.Space)
+	}
+	for name, args := range map[string]map[string]any{
+		"no title":         {"title": " ", "text": "x"},
+		"no text":          {"title": "x", "text": ""},
+		"another kind":     {"title": "x", "text": "x", "kind": "action"},
+		"a state":          {"title": "x", "text": "x", "state": "archived"},
+		"a very long text": {"title": "x", "text": strings.Repeat("x", mcpMaxText+1)},
+	} {
+		if _, _, _, code := m.call("add_note", args); code != -32602 {
+			t.Errorf("add_note with %s: code %v", name, code)
+		}
+	}
+	if _, text, failed, _ := m.call("add_note", map[string]any{"title": "x", "text": "x", "space": "jo"}); !failed {
+		t.Errorf("a note into a space the user is not in: %s", text)
+	}
+	if _, text, failed, _ := m.call("add_note", map[string]any{"title": "x", "text": "x", "project": "nope"}); !failed {
+		t.Errorf("a note into a project that is not there: %s", text)
+	}
+
+	// list_notes: newest first, with the day written, without what was put away and without others' notes.
+	notes := m.ok("list_notes", map[string]any{})
+	if got := titles(notes, "notes"); got != "For the team | Minutes | Summary of the move | Plumber call" {
+		t.Errorf("list_notes: %s", got)
+	}
+	if first := notes["notes"].([]any)[0].(map[string]any); len(first["written"].(string)) != 10 {
+		t.Errorf("no day on a note: %v", first)
+	}
+	if got := titles(m.ok("list_notes", map[string]any{"query": "valve"}), "notes"); got != "Plumber call" {
+		t.Errorf("list_notes by words: %s", got)
+	}
+	if got := titles(m.ok("list_notes", map[string]any{"state": "archived"}), "notes"); got != "Old plan" {
+		t.Errorf("archived notes when asked for: %s (%s)", got, old)
+	}
+	if got := titles(m.ok("list_notes", map[string]any{"project": project}), "notes"); got != "Minutes" {
+		t.Errorf("a project's notes: %s", got)
+	}
+	// A capture-only token gets neither.
+	c := s.mcp("robin", store.ScopeCapture)
+	if _, _, _, code := c.call("add_note", map[string]any{"title": "x", "text": "x"}); code != -32602 {
+		t.Errorf("add_note with a capture token: code %v", code)
 	}
 }

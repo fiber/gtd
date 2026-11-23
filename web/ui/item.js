@@ -524,6 +524,7 @@ class Note extends View {
             <span class="chip">${t('kind.' + it.kind)}</span>${it.state === 'waiting' && it.waiting_on
               ? html`<a class="chip state s-waiting" href=${'people/' + encodeURIComponent(it.waiting_on)} title=${t('people.open', { name: it.waiting_on })}>${t('item.waiting_for', { name: it.waiting_on })}</a>` : stateChip(it.state)}
             <span class="chip">${it.space_name}</span>
+            ${it.generated ? html`<span class="chip generated" title=${t('item.generated_hint')}>✦ ${t('item.generated')}</span>` : nothing}
             ${it.deferred ? html`<span class="chip deferred">${t('item.deferred', { date: it.defer_until })}</span>` : nothing}
             ${it.rollup && it.state === 'active' && !it.rollup.alive ? html`<span class="chip stuck">${t('project.stuck')}</span>` : nothing}
           </span>
