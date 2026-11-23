@@ -15,17 +15,18 @@ import './item.js';
 import './board.js';
 import './admin.js';
 import './more.js';
+import './agents.js';
 import { newNote } from './notes.js';
 
 const NAV = [
   ['/', 'nav.capture', 'capture'], ['/inbox', 'nav.inbox', 'inbox'], ['/engage', 'nav.engage', 'engage'], ['/projects', 'nav.projects', 'projects'],
-  ['/notes', 'nav.notes', 'notes'], ['/review', 'nav.review', 'review'], ['/board', 'nav.board', 'board'], ['/search', 'nav.search', 'search'], ['/areas', 'nav.areas', 'areas'],
+  ['/notes', 'nav.notes', 'notes'], ['/agents', 'nav.agents', 'agents'], ['/review', 'nav.review', 'review'], ['/board', 'nav.board', 'board'], ['/search', 'nav.search', 'search'], ['/areas', 'nav.areas', 'areas'],
   ['/settings', 'nav.settings', 'settings'],
 ];
 
 class App extends LitElement {
   static properties = {
-    path: { state: true }, ready: { state: true }, inbox: { state: true },
+    path: { state: true }, ready: { state: true }, inbox: { state: true }, agentsWaiting: { state: true },
     toastMsg: { state: true }, prompt: { state: true }, menu: { state: true }, zen: { state: true }, theme: { state: true }, private: { state: true }, quick: { state: true },
   };
 
@@ -175,6 +176,7 @@ class App extends LitElement {
     try {
       const inbox = await store.inbox();
       this.inbox = inbox.captures.length + inbox.notifications.length;
+      this.agentsWaiting = (await store.agents()).waiting; // agents that need the user
     } catch { /* shown elsewhere */ }
   }
 
@@ -223,6 +225,7 @@ class App extends LitElement {
     if (p === '/sweep') return html`<gtd-sweep></gtd-sweep>`;
     if (p === '/help') return html`<gtd-help></gtd-help>`;
     if (p === '/board') return html`<gtd-board></gtd-board>`;
+    if (p === '/agents') return html`<gtd-agents></gtd-agents>`;
     if (p === '/areas') return html`<gtd-areas></gtd-areas>`;
     if (p === '/search') return html`<gtd-search></gtd-search>`;
     if (p === '/settings') return html`<gtd-settings></gtd-settings>`;
@@ -253,6 +256,7 @@ class App extends LitElement {
       <a href=${rel(href)} class="nav-item ${active(href) ? 'on' : ''}">
         ${icon[name]}<span class="text">${t(key)}</span>
         ${href === '/inbox' && this.inbox ? html`<span class="count">${this.inbox}</span>` : nothing}
+        ${href === '/agents' && this.agentsWaiting ? html`<span class="count">${this.agentsWaiting}</span>` : nothing}
       </a>`;
     return html`
       <nav>
