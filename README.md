@@ -2,7 +2,9 @@
 
 The agent brief for a self-hosted, multi-user GTD tool:
 - guided Capture → Clarify → Engage → Weekly Review
-- cross-area projects with subproject trees, dependencies and target dates
+- cross-area projects with subproject trees, dependencies and target dates; a project
+  can build on others, an action can count for several projects, and items can be in
+  several areas
 - notes with images and PDFs
 - similarity and clustering via embeddinggemma (in-process, or Ollama)
 - AI suggestions (local or, at home, a cloud model) and `@ai` in item threads

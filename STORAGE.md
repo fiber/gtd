@@ -137,7 +137,10 @@ silently picked.
   <dir>/users.json              users without secrets (no hashes, no tokens)
   <dir>/users/<user>/notifications.jsonl      the "From others" inbox
   <dir>/spaces/<space>/space.yaml
-  <dir>/spaces/<space>/items/<id>.md          frontmatter + body (SPEC §2)
+  <dir>/spaces/<space>/items/<id>.md          frontmatter + body (SPEC §2); every
+                                              item field is in the frontmatter, the
+                                              lists `more_areas`, `also_for` and
+                                              `builds_on` (SPEC §6.7) only when set
   <dir>/spaces/<space>/comments/<itemid>.jsonl
   <dir>/spaces/<space>/ops.jsonl
   <dir>/blobs/<aa>/<sha256>                   referenced blobs only

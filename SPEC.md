@@ -42,6 +42,9 @@ ai_generated: false                 # capture created by an AI/service
 area: 01JD…                         # item id of an area
 project: 01JD…                      # owning project (actions, notes)
 parent: 01JD…                       # parent project (projects only)
+more_areas: [01JD…]                 # further areas besides `area` (actions, projects, notes; §6.7)
+also_for: [01JD…]                   # actions: other projects it also counts for, besides `project` (§6.7)
+builds_on: [01JD…]                  # projects: the projects it builds on (§6.7)
 context: errands                    # actions only; canonical or personal key (D-06)
 owner: sven
 delegated_by: ""
@@ -363,11 +366,42 @@ A project is **alive** if it or any descendant project has an action in `next` o
 someone else ("stalled on Eric: X"). Otherwise it's **stuck**: a badge everywhere,
 and it's forced in Review.
 
+A project that is not alive but builds on a project that is active and alive by its
+own work (§6.7) is not stuck: it **rests** ("moves with X"), shown as a quiet chip
+wherever stuck would show, not listed as stuck in Review or its briefing, and not
+asked for a next action. Only direct foundations count.
+
 ### 6.4 Plan view and roll-ups
 Project tree, collapsible. Per node: done/total actions (incl. descendants), blocked
 count, waiting count, earliest open target, a slipping flag. Actions grouped by area,
 each showing owner, state, target and "waits for: X (owner)". Drag one action onto
 another sets `blocked_by`. Dragging a project onto another sets `parent`.
+
+### 6.7 Relations beside the tree
+Three lists on an item, all within its space; none of them reaches into another
+space, and moving an item to another space drops what does not move along.
+
+- **`builds_on`** (projects): the projects this one builds on. Many to many, and not
+  the parent tree: a project cannot build on itself, on an ancestor or descendant,
+  or in a cycle. The overlay's plan shows "Built on" (each foundation with its first
+  three next actions and how many more), the foundation's plan "Built on this".
+- **`also_for`** (actions): projects the action also counts for, besides its home
+  `project`. It needs a home project. It is one action, done once: it is a next
+  action in the roll-up of each of its projects, each plan shows it (in the others
+  marked "from <home project>", where it can be taken out of that plan), and when it
+  is finished each project left without a next action is asked about once. Lists
+  that show an action once (Engage, Board, a person's page) file it under the home
+  project.
+- **`more_areas`** (actions, projects, notes): further areas besides `area`, which
+  stays the first and the one lists show it under. "In area X" means `area` is X or
+  X is among `more_areas`: area counts, the Board and Notes filters, Review.
+
+Completion on a patch: when `area` is emptied and `more_areas` is not, the first of
+them becomes `area`; the same for `project` and `also_for` on actions. A reference
+to something in the trash cannot be added; one that is trashed later is ignored
+where things are shown and counted, and falls away when the list is next set.
+A repeating action's successor and the steps made from a plan suggestion take the
+areas over (the successor also `also_for`).
 
 ### 6.5 Date plausibility (warnings only)
 Child project target later than its parent's target. Action target earlier than any
