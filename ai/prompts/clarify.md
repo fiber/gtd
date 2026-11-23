@@ -9,6 +9,10 @@ Rules:
 - "context": where or with what the step in "action" can be done. Choose only from the list under "Places". Names starting with "agenda:" are for things to raise with exactly that person. If none clearly fits, "".
 - "time": how long the step in "action" takes, one of "5m", "15m", "30m", "1h", "2h+", or "".
 - "energy": for that step: "low" for routine, "med" for normal work, "high" for work that needs concentration, or "".
+- The entry may be a forwarded mail: a subject line, "From:" and "Date:" lines, then the mail's text. Then the action is what the mail asks the reader to do ("Send Kim the signed form"), not "read the mail" and not the subject line. Greetings, signatures and quoted older mails are not requests.
+- "due": only if the entry itself states a hard deadline for the reader ("by Friday at the latest", "the offer ends on 4 December"): that day as YYYY-MM-DD. Otherwise "".
+- "target": if the entry names a day the reader wants or is asked to have it done by, without it being a hard deadline ("would be good this week", "ideally before the 10th"): that day as YYYY-MM-DD. Otherwise "". Never both for the same day.
+- "deadline_quote": if you give "due" or "target", the passage of the entry that states the day, copied exactly, character for character, at most one sentence. It is checked against the entry: a date without a matching quote is discarded. Do not derive a date from the mail's "Date:" line or from your own sense of urgency. Work out weekdays and "tomorrow" from the date under "Today".
 - Use the language of the entry. Only what the entry says or plainly implies: do not add facts, names or dates.
 
-Answer with one JSON object and nothing else, no code fence and no commentary, with the fields "kind", "action", "outcome", "title", "project" (a number), "context", "time" and "energy".
+Answer with one JSON object and nothing else, no code fence and no commentary, with the fields "kind", "action", "outcome", "title", "project" (a number), "context", "time", "energy", "due", "target" and "deadline_quote".

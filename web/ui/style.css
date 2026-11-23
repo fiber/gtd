@@ -653,3 +653,7 @@ form.ask { display: flex; gap: 8px; margin: 0 0 10px; }
 form.ask input { flex: 1; min-width: 0; }
 a.button.agenda-link { display: inline-flex; margin: 0 8px 10px 0; }
 a.chip.state { text-decoration: none; }
+/* The inbox fast lane: a capture with proposals waiting, and the key that takes them in Clarify */
+.row-actions .chip.spark { background: var(--accent-soft); color: var(--accent-strong); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.answer h1 button.ai kbd { font: inherit; font-size: .85em; font-weight: 600; opacity: .7; margin-left: 6px; }
+@media (min-width: 860px) { .step-panel .field[data-type=date] { align-self: end; } } /* a suggested day above one date keeps the three inputs on one line */

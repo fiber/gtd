@@ -75,6 +75,7 @@ export const store = {
 
   // Reads.
   inbox: () => get('/inbox'),
+  suggestInbox: () => post('/inbox/suggest', {}),
   item: (id) => get('/items/' + encodeURIComponent(id)),
   comments: (id) => get(`/items/${encodeURIComponent(id)}/comments`),
   engage: (params) => get('/engage' + query(params)),

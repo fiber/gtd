@@ -23,6 +23,10 @@ class Wizard extends View {
       if (o) {
         e.preventDefault();
         this.answer(o.value);
+      } else if (e.altKey && !e.metaKey && !e.ctrlKey && e.code === 'KeyT' && this.step?.data?.proposed) {
+        // Alt+T takes all suggestions, also while typing; Enter then saves.
+        e.preventDefault();
+        this.take();
       }
     };
     document.addEventListener('keydown', this._keys);
@@ -184,7 +188,7 @@ class Wizard extends View {
       <div class="field ${this.error?.field === f.key ? 'invalid' : ''}" data-key=${f.key} data-type=${f.type}>
         <label>${t(f.label)}${f.required ? ' *' : ''}</label>
         ${f.suggest?.length && f.type !== 'chips' ? html`<div class="suggest"><span>✦ ${t('wizard.suggested')}</span>
-          ${chips(f.suggest, v, (x) => this.set(f.key, x === v ? '' : x))}</div>` : nothing}
+          ${chips(f.type === 'date' ? f.suggest.map((o) => ({ value: o.value, text: fmtDate(o.value) })) : f.suggest, v, (x) => this.set(f.key, x === v ? '' : x))}</div>` : nothing}
         ${input}
         ${f.hint ? html`<small>${t(f.hint)}</small>` : nothing}
         ${this.error?.field === f.key ? html`<small class="error">${this.error.text}</small>` : nothing}
@@ -247,7 +251,7 @@ class Wizard extends View {
         <div class="answer">
         <h1>${t(s.question)}${panel && d.ai ? html` <button type="button" class="ai" ?disabled=${this.asking}
           title=${t('clarify.suggest_hint', { model: store.me.ai?.name || '' })} @click=${() => this.suggest()}>${this.asking ? t('tasklines.asking') : '✦ ' + t('clarify.suggest')}</button>` : nothing}${panel && d.proposed ? html`
-          <button type="button" class="ai take" @click=${() => this.take()}>${t('clarify.take')}</button>` : nothing}</h1>
+          <button type="button" class="ai take" title=${t('clarify.take_hint')} @click=${() => this.take()}>${t('clarify.take')} <kbd>Alt+T</kbd></button>` : nothing}</h1>
         ${panel ? nothing : subject}
         ${this.data(panel ? { done: d.done, people: d.people } : s.data)}
         <div class="fields">${(s.fields || []).map((f) => this.field(f))}</div>
