@@ -643,6 +643,11 @@ type Hit struct {
 type SearchResult struct {
 	Hits     []Hit  `json:"hits"`
 	Semantic string `json:"semantic"` // ok | off | offline | building
+	// People and Events are found by the words typed, among what is the
+	// user's own: the people gtd knows and their contacts, and the
+	// appointments of their calendars (search_more.go).
+	People []PersonHit `json:"people"`
+	Events []dayEvent  `json:"events"`
 }
 
 func (s *Server) search(w http.ResponseWriter, r *http.Request, a actor) error {
@@ -671,6 +676,7 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, a actor) error {
 			res.Hits = append(res.Hits, Hit{ID: it.ID, Space: it.Space, Kind: it.Kind, State: it.State, Title: it.Title, Rev: it.Rev, Created: it.Created, Similar: true, Score: h.Score})
 		}
 	}
+	res.People, res.Events = s.searchMore(v, a.user, q)
 	return reply(w, res)
 }
 

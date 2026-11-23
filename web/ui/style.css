@@ -770,3 +770,15 @@ details.person-known .field { margin: 8px 0; }
 /* The appointment dialog: people are tapped, not typed */
 .dialog.appointment .people-pick { margin-bottom: 6px; max-height: 9.5em; overflow-y: auto; }
 .dialog.appointment .people-pick .chip.pick:not(.on) { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); }
+
+/* Search: people and appointments found */
+.found-people { margin: 4px 0 12px; }
+.found-people .chip small { opacity: .7; font-weight: 500; }
+.found-events { list-style: none; margin: 4px 0 12px; padding: 0; }
+.found-events li { display: grid; grid-template-columns: 15em minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; padding: 5px 2px; border-top: 1px solid var(--line); }
+.found-events li.past { opacity: .6; }
+.found-events .when { font-variant-numeric: tabular-nums; font-weight: 650; font-size: .88rem; }
+.found-events .what { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; min-width: 0; }
+.found-events .title { font-weight: 620; overflow-wrap: anywhere; }
+.found-events .place { color: var(--muted); font-size: .9rem; }
+@media (max-width: 700px) { .found-events li { grid-template-columns: 1fr; } }

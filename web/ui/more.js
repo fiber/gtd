@@ -3,7 +3,8 @@ import { store } from './store.js';
 import { t, loadLanguage, fmtDay } from './i18n.js';
 import './day.js';
 import './contacts.js';
-import { View, html, nothing, row, select, toast } from './widgets.js';
+import { View, html, nothing, row, select, toast, privacy } from './widgets.js';
+import { whoChips, editButton, whenOf } from './appoint.js';
 
 class Areas extends View {
   static keep = ['space'];
@@ -55,7 +56,7 @@ class Areas extends View {
 customElements.define('gtd-areas', Areas);
 
 class Search extends View {
-  static properties = { res: { state: true }, hide: { state: true }, asking: { state: true } };
+  static properties = { res: { state: true }, hide: { state: true }, asking: { state: true }, editing: { state: true } };
   constructor() {
     super();
     // Whether archived notes are left out: kept on this device.
@@ -127,9 +128,20 @@ class Search extends View {
           <button class="primary" @click=${() => this.archiveAll(open)}>${t('transition.archived')}</button>
           <button @click=${() => { this.asking = false; }}>${t('action.cancel')}</button>`
         : html`<button @click=${() => { this.asking = true; }}>${t('search.archive_all', { n: open.length })}</button>`}</p>` : nothing}
+      ${r?.people?.length ? html`<h2>${t('search.people')}</h2>
+        <div class="chips found-people">${r.people.map((p) => html`
+          <a class="chip link" href=${'people/' + encodeURIComponent(p.name)}>${p.name}${p.org && p.org !== p.name ? html` <small>${p.org}</small>` : nothing}</a>`)}</div>` : nothing}
+      ${r?.events?.length && !privacy.on ? html`<h2>${t('search.events')}</h2>
+        <ul class="found-events">${r.events.map((e) => html`
+          <li class=${new Date(e.end) < Date.now() ? 'past' : ''}><span class="when">${whenOf(e)}</span>
+            <span class="what"><span class="title">${e.title || t('day.untitled')}</span>
+              ${e.location ? html`<span class="place">${e.location}</span>` : nothing}${whoChips(e)}</span>
+            <span class="tail"><span class="chip calendar">${e.calendar}</span>${editButton(e, (x) => { this.editing = x; })}</span></li>`)}</ul>` : nothing}
+      ${this.editing ? html`<gtd-appointment .event=${this.editing} @close=${() => { this.editing = null; this.search(this.q, 0); }}></gtd-appointment>` : nothing}
+      ${(r?.people?.length || r?.events?.length) && exact.length ? html`<h2>${t('search.items')}</h2>` : nothing}
       ${exact.map((h) => this.hit(h))}
       ${similar.length ? html`<h2>${t('search.similar')}</h2>${similar.map((h) => this.hit(h))}` : nothing}
-      ${r && !r.hits.length ? html`<p class="empty">${t('search.empty')}</p>` : nothing}
+      ${r && !r.hits.length && !r.people?.length && !r.events?.length ? html`<p class="empty">${t('search.empty')}</p>` : nothing}
       ${r && (r.semantic === 'offline' || r.semantic === 'building') ? html`<p class="notice">${t('ai.note.' + r.semantic)}</p>` : nothing}`;
   }
 }
