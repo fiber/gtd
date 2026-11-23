@@ -11,6 +11,15 @@ const zone = () => {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; }
 };
 
+// span is an appointment's start and end as clock times, for tomorrow's
+// line. One that runs into the day after ends in "…".
+function span(e) {
+  const start = new Date(e.start);
+  const end = new Date(e.end);
+  const next = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1);
+  return `${fmtClock(e.start)} – ${end > next ? '…' : fmtClock(e.end)}`;
+}
+
 // <gtd-day>: the appointments of today, and tomorrow's in one line. It is
 // not there at all for someone without a calendar.
 class Day extends View {
@@ -67,7 +76,7 @@ class Day extends View {
         ${d.events.length ? html`<ul>${d.events.map((e) => this.entry(e, d))}</ul>` : html`<p class="none">${t('day.none')}</p>`}
         ${d.tomorrow.length ? html`<p class="tomorrow"><label>${t('day.tomorrow')}</label>
           ${this.hidden_ ? t('day.tomorrow_count', { n: d.tomorrow.length })
-            : d.tomorrow.map((e) => `${e.all_day ? '' : fmtClock(e.start) + ' '}${e.title || t('day.untitled')}`).join(' · ')}</p>` : nothing}
+            : d.tomorrow.map((e) => `${e.all_day ? '' : span(e) + ' '}${e.title || t('day.untitled')}`).join(' · ')}</p>` : nothing}
         ${d.stale ? html`<p class="stale">${t('day.stale')}</p>` : nothing}
       </section>`;
   }
