@@ -2,7 +2,7 @@
 // (SPEC §6.4). Roll-ups, liveness and warnings come from the server.
 import { store } from './store.js';
 import { t, fmtTime } from './i18n.js';
-import { View, html, nothing, row, meta, go, back, toast, select } from './widgets.js';
+import { View, html, nothing, row, meta, go, back, toast, select, contextLabel } from './widgets.js';
 
 // tree orders briefs depth-first by parent and returns [brief, depth] pairs.
 function tree(list, rootParent = '') {
@@ -76,7 +76,7 @@ customElements.define('gtd-projects', Projects);
 
 class Plan extends View {
   static keep = ['closed'];
-  static properties = { project: {}, plan: { state: true }, comments: { state: true }, closed: { state: true }, over: { state: true } };
+  static properties = { project: {}, plan: { state: true }, comments: { state: true }, closed: { state: true }, over: { state: true }, steps: { state: true }, asking: { state: true } };
 
   constructor() {
     super();
@@ -108,6 +108,45 @@ class Plan extends View {
       await store.create(this.plan.space, { kind: 'action', title, project: project.id, area: project.area || '' });
       input.value = '';
     });
+  }
+
+  // AI, on request: the next steps of this project. What comes back is a
+  // list to tick and reword; nothing is added until "Add".
+  async propose() {
+    this.asking = true;
+    const res = await this.run(() => store.proposeSteps(this.root.id));
+    this.asking = false;
+    if (!res) return;
+    this.steps = res.steps.length ? res.steps.map((s) => ({ ...s, on: true })) : null;
+    if (!res.steps.length) toast(t('steps.none'));
+  }
+
+  async addSteps() {
+    const list = this.steps.filter((s) => s.on && s.title.trim()).map(({ on, ...s }) => ({ ...s, title: s.title.trim() }));
+    if (!list.length) return;
+    const res = await this.run(() => store.addSteps(this.root.id, list));
+    if (!res) return;
+    this.steps = null;
+    toast(t(res.added === 1 ? 'steps.added_one' : 'steps.added', { n: res.added }));
+  }
+
+  proposals() {
+    const n = this.steps.filter((s) => s.on && s.title.trim()).length;
+    return html`
+      <form class="notice proposals steps" @submit=${(e) => { e.preventDefault(); this.addSteps(); }}>
+        <label>✦ ${t('steps.title')}</label>
+        <small>${t('steps.about')}</small>
+        ${this.steps.map((s, i) => html`
+          <div class="step"><span class="n">${i + 1}</span>
+            <input type="checkbox" .checked=${s.on} aria-label=${t('steps.take')} @change=${(e) => { s.on = e.target.checked; this.requestUpdate(); }}>
+            <input type="text" maxlength="200" .value=${s.title} @input=${(e) => { s.title = e.target.value; this.requestUpdate(); }}>
+            <span class="meta">
+              ${s.context ? html`<span class="chip context">${contextLabel(s.context)}</span>` : nothing}
+              ${s.time ? html`<span class="chip">${t('time.' + s.time)}</span>` : nothing}
+              ${s.energy ? html`<span class="chip">${t('energy.' + s.energy)}</span>` : nothing}</span></div>`)}
+        <div class="buttons"><button class="primary" type="submit" ?disabled=${!n}>${t(n === 1 ? 'steps.add_one' : 'steps.add', { n })}</button>
+          <button type="button" @click=${() => { this.steps = null; }}>${t('action.cancel')}</button></div>
+      </form>`;
   }
 
   // Thread quick-add: a line into the project's thread, e.g. "call the
@@ -216,8 +255,12 @@ class Plan extends View {
     return html`
       <header class="bar">
         <button class="back" @click=${() => back('/projects')}>‹ ${t('action.back')}</button>
-        <a class="button" href=${'i/' + this.root.id}>${t('plan.details')}</a>
+        <span class="buttons">
+          ${store.me.ai?.on && !['done', 'dropped', 'trashed'].includes(this.root.state) ? html`<button ?disabled=${this.asking}
+            title=${t('steps.hint', { model: store.me.ai.name })} @click=${() => this.propose()}>${this.asking ? t('tasklines.asking') : '✦ ' + t('steps.propose')}</button>` : nothing}
+          <a class="button" href=${'i/' + this.root.id}>${t('plan.details')}</a></span>
       </header>
+      ${this.steps ? this.proposals() : nothing}
       ${pl.warnings.length ? html`<ul class="warnings">${pl.warnings.map((w) => html`
         <li>${t('warning.' + w.Type, { item: this.title(w.Item), other: this.title(w.Other) })}</li>`)}</ul>` : nothing}
       ${tree(pl.projects).map(([p, depth]) => this.node(p, depth))}

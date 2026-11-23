@@ -79,6 +79,13 @@ export const store = {
   comments: (id) => get(`/items/${encodeURIComponent(id)}/comments`),
   engage: (params) => get('/engage' + query(params)),
   suggestLabels: () => post('/engage/suggest', {}),
+  proposeSteps: (project) => post(`/projects/${encodeURIComponent(project)}/steps`, {}),
+  async addSteps(project, steps) {
+    const res = await post(`/projects/${encodeURIComponent(project)}/steps`, { add: steps });
+    changed(res);
+    return res;
+  },
+  reviewPrep: (ask) => (ask ? post('/review/prep', {}) : get('/review/prep')),
   projects: () => get('/projects'),
   plan: (id) => get('/plan/' + encodeURIComponent(id)),
   board: (params) => get('/board' + query(params)),

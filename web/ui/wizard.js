@@ -4,6 +4,7 @@
 import { store } from './store.js';
 import { t, label, fmtDate } from './i18n.js';
 import { View, html, nothing, chips, dateField, select, go } from './widgets.js';
+import './prep.js';
 
 class Wizard extends View {
   static properties = {
@@ -337,7 +338,8 @@ class Review extends View {
         <p class="subject">${t('review.decisions', { n })}</p>
         <a class="button primary" href="engage">${t('nav.engage')}</a></section>`;
     }
-    return html`<gtd-wizard kind="review" @finished=${(e) => this.finished(e)}></gtd-wizard>
+    return html`<gtd-review-prep></gtd-review-prep>
+      <gtd-wizard kind="review" @finished=${(e) => this.finished(e)}></gtd-wizard>
       <p class="leave-review"><button class="quiet" @click=${() => this.stop()}>${t('review.stop')}</button></p>`;
   }
   // Abandon the review: the bar that points back to it goes away. What was
