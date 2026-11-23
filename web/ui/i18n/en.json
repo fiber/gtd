@@ -569,6 +569,8 @@
  "settings.space_contexts_hint": "Comma-separated names, for example Calls US. Every member of the space can use them.",
  "settings.templates": "Templates",
  "settings.templates_hint": "YAML: a list “templates” with key, kind (project, note, action), label, fields (text, number, date, enum) and body.",
+ "share.done": "Shared into your inbox.",
+ "share.failed": "What you shared could not be captured. Try again, or paste it here.",
  "state.active": "Active",
  "state.archived": "Archived",
  "state.done": "Done",

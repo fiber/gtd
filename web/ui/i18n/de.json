@@ -569,6 +569,8 @@
  "settings.space_contexts_hint": "Namen, durch Komma getrennt, zum Beispiel Calls US. Alle Mitglieder des Bereichs können sie verwenden.",
  "settings.templates": "Vorlagen",
  "settings.templates_hint": "YAML: eine Liste „templates“ mit key, kind (project, note, action), label, fields (text, number, date, enum) und body.",
+ "share.done": "In deinen Eingang geteilt.",
+ "share.failed": "Das Geteilte konnte nicht erfasst werden. Versuch es noch einmal oder füge es hier ein.",
  "state.active": "Aktiv",
  "state.archived": "Archiviert",
  "state.done": "Erledigt",

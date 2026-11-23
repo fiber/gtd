@@ -490,6 +490,7 @@ func (s *Server) capture(w http.ResponseWriter, r *http.Request, a actor) error 
 		if err != nil {
 			return fmt.Errorf("%w: %v", core.ErrInvalid, err)
 		}
+		shared := map[string]string{}
 		for {
 			p, err := mr.NextPart()
 			if err == io.EOF {
@@ -514,6 +515,9 @@ func (s *Server) capture(w http.ResponseWriter, r *http.Request, a actor) error 
 				return err
 			}
 			switch p.FormName() {
+			case "title", "url":
+				// What a phone's share sheet sends besides the text (share.go).
+				shared[p.FormName()] = strings.TrimSpace(string(val))
 			case "text":
 				text = string(val)
 			case "via":
@@ -528,6 +532,7 @@ func (s *Server) capture(w http.ResponseWriter, r *http.Request, a actor) error 
 				toSp = string(val)
 			}
 		}
+		text = sharedText(shared["title"], text, shared["url"])
 	} else {
 		var in struct {
 			Text   string      `json:"text"`

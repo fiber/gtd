@@ -187,6 +187,8 @@ func (s *Server) initApp() {
 		m.HandleFunc(method+" /mcp", s.mcpServe) // its own door for tokens (mcp.go)
 	}
 
+	m.HandleFunc("POST /share", s.share) // the phone's share sheet (share.go)
+
 	assets := loadAssets()
 	m.HandleFunc("GET /ui/", s.static(assets))
 	// The service worker is served from the app's root, so that its scope is

@@ -62,6 +62,12 @@ class App extends LitElement {
     await loadLanguage(store.me ? store.me.lang : (navigator.language || 'en').startsWith('de') ? 'de' : 'en');
     this.ready = true;
     if (store.me) this.count();
+    // Arriving from the phone's share sheet: say what became of it.
+    const shared = new URLSearchParams(location.search).get('shared');
+    if (shared) {
+      history.replaceState(history.state, '', location.pathname);
+      toast(t(shared === '1' ? 'share.done' : 'share.failed'), shared !== '1');
+    }
   }
 
   // scrollBack puts the page where it was when the user left it, once the
