@@ -66,7 +66,7 @@ func PlanTails(st *State, project string) []*Item {
 // waits for the ends of the plan as it stands (PlanTails). So in a project
 // with nothing open the first step is next and the rest are planned; in a
 // project with open actions all new steps are planned behind them. The steps
-// belong to user and take the project's area.
+// belong to user and take the project's areas.
 func PlanSteps(st *State, project *Item, user string, steps []NewStep, newID func() string) ([]Op, error) {
 	if project == nil || project.Kind != KindProject || resolved(project.State) {
 		return nil, fmt.Errorf("%w: steps are added to an open project", ErrInvalid)
@@ -85,7 +85,8 @@ func PlanSteps(st *State, project *Item, user string, steps []NewStep, newID fun
 			return nil, err
 		}
 		it := Item{ID: newID(), Kind: KindAction, State: StNext, Title: s.Title, Project: project.ID, Area: project.Area,
-			Owner: user, Context: s.Context, Time: s.Time, Energy: s.Energy, BlockedBy: after}
+			MoreAreas: live(st, project.MoreAreas, KindArea),
+			Owner:     user, Context: s.Context, Time: s.Time, Energy: s.Energy, BlockedBy: after}
 		if len(after) > 0 {
 			it.State = StPlanned
 		}

@@ -85,6 +85,9 @@ func repeatRule(ws *State, op Op, before, after *Item, newID func() string, res 
 	}
 	next := Item{ID: newID(), Kind: KindAction, State: StNext, Title: after.Title, Body: after.Body,
 		Project: after.Project, Area: after.Area, Context: after.Context, Owner: after.Owner,
+		// The next one is in the same areas and counts for the same projects,
+		// as far as those are still there.
+		MoreAreas: live(ws, after.MoreAreas, KindArea), AlsoFor: live(ws, after.AlsoFor, KindProject),
 		Energy: after.Energy, Time: after.Time, Repeat: after.Repeat, Template: after.Template, Fields: after.Fields,
 		Source: Source{Via: System}, DerivedFrom: []string{after.ID},
 		DeferUntil: NextRepeat(after.Repeat, op.TS.Format(time.DateOnly))}

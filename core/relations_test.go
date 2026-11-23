@@ -353,3 +353,23 @@ func TestFoundationsAndSupports(t *testing.T) {
 		t.Errorf("supports without the trashed one: %s", got)
 	}
 }
+
+// TestRepeatKeepsRelations: the next instance of a repeating action is in
+// the same areas and counts for the same projects, as far as they are
+// still there.
+func TestRepeatKeepsRelations(t *testing.T) {
+	w := relWorld(t)
+	w.must(w.create("robin", Item{ID: "rep", Kind: KindAction, Title: "Check the backup", Owner: "robin", Repeat: "1w",
+		Project: "store", AlsoFor: []string{"assist", "reports"}, Area: "work", MoreAreas: []string{"home"}}))
+	w.must(w.move("robin", "reports", StTrashed))
+	w.must(w.move("robin", "rep", StDone))
+	var next *Item
+	for _, it := range w.st.Items {
+		if it.Title == "Check the backup" && it.ID != "rep" {
+			next = it
+		}
+	}
+	if next == nil || next.Project != "store" || !slices.Equal(next.AlsoFor, []string{"assist"}) || next.Area != "work" || !slices.Equal(next.MoreAreas, []string{"home"}) {
+		t.Errorf("the next instance: %+v", next)
+	}
+}

@@ -132,6 +132,18 @@ func relate(before *Item, op *Op, after *Item) bool {
 	return changed
 }
 
+// live returns the IDs that name an item of the kind that is there and not
+// in the trash: what a new item may point at. nil for none.
+func live(st *State, ids []string, kind string) []string {
+	var out []string
+	for _, id := range ids {
+		if x := st.Item(id); x != nil && x.Kind == kind && x.State != StTrashed {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
 // dedup returns the list without repeats and without the one named.
 func dedup(list []string, not string) []string {
 	var out []string
