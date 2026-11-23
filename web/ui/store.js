@@ -100,6 +100,7 @@ export const store = {
   engage: (params) => get('/engage' + query(params)),
   suggestLabels: () => post('/engage/suggest', {}),
   day: (params) => get('/day' + query(params)),
+  weeks: (params) => get('/weeks' + query(params)),
   calendars: () => get('/me/calendars'),
   addCalendar: (name, url) => post('/me/calendars', { name, url }),
   refreshCalendar: (id) => post(`/me/calendars/${encodeURIComponent(id)}/refresh`),

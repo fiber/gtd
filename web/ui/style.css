@@ -692,3 +692,33 @@ h2.agent-group.s-needs_you .count, h2.agent-group.s-failed .count { background: 
 .calendar-feed .meta small { flex-basis: 100%; }
 .calendar-feed .meta small.error { color: var(--warn); }
 @media (max-width: 560px) { .day li { grid-template-columns: minmax(0, 1fr) auto; } .day li .when { grid-column: 1 / -1; font-size: .86rem; } }
+
+/* Calendar: two weeks, seven days across; one column on a narrow screen */
+.cal-week { margin: 0 0 18px; }
+.cal-week h2 { margin: 0 0 6px; font-size: 1rem; }
+.cal-week h2 small { color: var(--muted); font-weight: 500; margin-left: 6px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; align-items: stretch; }
+.cal-day { min-height: 110px; padding: 7px 8px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); min-width: 0; }
+.cal-day.today { border-color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
+.cal-day.gone { opacity: .55; }
+.cal-day h3 { margin: 0 0 5px; font-size: .78rem; display: flex; justify-content: space-between; gap: 6px; color: var(--muted); }
+.cal-day h3 .wd { font-weight: 800; color: var(--text); text-transform: uppercase; letter-spacing: .03em; }
+.cal-day.today h3 .wd { color: var(--accent-strong); }
+.cal-day ul { list-style: none; margin: 0; padding: 0; }
+.cal-day li { padding: 3px 0 4px; font-size: .84rem; line-height: 1.25; overflow-wrap: anywhere; }
+.cal-day li + li { border-top: 1px solid var(--line); }
+.cal-day li .when { display: block; font-variant-numeric: tabular-nums; font-weight: 700; font-size: .76rem; color: var(--muted); }
+.cal-day li.now .when { color: var(--accent-strong); }
+.cal-day li.past { opacity: .55; }
+.cal-day li.allday .when { display: inline; margin-right: 5px; }
+.cal-day li .title { font-weight: 620; }
+.cal-day li .cal { display: block; font-size: .7rem; color: var(--faint); }
+.cal-day li .veiled { color: var(--muted); }
+.cal-day .dated { display: block; margin-top: 4px; font-size: .82rem; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.cal-day .dated .chip { margin-right: 4px; }
+@media (max-width: 900px) {
+  .cal-grid { grid-template-columns: 1fr; }
+  .cal-day { min-height: 0; }
+  .cal-day.empty.gone { display: none; }
+  .cal-day h3 { justify-content: flex-start; }
+}

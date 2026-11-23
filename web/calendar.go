@@ -498,3 +498,81 @@ func (s *Server) day(w http.ResponseWriter, r *http.Request, a actor) error {
 	return reply(w, map[string]any{"date": from.Format(time.DateOnly), "tz": loc.String(), "from": from, "to": next,
 		"feeds": feeds, "stale": stale, "events": today, "tomorrow": tomorrow})
 }
+
+// weekDay is one day of the two weeks the Calendar page shows: its
+// appointments, and what of the user's own work carries that date.
+type weekDay struct {
+	Date   string     `json:"date"`
+	Events []dayEvent `json:"events"`
+	Due    []Brief    `json:"due"`    // open actions and projects due that day
+	Target []Brief    `json:"target"` // … and those with their target that day
+}
+
+// weeks answers the Calendar page: the current week and the next, Monday to
+// Sunday, in the user's time zone. It is a look at what is fixed, read from
+// the calendars and from the dates on the user's items; nothing in it can be
+// changed here.
+//
+//	GET /weeks?tz=<zone> → {tz, today, feeds, stale, days: [14 × weekDay]}
+func (s *Server) weeks(w http.ResponseWriter, r *http.Request, a actor) error {
+	loc, err := s.zoneOf(a.user, r.URL.Query().Get("tz"))
+	if err != nil {
+		return err
+	}
+	v, err := s.st.View(a.user)
+	if err != nil {
+		return err
+	}
+	now := s.st.Now().In(loc)
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	monday := today.AddDate(0, 0, -(int(today.Weekday())+6)%7)
+	// The user's dated work, by day.
+	due, target := map[string][]Brief{}, map[string][]Brief{}
+	first, last := monday.Format(time.DateOnly), monday.AddDate(0, 0, 13).Format(time.DateOnly)
+	day := s.today()
+	for _, sp := range v.Spaces() {
+		st, err := v.State(sp.ID)
+		if err != nil {
+			return err
+		}
+		st.Each(func(it *core.Item) {
+			if it.Kind != core.KindAction && it.Kind != core.KindProject || finished(it.State) {
+				return
+			}
+			if it.Kind == core.KindAction && it.Owner != "" && it.Owner != a.user {
+				return // someone else's action in a shared space
+			}
+			if it.Due >= first && it.Due <= last {
+				due[it.Due] = append(due[it.Due], brief(st, it, day, nil))
+			}
+			if it.Target >= first && it.Target <= last {
+				target[it.Target] = append(target[it.Target], brief(st, it, day, nil))
+			}
+		})
+	}
+	people := s.knownPeople(v, a.user)
+	days := make([]weekDay, 14)
+	feeds, stale := 0, false
+	for i := range days {
+		from := monday.AddDate(0, 0, i)
+		date := from.Format(time.DateOnly)
+		events, n, old := s.appointments(a.user, from, from.AddDate(0, 0, 1), loc)
+		feeds, stale = n, stale || old
+		for j := range events {
+			if at := slices.IndexFunc(people, func(name string) bool { return mentions(events[j].Title, name) }); at >= 0 {
+				events[j].Person = people[at]
+			}
+		}
+		if events == nil {
+			events = []dayEvent{}
+		}
+		days[i] = weekDay{Date: date, Events: events, Due: due[date], Target: target[date]}
+		for _, l := range []*[]Brief{&days[i].Due, &days[i].Target} {
+			if *l == nil {
+				*l = []Brief{}
+			}
+			sort.Slice(*l, func(x, y int) bool { return (*l)[x].Title < (*l)[y].Title })
+		}
+	}
+	return reply(w, map[string]any{"tz": loc.String(), "today": today.Format(time.DateOnly), "feeds": feeds, "stale": stale, "days": days})
+}

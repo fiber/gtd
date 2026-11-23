@@ -18,10 +18,11 @@ import './more.js';
 import './people.js';
 import './ask.js';
 import './agents.js';
+import './calendar.js';
 import { newNote } from './notes.js';
 
 const NAV = [
-  ['/', 'nav.capture', 'capture'], ['/inbox', 'nav.inbox', 'inbox'], ['/engage', 'nav.engage', 'engage'], ['/projects', 'nav.projects', 'projects'],
+  ['/', 'nav.capture', 'capture'], ['/inbox', 'nav.inbox', 'inbox'], ['/engage', 'nav.engage', 'engage'], ['/calendar', 'nav.calendar', 'calendar'], ['/projects', 'nav.projects', 'projects'],
   ['/notes', 'nav.notes', 'notes'], ['/agents', 'nav.agents', 'agents'], ['/review', 'nav.review', 'review'], ['/board', 'nav.board', 'board'], ['/search', 'nav.search', 'search'], ['/areas', 'nav.areas', 'areas'],
   ['/settings', 'nav.settings', 'settings'],
 ];
@@ -236,6 +237,7 @@ class App extends LitElement {
     if (p === '/help') return html`<gtd-help></gtd-help>`;
     if (p === '/board') return html`<gtd-board></gtd-board>`;
     if (p === '/agents') return html`<gtd-agents></gtd-agents>`;
+    if (p === '/calendar') return html`<gtd-calendar></gtd-calendar>`;
     if (p === '/areas') return html`<gtd-areas></gtd-areas>`;
     if (p === '/search') return html`<gtd-search></gtd-search>`;
     if (p === '/settings') return html`<gtd-settings></gtd-settings>`;

@@ -188,6 +188,7 @@ func (s *Server) initApp() {
 	m.HandleFunc("POST /api/v1/items/{id}/handback", s.user(s.handBack))
 	m.HandleFunc("GET /api/v1/agents", s.user(s.agents))
 	m.HandleFunc("GET /api/v1/day", s.user(s.day))
+	m.HandleFunc("GET /api/v1/weeks", s.user(s.weeks))
 	m.HandleFunc("GET /api/v1/me/calendars", s.user(s.calendarFeeds))
 	m.HandleFunc("POST /api/v1/me/calendars", s.user(s.calendarFeeds))
 	m.HandleFunc("POST /api/v1/me/calendars/{id}/refresh", s.user(s.calendarFeeds))

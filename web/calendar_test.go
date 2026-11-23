@@ -408,3 +408,62 @@ func TestMentions(t *testing.T) {
 		}
 	}
 }
+
+// TestWeeks: the Calendar page gets the current week and the next, Monday to
+// Sunday in the user's zone, with the appointments and the user's own dated
+// work on their days.
+func TestWeeks(t *testing.T) {
+	s := newSite(t)
+	now := time.Date(2026, 11, 26, 6, 0, 0, 0, time.UTC) // a Thursday
+	s.st.Now = func() time.Time { return now }
+	feed := newFeedServer(t, testFeed)
+	s.srv.calHTTP = feed.Client()
+	robin, dana := s.login("robin"), s.login("dana")
+	robin.ok("POST", "/api/v1/me/calendars", map[string]string{"name": "Work", "url": feed.URL + feedPath}, nil)
+	s.srv.FetchCalendars(context.Background())
+	due := robin.create("robin", map[string]any{"kind": "action", "title": "Send the report", "due": "2026-11-27"})
+	robin.create("robin", map[string]any{"kind": "project", "title": "Move the office", "target": "2026-12-04"})
+	robin.create("robin", map[string]any{"kind": "action", "title": "Far away", "due": "2026-12-20"})
+	robin.create("net", map[string]any{"kind": "action", "title": "Dana's part", "owner": "dana", "due": "2026-11-27"})
+	type weeks struct {
+		Today string
+		Feeds int
+		Days  []struct {
+			Date   string
+			Events []struct{ Title, Person string }
+			Due    []struct{ ID, Title string }
+			Target []struct{ Title string }
+		}
+	}
+	var w weeks
+	robin.ok("GET", "/api/v1/weeks?tz=Europe/Berlin", nil, &w)
+	if w.Today != "2026-11-26" || w.Feeds != 1 || len(w.Days) != 14 || w.Days[0].Date != "2026-11-23" || w.Days[13].Date != "2026-12-06" {
+		t.Fatalf("the two weeks: today %s, %d feeds, %d days from %s", w.Today, w.Feeds, len(w.Days), w.Days[0].Date)
+	}
+	by := map[string]int{}
+	for i, d := range w.Days {
+		by[d.Date] = i
+	}
+	tue := w.Days[by["2026-11-24"]]
+	if len(tue.Events) != 5 || tue.Events[0].Title != "Bins out" || tue.Events[2].Title != "1:1 with Dana" || tue.Events[2].Person != "dana" {
+		t.Errorf("Tuesday's appointments: %+v", tue.Events)
+	}
+	fri := w.Days[by["2026-11-27"]]
+	if len(fri.Due) != 1 || fri.Due[0].ID != due {
+		t.Errorf("Friday's due items (someone else's action must not show): %+v", fri.Due)
+	}
+	if next := w.Days[by["2026-12-04"]]; len(next.Target) != 1 || next.Target[0].Title != "Move the office" {
+		t.Errorf("next Friday's targets: %+v", next.Target)
+	}
+	// On a Sunday evening in Berlin the week is still the one that began six days before.
+	now = time.Date(2026, 11, 29, 22, 30, 0, 0, time.UTC) // Sunday 23:30 in Berlin
+	robin.ok("GET", "/api/v1/weeks?tz=Europe/Berlin", nil, &w)
+	if w.Today != "2026-11-29" || w.Days[0].Date != "2026-11-23" {
+		t.Errorf("Sunday night in Berlin: today %s, week from %s", w.Today, w.Days[0].Date)
+	}
+	// Another user sees their own calendars and dates only.
+	dana.ok("GET", "/api/v1/weeks?tz=Europe/Berlin", nil, &w)
+	if w.Feeds != 0 || len(w.Days[by["2026-11-24"]].Events) != 0 {
+		t.Errorf("another user's weeks: %+v", w)
+	}
+}
