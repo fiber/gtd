@@ -552,3 +552,5 @@ button.back:hover { color: var(--text); }
 p.hint { color: var(--muted); font-size: .86rem; margin: 10px 2px; }
 .row.placing .row-main { flex: none; }
 .row.placing .questions { gap: 6px 18px; }
+.row.placing .questions .chip.has { opacity: 1; border-color: var(--accent); border-style: dashed; }
+.row.placing button.accept { margin-left: auto; }

@@ -130,6 +130,7 @@ func (s *Server) initApp() {
 	m.HandleFunc("GET /api/v1/inbox", s.user(s.inbox))
 	m.HandleFunc("POST /api/v1/notifications/{seq}/dismiss", s.user(s.dismiss))
 	m.HandleFunc("GET /api/v1/engage", s.user(s.engage))
+	m.HandleFunc("POST /api/v1/engage/suggest", s.user(s.suggestLabels))
 	m.HandleFunc("GET /api/v1/projects", s.user(s.projects))
 	m.HandleFunc("GET /api/v1/plan/{id}", s.user(s.plan))
 	m.HandleFunc("GET /api/v1/board", s.user(s.board))

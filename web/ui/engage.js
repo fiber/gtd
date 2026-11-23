@@ -8,11 +8,16 @@ const KEY = 'gtd.engage';
 const TIMES = ['5m', '15m', '30m', '1h', '2h+'].map((v) => ({ value: v, label: 'time.' + v }));
 const ENERGIES = ['low', 'med', 'high'].map((v) => ({ value: v, label: 'energy.' + v }));
 
+// mark is the proposed value of a field the action still lacks, for the chips' dot.
+const mark = (proposed, b, field) => (proposed?.[b.id]?.[field] && !b[field] ? [proposed[b.id][field]] : []);
+// some counts the listed actions that have a proposal.
+const some = (proposed, items) => (proposed ? items.filter((b) => proposed[b.id]).length : 0);
+
 class Engage extends View {
   static keep = ['tab', 'all', 'hidden', 'every', 'placed'];
   static properties = {
     tab: { state: true }, answers: { state: true }, data: { state: true }, all: { state: true },
-    hidden: { state: true }, menu: { state: true }, focus: { state: true }, every: { state: true }, placed: { state: true },
+    hidden: { state: true }, menu: { state: true }, focus: { state: true }, every: { state: true }, placed: { state: true }, proposed: { state: true }, asking: { state: true },
   };
 
   constructor() {
@@ -51,8 +56,35 @@ class Engage extends View {
     this.tab = tab;
     this.all = false;
     this.placed = [];
+    this.proposed = null;
     this.data = null;
     this.reload();
+  }
+
+  // AI, on request: proposals for place, time and energy. They are only
+  // marked on the chips; nothing is stored until the user accepts.
+  async suggest() {
+    this.asking = true;
+    const res = await this.run(() => store.suggestLabels());
+    this.asking = false;
+    if (!res) return;
+    this.proposed = res.labels;
+    const n = Object.keys(res.labels).length;
+    toast(t(n ? 'engage.suggested' : 'engage.suggested_none', { n }) + (res.skipped ? ' ' + t('engage.suggest_skipped', { n: res.skipped }) : ''));
+  }
+
+  // accept stores what was proposed for the given actions, where they still lack it.
+  async accept(list) {
+    for (const b of list) {
+      const p = this.proposed?.[b.id];
+      if (!p) continue;
+      const changes = Object.fromEntries(['context', 'time', 'energy'].filter((f) => p[f] && !b[f]).map((f) => [f, p[f]]));
+      if (!this.placed.includes(b.id)) this.placed = [...this.placed, b.id];
+      const rest = { ...this.proposed };
+      delete rest[b.id];
+      this.proposed = rest;
+      if (Object.keys(changes).length) await this.run(() => store.patch(b, changes));
+    }
   }
 
   // The pass that gives actions a place, a time and an energy: one tap each.
@@ -65,16 +97,21 @@ class Engage extends View {
   placing(d) {
     return html`
       <header class="bar"><h1>${t('engage.place_title')}</h1>
-        <button class="primary" @click=${() => this.setTab('')}>${t('engage.place_done')}</button></header>
-      <p class="notice">${t('engage.place_why')}</p>
+        <span class="buttons">
+          ${store.me.ai?.on && d?.items.some((b) => !b.context) ? html`<button ?disabled=${this.asking} title=${t('engage.suggest_hint', { model: store.me.ai.name })}
+            @click=${() => this.suggest()}>${this.asking ? t('tasklines.asking') : '✦ ' + t('engage.suggest')}</button>` : nothing}
+          ${d && some(this.proposed, d.items) > 1 ? html`<button @click=${() => this.accept(d.items)}>${t('engage.accept_all', { n: some(this.proposed, d.items) })}</button>` : nothing}
+          <button class="primary" @click=${() => this.setTab('')}>${t('engage.place_done')}</button></span></header>
+      <p class="notice">${t(this.proposed && Object.keys(this.proposed).length ? 'engage.place_proposed' : 'engage.place_why')}</p>
       ${!d ? nothing : d.items.length ? d.items.map((b) => html`
         <div class="row placing" data-id=${b.id}>
           <a class="row-main" href=${'i/' + b.id}><span class="title">${b.title}</span>
             ${b.project_title ? html`<span class="meta"><span class="chip project">${b.project_title}</span></span>` : nothing}</a>
           <div class="questions">
-            <div><label>${t('field.context')}</label>${chips(d.places[b.space] || [], b.context, (v) => this.place(b, 'context', v))}</div>
-            <div><label>${t('field.time')}</label>${chips(TIMES, b.time, (v) => this.place(b, 'time', v))}</div>
-            <div><label>${t('field.energy')}</label>${chips(ENERGIES, b.energy, (v) => this.place(b, 'energy', v))}</div>
+            <div><label>${t('field.context')}</label>${chips(d.places[b.space] || [], b.context, (v) => this.place(b, 'context', v), mark(this.proposed, b, 'context'))}</div>
+            <div><label>${t('field.time')}</label>${chips(TIMES, b.time, (v) => this.place(b, 'time', v), mark(this.proposed, b, 'time'))}</div>
+            <div><label>${t('field.energy')}</label>${chips(ENERGIES, b.energy, (v) => this.place(b, 'energy', v), mark(this.proposed, b, 'energy'))}</div>
+            ${this.proposed?.[b.id] ? html`<button class="accept" @click=${() => this.accept([b])}>${t('engage.accept')}</button>` : nothing}
           </div>
         </div>`) : html`<p class="empty">${t('engage.place_empty')}</p>`}`;
   }

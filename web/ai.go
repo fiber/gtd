@@ -174,6 +174,73 @@ func (s *Server) taskLines(w http.ResponseWriter, r *http.Request, a actor) erro
 	return reply(w, map[string]any{"lines": lines})
 }
 
+// suggestLabels proposes place, time and energy for the user's next actions
+// that have no place, for Engage's pass. It changes nothing: the user accepts
+// per action. Spaces whose AI setting does not allow the user's backend are
+// left out and counted.
+//
+//	POST /engage/suggest → {labels: {<item>: {context?, time?, energy?}}, skipped: n}
+func (s *Server) suggestLabels(w http.ResponseWriter, r *http.Request, a actor) error {
+	v, err := s.st.View(a.user)
+	if err != nil {
+		return err
+	}
+	if p, _, err := s.aiOf(a.user); err != nil {
+		return err
+	} else if p == nil {
+		return &keyError{http.StatusBadRequest, "ai.off", ""}
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Minute)
+	defer cancel()
+	today := s.today()
+	labels, skipped := map[string]ai.Label{}, 0
+	for _, sp := range v.Spaces() {
+		st, err := v.State(sp.ID)
+		if err != nil {
+			return err
+		}
+		items := core.Unplaced(core.Engage(st, a.user, today, core.EngageFilter{}))
+		if len(items) == 0 {
+			continue
+		}
+		p, err := s.aiFor(a.user, st.Space)
+		if err != nil {
+			skipped += len(items) // this space's text stays where it is
+			continue
+		}
+		ask := make([]ai.Unlabelled, len(items))
+		for i, it := range items {
+			ask[i] = ai.Unlabelled{ID: it.ID, Title: it.Title, Project: title(st, it.Project)}
+		}
+		got, err := ai.SuggestLabels(ctx, p, ask, core.Contexts(st, a.user))
+		switch {
+		case errors.Is(err, ai.ErrUnavailable):
+			return &keyError{http.StatusBadGateway, "ai.unavailable", ""}
+		case errors.Is(err, ai.ErrRefused):
+			return &keyError{http.StatusBadGateway, "ai.refused", ""}
+		case err != nil:
+			return err
+		}
+		for _, it := range items {
+			l, ok := got[it.ID]
+			if !ok {
+				continue
+			}
+			// Only what the action lacks: its own time and energy stand.
+			if it.Time != "" {
+				l.Time = ""
+			}
+			if it.Energy != "" {
+				l.Energy = ""
+			}
+			if l != (ai.Label{}) {
+				labels[it.ID] = l
+			}
+		}
+	}
+	return reply(w, map[string]any{"labels": labels, "skipped": skipped})
+}
+
 // putAIPolicy sets which generation backends may read a space: any member
 // may tighten or loosen it.
 func (s *Server) putAIPolicy(w http.ResponseWriter, r *http.Request, a actor) error {

@@ -78,6 +78,7 @@ export const store = {
   item: (id) => get('/items/' + encodeURIComponent(id)),
   comments: (id) => get(`/items/${encodeURIComponent(id)}/comments`),
   engage: (params) => get('/engage' + query(params)),
+  suggestLabels: () => post('/engage/suggest', {}),
   projects: () => get('/projects'),
   plan: (id) => get('/plan/' + encodeURIComponent(id)),
   board: (params) => get('/board' + query(params)),

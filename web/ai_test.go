@@ -259,3 +259,45 @@ func TestOwnAI(t *testing.T) {
 		t.Errorf("a capture token setting the AI key: %d", res.StatusCode)
 	}
 }
+
+// TestSuggestLabels: the pass's AI button proposes labels for the user's
+// actions without a place, only from spaces that allow the model, and stores
+// nothing.
+func TestSuggestLabels(t *testing.T) {
+	s := newSite(t)
+	robin := s.login("robin")
+	mine := robin.create("robin", map[string]any{"kind": "action", "title": "Call the plumber", "time": "30m"})
+	robin.create("robin", map[string]any{"kind": "action", "title": "Has a place", "context": "home"})
+	robin.create("net", map[string]any{"kind": "action", "title": "Shared and unplaced", "owner": "robin"})
+	ask := func() (int, string, map[string]map[string]string, int) {
+		var res struct {
+			Labels  map[string]map[string]string
+			Skipped int
+		}
+		code, body := robin.do("POST", "/api/v1/engage/suggest", map[string]any{}, &res)
+		return code, body, res.Labels, res.Skipped
+	}
+	if code, body, _, _ := ask(); code != 400 || !strings.Contains(body, "ai.off") {
+		t.Errorf("without a backend: %d %s", code, body)
+	}
+	m := &model{answer: `[{"n":1,"context":"calls","time":"5m","energy":"low"}]`}
+	s.srv.AI = m
+	// Nothing allows a cloud model yet: nothing is sent.
+	if code, _, labels, skipped := ask(); code != 200 || len(labels) != 0 || skipped != 2 || m.calls() != 0 {
+		t.Errorf("no space allows it: %d %v skipped %d, %d calls", code, labels, skipped, m.calls())
+	}
+	robin.ok("PUT", "/api/v1/spaces/robin/ai", map[string]string{"policy": "any"}, nil)
+	code, _, labels, skipped := ask()
+	if code != 200 || skipped != 1 || m.calls() != 1 || len(labels) != 1 || labels[mine]["context"] != "calls" || labels[mine]["energy"] != "low" || labels[mine]["time"] != "" {
+		t.Fatalf("proposals: %d %v skipped %d, %d calls", code, labels, skipped, m.calls())
+	}
+	if sent := m.asked[0]; !strings.Contains(sent, "Call the plumber") || strings.Contains(sent, "Has a place") || strings.Contains(sent, "Shared and unplaced") || strings.Contains(sent, mine) {
+		t.Errorf("sent to the model:\n%s", sent)
+	}
+	// Nothing was stored.
+	var iv struct{ Context, Energy string }
+	robin.ok("GET", "/api/v1/items/"+mine, nil, &iv)
+	if iv.Context != "" || iv.Energy != "" {
+		t.Errorf("the proposal was stored: %+v", iv)
+	}
+}

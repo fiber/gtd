@@ -215,3 +215,32 @@ func TestSuggestTaskLines(t *testing.T) {
 		}
 	}
 }
+
+// TestSuggestLabels: only offered values for actions that were asked about
+// come back; the model sees numbers and titles, not IDs.
+func TestSuggestLabels(t *testing.T) {
+	f := &fake{answers: []string{"```json\n" + `[{"n":1,"context":"calls","time":"15m","energy":"low"},
+		{"n":"2","context":"moon","time":"3h","energy":"med"},
+		{"n":3,"context":"spa","time":"","energy":""},
+		{"n":9,"context":"calls"},
+		{"n":"x","context":"calls"}]` + "\n```"}}
+	actions := []Unlabelled{{ID: "01A", Title: "Call the plumber\nabout the quote", Project: "Bathroom"}, {ID: "01B", Title: "Write the report"}, {ID: "01C", Title: "Think"}}
+	got, err := SuggestLabels(context.Background(), f, actions, []string{"calls", "office", "agenda:Kim"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got["01A"] != (Label{"calls", "15m", "low"}) || got["01B"] != (Label{Energy: "med"}) {
+		t.Errorf("labels: %+v", got)
+	}
+	msg := f.asked[0]
+	if strings.Contains(msg, "01A") || !strings.Contains(msg, "1. Call the plumber about the quote (project: Bathroom)") || !strings.Contains(msg, "Places: calls, office, agenda:Kim") {
+		t.Errorf("message:\n%s", msg)
+	}
+	f.answers = []string{"I cannot do that."}
+	if _, err := SuggestLabels(context.Background(), f, actions, nil); err == nil {
+		t.Error("an answer that is no list was accepted")
+	}
+	if got, err := SuggestLabels(context.Background(), f, nil, nil); err != nil || len(got) != 0 || len(f.asked) != 2 {
+		t.Errorf("nothing to ask: %v %v, %d requests", got, err, len(f.asked))
+	}
+}
