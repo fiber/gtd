@@ -792,3 +792,12 @@ details.person-known .field { margin: 8px 0; }
 /* A PIN is typed into a plain field drawn as dots: a password field would call up the browser's password manager each time */
 input.pin { -webkit-text-security: disc; letter-spacing: .2em; }
 input.pin::placeholder { letter-spacing: normal; }
+
+/* Relations beside the tree: a project that moves with its foundation, shared actions, several areas */
+.chip.rests { background: color-mix(in srgb, var(--ok) 14%, transparent); color: color-mix(in srgb, var(--ok) 80%, var(--text)); }
+.chip.project.also, .chip.project.from { background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+.chip.picked { display: inline-flex; align-items: center; gap: 2px; }
+.chip.picked a { color: inherit; text-decoration: none; }
+.plan-action.shared { border-left: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+.plan-node.foundation { opacity: .92; }
+.plan-node.foundation .plan-action { pointer-events: auto; }

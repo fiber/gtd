@@ -665,8 +665,8 @@ func (s *Server) items(w http.ResponseWriter, r *http.Request, a actor) error {
 	match := func(want, have string) bool { return want == "" || want == have }
 	var list []*core.Item
 	st.Each(func(it *core.Item) {
-		if match(q.Get("kind"), it.Kind) && match(q.Get("state"), it.State) && match(q.Get("project"), it.Project) &&
-			match(q.Get("owner"), it.Owner) && match(q.Get("context"), it.Context) && match(q.Get("area"), it.Area) {
+		if match(q.Get("kind"), it.Kind) && match(q.Get("state"), it.State) && (q.Get("project") == "" || it.ForProject(q.Get("project"))) &&
+			match(q.Get("owner"), it.Owner) && match(q.Get("context"), it.Context) && (q.Get("area") == "" || it.InArea(q.Get("area"))) {
 			list = append(list, it)
 		}
 	})
@@ -741,14 +741,26 @@ func (s *Server) prompts(v *store.View, space string, logged []core.Op) []Prompt
 		return out
 	}
 	seen := map[string]bool{}
+	var rolls map[string]core.Rollup
 	for _, op := range logged {
 		it := st.Item(op.Item)
-		if op.Type != core.OpTransition || it == nil || it.Kind != core.KindAction || it.State != core.StDone || it.Project == "" || seen[it.Project] {
+		if op.Type != core.OpTransition || it == nil || it.Kind != core.KindAction || it.State != core.StDone {
 			continue
 		}
-		seen[it.Project] = true
-		if p := st.Item(it.Project); p != nil && p.State == core.StActive && !core.Alive(st, p.ID) {
-			out = append(out, Prompt{"next_action", space, p.ID, p.Title, p.Rev})
+		// Every project the action counted for is asked about once: its
+		// home project and the ones it also counted for. A project that
+		// rests on a live foundation is not stuck and is not asked about.
+		for _, id := range it.Projects() {
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
+			if rolls == nil {
+				rolls = core.Rollups(st, s.today())
+			}
+			if p := st.Item(id); p != nil && p.Kind == core.KindProject && p.State == core.StActive && rolls[id].Stuck() {
+				out = append(out, Prompt{"next_action", space, p.ID, p.Title, p.Rev})
+			}
 		}
 	}
 	return out
@@ -1155,9 +1167,13 @@ func (s *Server) areas(w http.ResponseWriter, r *http.Request, a actor) error {
 			case it.Kind == core.KindArea:
 				list = append(list, it)
 			case it.Kind == core.KindProject && it.State == core.StActive:
-				projects[it.Area]++
+				for _, a := range it.Areas() { // counted in every area it is in
+					projects[a]++
+				}
 			case it.Kind == core.KindAction && !finished(it.State):
-				actions[it.Area]++
+				for _, a := range it.Areas() {
+					actions[a]++
+				}
 			}
 		})
 		sort.Slice(list, func(i, j int) bool { return list[i].ID < list[j].ID })
@@ -1210,7 +1226,7 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request, a actor) error {
 			if p := q.Get("project"); p != "" && it.Project != p {
 				return
 			}
-			if ar := q.Get("area"); ar != "" && it.Area != ar {
+			if ar := q.Get("area"); ar != "" && !it.InArea(ar) {
 				return
 			}
 			text := strings.ToLower(it.Title + "\n" + openBody(it))
@@ -1251,7 +1267,7 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request, a actor) error {
 			}
 			it := st.Item(h.ID)
 			if it == nil || listed[it.ID] || it.Kind != core.KindNote || it.State == core.StTrashed ||
-				q.Get("project") != "" && it.Project != q.Get("project") || q.Get("area") != "" && it.Area != q.Get("area") {
+				q.Get("project") != "" && it.Project != q.Get("project") || q.Get("area") != "" && !it.InArea(q.Get("area")) {
 				continue
 			}
 			// A note that has the words but another state is counted already.

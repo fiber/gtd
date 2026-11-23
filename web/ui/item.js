@@ -5,7 +5,7 @@
 // ![[name.png]]) and maps them back to tokens on save.
 import { store } from './store.js';
 import { t, fmtTime, fmtDate } from './i18n.js';
-import { View, html, nothing, stateChip, chips, dateField, select, go, back, toast, icon } from './widgets.js';
+import { View, html, nothing, stateChip, chips, dateField, select, go, back, toast, icon, rests } from './widgets.js';
 import { whenOf } from './appoint.js';
 import { contactCard } from './contacts.js';
 
@@ -389,6 +389,28 @@ class Note extends View {
 
   // ---- rendering ----
 
+  // multi: a list of things an item points at. What is chosen shows as
+  // chips with a ×, and a select adds one more.
+  multi(label, chosen, candidates, href, set, add, about) {
+    const ids = chosen.map((x) => x.id);
+    const more = candidates.filter((c) => !ids.includes(c.id));
+    return html`<div class="field stack" title=${about || ''}><label>${label}</label>
+      ${chosen.length ? html`<div class="chips">${chosen.map((x) => html`
+        <span class="chip picked"><a href=${href + x.id}>${x.title}</a>
+          <button class="x" aria-label=${t('action.remove')} @click=${() => set(ids.filter((i) => i !== x.id))}>×</button></span>`)}</div>` : nothing}
+      ${more.length || !chosen.length ? html`
+        <select @change=${(e) => { const v = e.target.value; e.target.value = ''; if (v) set([...ids, v]); }}>
+          <option value="">${add}</option>
+          ${more.map((c) => html`<option value=${c.id}>${c.title}</option>`)}
+        </select>` : nothing}</div>`;
+  }
+
+  // The areas of an item are stored as the first and the others.
+  async setAreas(ids) {
+    const res = await this.run(() => store.patch(this.item, { area: ids[0] || '', more_areas: ids.slice(1) }));
+    if (res) this.saved = (this.saved || 0) + 1;
+  }
+
   fields() {
     const it = this.item;
     const o = it.options;
@@ -402,11 +424,21 @@ class Note extends View {
     if (it.kind === 'action' || it.kind === 'note') {
       belongs.push(f('project', select(o.projects, it.project, (v) => this.set('project', v), t('option.no_project'))));
     }
+    if (it.kind === 'action' && it.project) {
+      // One action, done once, that is a next action for other projects too.
+      belongs.push(this.multi(t('item.also_for'), it.also_for_list, o.projects.filter((p) => p.id !== it.project), 'p/',
+        (ids) => this.set('also_for', ids), t('option.add_also_for'), t('item.also_for_about')));
+    }
     if (it.kind === 'project') {
       belongs.push(f('parent', select(o.projects.filter((p) => p.id !== it.id), it.parent, (v) => this.set('parent', v), t('option.none'))));
+      // Projects whose work also serves this one: it moves with them.
+      belongs.push(this.multi(t('item.builds_on'), it.foundations, o.projects.filter((p) => p.id !== it.id), 'p/',
+        (ids) => this.set('builds_on', ids), t('option.add_builds_on'), t('item.builds_on_about')));
     }
     if (['action', 'project', 'note'].includes(it.kind)) {
-      belongs.push(f('area', select(o.areas, it.area, (v) => this.set('area', v), t('option.none'))));
+      // Every area it is in; the first is the one lists show it under.
+      belongs.push(this.multi(t('field.area'), it.areas, o.areas, 'i/',
+        (ids) => this.setAreas(ids), t('option.add_area')));
     }
     const elsewhere = store.me.spaces.filter((sp) => sp.id !== it.space);
     if (it.kind !== 'area' && elsewhere.length) {
@@ -582,7 +614,7 @@ class Note extends View {
               <button class="link" @click=${() => this.lock()}>${t('note.lock_now')}</button>` : nothing}
             ${it.generated ? html`<span class="chip generated" title=${t('item.generated_hint')}>✦ ${t('item.generated')}</span>` : nothing}
             ${it.deferred ? html`<span class="chip deferred">${t('item.deferred', { date: it.defer_until })}</span>` : nothing}
-            ${it.rollup && it.state === 'active' && !it.rollup.alive ? html`<span class="chip stuck">${t('project.stuck')}</span>` : nothing}
+            ${it.rollup && it.state === 'active' && !it.rollup.alive ? rests(it.rollup) : nothing}
           </span>
           <input class="title" type="text" .value=${it.title} aria-label=${t('field.title')}
             @change=${(e) => e.target.value.trim() && this.set('title', e.target.value.trim())}>
@@ -642,6 +674,7 @@ class Note extends View {
         ${this.related('item.sources', it.sources)}
         ${this.related('item.derived', it.derived)}
         ${this.related('item.dependents', it.dependents)}
+        ${this.related('item.supports', it.supports)}
         ${this.related('item.backlinks', it.backlinks)}
         ${it.related.length ? html`<div class="related"><label>${t('item.related')}</label>
           ${it.related.map((x) => html`<a class="chip link" data-state=${x.state} href=${'i/' + x.id}

@@ -170,6 +170,15 @@ class Plan extends View {
     });
   }
 
+  // A shared action leaves this project's plan; the action itself and its
+  // home project are untouched.
+  async unshare(a, p) {
+    await this.run(async () => {
+      const it = await store.item(a.id);
+      await store.patch(it, { also_for: (it.also_for || []).filter((id) => id !== p.id) });
+    });
+  }
+
   // One tap files a suggested note into this project.
   async fileHere(n) {
     const ops = [{ type: 'patch', item: n.id, base_rev: n.rev, changes: [{ field: 'project', new: this.root.id }] }];
@@ -244,6 +253,12 @@ class Plan extends View {
                   ${row(a, { state: true, noProject: true })}
                 </div>`;
             })}`)}
+          ${(this.plan.shared || []).filter((a) => a.in === p.id).map((a) => html`
+            <div class="plan-action shared ${['done', 'dropped'].includes(a.state) ? 'finished' : ''}">
+              ${row(a, { state: true, noProject: true, noAlso: true, actions: html`
+                <span class="chip project from" title=${t('plan.shared_hint')}>${t('plan.shared_from', { title: a.project_title })}</span>
+                <button title=${t('plan.unshare_hint')} @click=${() => this.unshare(a, p)}>${t('plan.unshare')}</button>` })}
+            </div>`)}
           <form class="inline" @submit=${(e) => this.addAction(e, p)}>
             <input type="text" placeholder=${t('plan.add_action')}><button>${t('action.add')}</button>
           </form>`}
@@ -265,6 +280,20 @@ class Plan extends View {
       ${pl.warnings.length ? html`<ul class="warnings">${pl.warnings.map((w) => html`
         <li>${t('warning.' + w.Type, { item: this.title(w.Item), other: this.title(w.Other) })}</li>`)}</ul>` : nothing}
       ${tree(pl.projects).map(([p, depth]) => this.node(p, depth))}
+
+      ${(pl.built_on || []).length ? html`
+        <h2 title=${t('plan.built_on_hint')}>${t('plan.built_on')}</h2>
+        ${pl.built_on.map((f) => html`
+          <section class="plan-node foundation">
+            <div class="plan-head"><a class="title" href=${'p/' + f.id}>${f.title}</a>
+              <span class="meta">${meta(f, { state: f.state !== 'active' })}</span></div>
+            ${f.next.map((a) => html`<div class="plan-action">${row(a, { state: a.state !== 'next', noProject: true })}</div>`)}
+            ${f.more ? html`<p class="hint"><a href=${'p/' + f.id}>${t('plan.built_on_more', { n: f.more })}</a></p>` : nothing}
+            ${!f.next.length ? html`<p class="hint">${t('plan.built_on_none')}</p>` : nothing}
+          </section>`)}` : nothing}
+      ${(pl.supports || []).length ? html`
+        <h2 title=${t('plan.supports_hint')}>${t('plan.supports')}</h2>
+        ${pl.supports.map((s) => row(s, { href: '/p/' + s.id, state: s.state !== 'active' }))}` : nothing}
 
       ${pl.suggested.length ? html`
         <h2>${t('plan.belong_here')}</h2>

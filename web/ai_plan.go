@@ -60,7 +60,7 @@ func (s *Server) projectSteps(w http.ResponseWriter, r *http.Request, a actor) e
 	}
 	pr := ai.Project{Title: it.Title, Body: it.Body}
 	st.Each(func(x *core.Item) {
-		if x.Kind != core.KindAction || x.Project != it.ID {
+		if x.Kind != core.KindAction || !x.ForProject(it.ID) {
 			return
 		}
 		switch x.State {

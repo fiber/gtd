@@ -152,8 +152,9 @@ type mcpItem struct {
 	// More next actions of the same project, not listed (one per project).
 	More int `json:"more_in_project,omitempty"`
 	// For a project: its next action, or that it has none.
-	NextAction string `json:"next_action,omitempty"`
-	Stuck      bool   `json:"stuck,omitempty"`
+	NextAction string   `json:"next_action,omitempty"`
+	Stuck      bool     `json:"stuck,omitempty"`
+	MovesWith  []string `json:"moves_with,omitempty"` // no next action of its own: it rests on these projects it builds on
 }
 
 func mcpBrief(b Brief) mcpItem {
@@ -405,7 +406,7 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 		},
 		{
 			Name:        "list_projects",
-			Description: "The user's active projects, each with its next action. A project without one is stuck.",
+			Description: "The user's active projects, each with its next action. A project without one is stuck, unless it builds on a project that moves (moves_with).",
 			Schema:      schema(propSpace + `,` + propLimit),
 			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
 				var in struct {
@@ -443,10 +444,16 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 					slices.SortFunc(projects, func(a, b *core.Item) int { return strings.Compare(a.ID, b.ID) })
 					for _, p := range projects {
 						m := mcpBrief(brief(st, p, today, nil))
-						if at := slices.IndexFunc(next, func(a *core.Item) bool { return a.Project == p.ID }); at >= 0 {
+						if at := slices.IndexFunc(next, func(a *core.Item) bool { return a.ForProject(p.ID) }); at >= 0 {
 							m.NextAction = next[at].Title
 						} else {
-							m.Stuck = !core.Rollups(st, today)[p.ID].Alive
+							// Without a next action it is stuck, unless a project
+							// it builds on moves: then it moves with that one.
+							r := core.Rollups(st, today)[p.ID]
+							m.Stuck = r.Stuck()
+							for _, f := range r.Rests {
+								m.MovesWith = append(m.MovesWith, f.Title)
+							}
 						}
 						out = append(out, m)
 					}
@@ -537,6 +544,30 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 					if out[name] = items; more > 0 {
 						out["more_"+name] = more
 					}
+				}
+				// What reaches beyond the project itself: actions of other
+				// projects that also count for it, the projects it builds
+				// on (with what moves there) and the ones that build on it.
+				if len(p.Shared) > 0 {
+					shared := make([]Brief, len(p.Shared))
+					for i, sh := range p.Shared {
+						shared[i] = sh.Brief
+					}
+					out["actions_shared_from_other_projects"], _ = cut(shared)
+				}
+				if len(p.BuiltOn) > 0 {
+					type foundation struct {
+						mcpItem
+						Next []mcpItem `json:"next_actions"`
+					}
+					list := []foundation{}
+					for _, f := range p.BuiltOn {
+						list = append(list, foundation{mcpBrief(f.Brief), briefs(f.Next)})
+					}
+					out["builds_on"] = list
+				}
+				if len(p.Supports) > 0 {
+					out["built_on_by"], _ = cut(p.Supports)
 				}
 				return out, nil
 			},

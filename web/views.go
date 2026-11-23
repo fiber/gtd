@@ -29,17 +29,22 @@ type Named struct {
 
 // Brief is an item in a list, on the board or in the plan.
 type Brief struct {
-	ID           string       `json:"id"`
-	Space        string       `json:"space"`
-	Kind         string       `json:"kind"`
-	State        string       `json:"state"`
-	Rev          uint64       `json:"rev"`
-	Title        string       `json:"title"`
-	Project      string       `json:"project,omitempty"`
-	ProjectTitle string       `json:"project_title,omitempty"`
-	Parent       string       `json:"parent,omitempty"`
-	Area         string       `json:"area,omitempty"`
-	AreaTitle    string       `json:"area_title,omitempty"`
+	ID           string `json:"id"`
+	Space        string `json:"space"`
+	Kind         string `json:"kind"`
+	State        string `json:"state"`
+	Rev          uint64 `json:"rev"`
+	Title        string `json:"title"`
+	Project      string `json:"project,omitempty"`
+	ProjectTitle string `json:"project_title,omitempty"`
+	Parent       string `json:"parent,omitempty"`
+	Area         string `json:"area,omitempty"`
+	AreaTitle    string `json:"area_title,omitempty"`
+	// MoreAreas are the areas it is in besides the first, and AlsoFor the
+	// projects an action also counts for besides its home project, each
+	// with its title (core/relations.go). What is trashed is left out.
+	MoreAreas    []Named      `json:"more_area_list,omitempty"`
+	AlsoFor      []Named      `json:"also_for_list,omitempty"`
 	Context      string       `json:"context,omitempty"`
 	Owner        string       `json:"owner,omitempty"`
 	DelegatedBy  string       `json:"delegated_by,omitempty"`
@@ -84,6 +89,18 @@ func named(items []*core.Item) []Named {
 	return out
 }
 
+// refs names the items of the given kind behind a list of IDs, leaving out
+// what is not there (any more) or in the trash. nil for none.
+func refs(st *core.State, ids []string, kind string) []Named {
+	var out []Named
+	for _, id := range ids {
+		if x := st.Item(id); x != nil && x.Kind == kind && x.State != core.StTrashed {
+			out = append(out, Named{ID: x.ID, Title: x.Title, State: x.State})
+		}
+	}
+	return out
+}
+
 func finished(state string) bool {
 	return state == core.StDone || state == core.StDropped || state == core.StTrashed
 }
@@ -100,6 +117,7 @@ func brief(st *core.State, it *core.Item, today string, roll map[string]core.Rol
 	}
 	b.FromLink, _ = fromLink(it)
 	b.Confidential = it.Confidential
+	b.MoreAreas, b.AlsoFor = refs(st, it.MoreAreas, core.KindArea), refs(st, it.AlsoFor, core.KindProject)
 	if it.Kind == core.KindAction {
 		b.WaitsFor = named(core.OpenBlockers(st, it))
 	}
@@ -257,6 +275,13 @@ type ItemView struct {
 	// ContactCard: what the viewer's own contacts know about whom this
 	// action is done with, waits for or is to be raised with (contacts.go).
 	ContactCard *contactCard `json:"contact_card,omitempty"`
+	// The relations beside the tree (core/relations.go), with titles: every
+	// area the item is in, the projects an action also counts for, the
+	// projects a project builds on, and the projects that build on it.
+	AreaList    []Named `json:"areas"`
+	AlsoForList []Named `json:"also_for_list"`
+	Foundations []Named `json:"foundations"`
+	Supports    []Named `json:"supports"`
 }
 
 // Related is an item similar to the one shown.
@@ -376,6 +401,16 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 		iv.FromLink = link
 		iv.HandBack = core.HandoverOutcome(core.OutcomeReopened, it.State) == ""
 	}
+	iv.AreaList, iv.AlsoForList, iv.Foundations, iv.Supports = []Named{}, []Named{}, []Named{}, []Named{}
+	if a := refs(st, it.Areas(), core.KindArea); a != nil {
+		iv.AreaList = a
+	}
+	if p := refs(st, it.AlsoFor, core.KindProject); p != nil {
+		iv.AlsoForList = p
+	}
+	if it.Kind == core.KindProject {
+		iv.Foundations, iv.Supports = named(core.Foundations(st, it)), named(core.Supports(st, it.ID))
+	}
 	iv.CanNudge = canNudge(it, v.User())
 	iv.ContactCard = s.itemContact(v.User(), it)
 	for _, l := range s.userLinks(v.User()) {
@@ -445,6 +480,11 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 	// "Related" is for what is close in meaning and not linked yet: what the
 	// page already shows under another heading is left out.
 	linked := map[string]bool{it.Project: true, it.Parent: true, it.Area: true}
+	for _, l := range [][]string{it.MoreAreas, it.AlsoFor, it.BuildsOn} {
+		for _, id := range l {
+			linked[id] = true
+		}
+	}
 	for _, l := range [][]Named{iv.Blockers, iv.Dependents, iv.Backlinks, iv.Derived, iv.Sources} {
 		for _, n := range l {
 			linked[n.ID] = true
@@ -491,7 +531,8 @@ func board(st *core.State, today string, now time.Time, area, project, field str
 		if it.Kind != core.KindAction && it.Kind != core.KindCapture {
 			return
 		}
-		if area != "" && it.Area != area || project != "" && !inSubtree[it.Project] || field != "" && it.Fields[fk] != fv {
+		inProject := slices.ContainsFunc(it.Projects(), func(p string) bool { return inSubtree[p] })
+		if area != "" && !it.InArea(area) || project != "" && !inProject || field != "" && it.Fields[fk] != fv {
 			return
 		}
 		key := it.State
@@ -588,7 +629,31 @@ type Plan struct {
 	// Appointments of the next two weeks that the viewer linked to the root
 	// project (appoint.go). They are the viewer's own: calendars are per user.
 	Appointments []dayEvent `json:"appointments"`
+	// Shared are actions of other projects that also count for a project of
+	// this plan: each is shown there, marked with its home project.
+	Shared []SharedStep `json:"shared"`
+	// BuiltOn are the projects the root builds on, each with its next
+	// actions, so that the plan shows what is moving underneath it; Supports
+	// are the projects that build on the root.
+	BuiltOn  []Foundation `json:"built_on"`
+	Supports []Brief      `json:"supports"`
 }
+
+// SharedStep is an action in the plan of a project it also counts for.
+type SharedStep struct {
+	Brief
+	In string `json:"in"` // the project of this plan it is shown in
+}
+
+// Foundation is a project another one builds on, as that one's plan shows it.
+type Foundation struct {
+	Brief
+	Next []Brief `json:"next"` // its next actions, the first few
+	More int     `json:"more"` // how many more it has
+}
+
+// foundationNext is how many next actions of a foundation a plan shows.
+const foundationNext = 3
 
 func plan(st *core.State, root *core.Item, today string) *Plan {
 	roll := core.Rollups(st, today)
@@ -607,9 +672,13 @@ func plan(st *core.State, root *core.Item, today string) *Plan {
 		}
 		order = append(order, kids...)
 	}
-	p := &Plan{Root: root.ID, Space: root.Space, Projects: briefs(st, order, today, roll), Warnings: []core.Warning{}, Suggested: []Brief{}}
-	var actions, notes []*core.Item
+	p := &Plan{Root: root.ID, Space: root.Space, Projects: briefs(st, order, today, roll), Warnings: []core.Warning{}, Suggested: []Brief{},
+		Shared: []SharedStep{}, BuiltOn: []Foundation{}, Supports: briefs(st, core.Supports(st, root.ID), today, roll)}
+	var actions, notes, shared []*core.Item
 	st.Each(func(it *core.Item) {
+		if it.Kind == core.KindAction && it.State != core.StTrashed && slices.ContainsFunc(it.AlsoFor, func(id string) bool { return in[id] }) {
+			shared = append(shared, it)
+		}
 		if !in[it.Project] || it.State == core.StTrashed {
 			return
 		}
@@ -623,6 +692,29 @@ func plan(st *core.State, root *core.Item, today string) *Plan {
 	sort.Slice(actions, func(i, j int) bool { return actions[i].ID < actions[j].ID })
 	sort.Slice(notes, func(i, j int) bool { return notes[i].ID < notes[j].ID })
 	p.Actions, p.Notes = briefs(st, actions, today, nil), briefs(st, notes, today, nil)
+	sort.Slice(shared, func(i, j int) bool { return shared[i].ID < shared[j].ID })
+	for _, it := range shared {
+		for _, id := range it.AlsoFor {
+			if in[id] {
+				p.Shared = append(p.Shared, SharedStep{brief(st, it, today, nil), id})
+			}
+		}
+	}
+	for _, f := range core.Foundations(st, root) {
+		fd := Foundation{Brief: brief(st, f, today, roll), Next: []Brief{}}
+		var next []*core.Item
+		st.Each(func(it *core.Item) {
+			if it.Kind == core.KindAction && it.ForProject(f.ID) && (it.State == core.StNext || it.State == core.StWaiting) && !core.Deferred(it, today) {
+				next = append(next, it)
+			}
+		})
+		core.SortEngage(next, today)
+		if len(next) > foundationNext {
+			next, fd.More = next[:foundationNext], len(next)-foundationNext
+		}
+		fd.Next = briefs(st, next, today, nil)
+		p.BuiltOn = append(p.BuiltOn, fd)
+	}
 	mine := map[string]bool{}
 	for _, a := range actions {
 		mine[a.ID] = true

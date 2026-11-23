@@ -208,7 +208,9 @@ func areas(env ReviewEnv) []map[string]any {
 		projects := map[string]int{}
 		st.Each(func(it *core.Item) {
 			if it.Kind == core.KindProject && it.State == core.StActive {
-				projects[it.Area]++
+				for _, a := range it.Areas() {
+					projects[a]++
+				}
 			}
 		})
 		for _, a := range items(st, func(it *core.Item) bool { return it.Kind == core.KindArea && it.State == core.StActive }) {
@@ -302,14 +304,16 @@ func (r Review) Step(env ReviewEnv) Step {
 		roll := core.Rollups(c.st, env.Today)[c.it.ID]
 		var open []string
 		for _, a := range items(c.st, func(a *core.Item) bool {
-			return a.Kind == core.KindAction && a.Project == c.it.ID && (a.State == core.StNext || a.State == core.StWaiting || a.State == core.StPlanned)
+			return a.Kind == core.KindAction && a.ForProject(c.it.ID) && (a.State == core.StNext || a.State == core.StWaiting || a.State == core.StPlanned)
 		}) {
 			open = append(open, a.Title)
 		}
 		s.Type = TypeForm
 		s.Options = opt("keep", "someday", "done", "drop")
 		s.Fields = []Field{{Key: "next_action", Type: "text", Label: "field.action", Hint: "review.hint.next_action"}}
-		s.Data["alive"], s.Data["rollup"], s.Data["actions"] = roll.Alive, roll, open
+		// alive: it does not need a next action now, by its own work or
+		// because it rests on a foundation that moves (rollup.rests).
+		s.Data["alive"], s.Data["rollup"], s.Data["actions"] = !roll.Stuck(), roll, open
 	case PhaseStale:
 		s.Type = TypeForm
 		s.Options = opt("keep", "defer", "someday", "drop")
@@ -363,7 +367,7 @@ func (r Review) Next(env ReviewEnv, in Input, newID func() string) (next Review,
 		switch in.Choice {
 		case "keep":
 			action := in.Values["next_action"]
-			alive := core.Rollups(c.st, env.Today)[c.it.ID].Alive
+			alive := !core.Rollups(c.st, env.Today)[c.it.ID].Stuck()
 			if !alive && len(action) == 0 {
 				// A kept project must be alive: it needs a next action now.
 				return r, "", nil, false, &InputError{"next_action", "err.stuck"}

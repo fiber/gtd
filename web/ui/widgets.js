@@ -128,7 +128,9 @@ export function meta(b, opts = {}) {
   return html`
     ${opts.state ? stateChip(b.state) : nothing}
     ${b.project_title && !opts.noProject ? html`<span class="chip project">${b.project_title}</span>` : nothing}
+    ${opts.noAlso ? nothing : (b.also_for_list || []).map((p) => html`<span class="chip project also" title=${t('item.also_for_hint', { title: p.title })}>+ ${p.title}</span>`)}
     ${b.area_title && opts.area ? html`<span class="chip">${b.area_title}</span>` : nothing}
+    ${opts.area ? (b.more_area_list || []).map((a) => html`<span class="chip">${a.title}</span>`) : nothing}
     ${b.context ? html`<span class="chip context">${contextLabel(b.context)}</span>` : nothing}
     ${b.owner && b.owner !== store.me.user.id ? html`<span class="chip owner">${b.owner}</span>` : nothing}
     ${b.from_link ? html`<span class="chip owner">${t('item.from_link', { name: b.from_link })}</span>` : nothing}
@@ -147,8 +149,17 @@ export function meta(b, opts = {}) {
     ${b.attachments ? html`<span class="chip">${t('item.files', { n: b.attachments })}</span>` : nothing}
     ${b.rollup ? html`
       <span class="chip">${b.rollup.done}/${b.rollup.total}</span>
-      ${b.state === 'active' && !b.rollup.alive ? html`<span class="chip stuck">${t('project.stuck')}</span>` : nothing}
+      ${b.state === 'active' && !b.rollup.alive ? rests(b.rollup) : nothing}
       ${b.rollup.slipping ? html`<span class="chip slipping">${t('project.slipping')}</span>` : nothing}` : nothing}`;
+}
+
+// rests is the chip of an active project without a next action of its own:
+// "stuck", or, if a project it builds on is moving, a quiet "moves with …".
+// Which of the two it is, the server says (rollup.rests).
+export function rests(rollup) {
+  return rollup.rests?.length
+    ? html`<span class="chip rests" title=${t('project.rests_hint')}>${t('project.rests', { title: rollup.rests.map((f) => f.title).join(', ') })}</span>`
+    : html`<span class="chip stuck">${t('project.stuck')}</span>`;
 }
 
 // ages says when an item last changed, as an age, and when it was first

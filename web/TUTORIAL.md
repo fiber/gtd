@@ -25,7 +25,7 @@ gtd uses a small vocabulary. Each word means one thing.
 |---|---|---|
 | **Capture** | A raw thought you got out of your head. It sits in the inbox until you decide what it is. | "tap in kitchen drips ask landlord" |
 | **Action** | One physical thing you can do in one go. It starts with a verb. | "Call the plumber about the quote" |
-| **Project** | An outcome that needs more than one action. It is phrased as the finished result, and it is done when that result is true. Projects can contain sub-projects. | "Kitchen renovated" |
+| **Project** | An outcome that needs more than one action. It is phrased as the finished result, and it is done when that result is true. Projects can contain sub-projects, and a project can build on others: while one of those moves, it is not stuck ("moves with …"). An action can also count for further projects, and anything can be in several areas; all of this is set under Details on the item's page. | "Kitchen renovated" |
 | **Area** | A part of your life or work that you look after for as long as you have it. An area is never finished; it is where projects and actions belong. | "Home", "Health", "Finances" |
 | **Note** | Something worth keeping: an idea, call notes, a design, a reference. Written in Markdown, with images and files. | "Call with the plumber, 19 Nov" |
 | **Space** | Who can see it. You have one personal space; a shared space has members (for example a team, or you and your partner). | "Team", "Family" |

@@ -3,7 +3,7 @@
 // type and posts the answer. It knows nothing about any particular wizard.
 import { store } from './store.js';
 import { t, label, fmtDate } from './i18n.js';
-import { View, html, nothing, chips, dateField, select, go } from './widgets.js';
+import { View, html, nothing, chips, dateField, select, go, rests } from './widgets.js';
 import './prep.js';
 
 class Wizard extends View {
@@ -212,7 +212,7 @@ class Wizard extends View {
       ${d.count !== undefined ? html`<p class="facts">${t('review.unsorted_count', { n: d.count })}</p>` : nothing}
       ${d.alive !== undefined ? html`<p class="facts">
         <span class="chip">${d.rollup.done}/${d.rollup.total}</span>
-        ${d.alive ? nothing : html`<span class="chip stuck">${t('project.stuck')}</span>`}
+        ${d.rollup.alive ? nothing : rests(d.rollup)}
         ${(d.actions || []).map((x) => html`<span class="chip s-active">${x}</span>`)}</p>` : nothing}
       ${d.since ? html`<p class="facts">${t('review.since', { date: fmtDate(d.since) })}${d.waiting_on ? ' · ' + t('item.waiting_on', { name: d.waiting_on }) : ''}</p>` : nothing}
       ${d.items ? html`<div class="facts">${d.items.map((x) => html`
