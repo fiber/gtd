@@ -160,7 +160,10 @@ func cmdAgent(args []string, stdout, stderr io.Writer) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if once {
-		return r.cycle(ctx)
+		if err := r.cycle(ctx); err != nil {
+			return fmt.Errorf("gtd agent: %s", agentWhy(err))
+		}
+		return nil
 	}
 	fmt.Fprintf(stdout, "gtd agent: collecting from %s, state in %s, running %q\n", url, dir, r.command[0])
 	wake := link.Wake(ctx)
