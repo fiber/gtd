@@ -265,3 +265,49 @@ func TestSuggestClarify(t *testing.T) {
 		t.Error("an answer that is no object was accepted")
 	}
 }
+
+// TestWhyItFailed: a rate limit, a rejected key and an unknown model are
+// told apart, for both providers, with the provider's own words kept.
+func TestWhyItFailed(t *testing.T) {
+	backoff = time.Millisecond
+	status := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(status)
+		io.WriteString(w, `{"error":{"message":"the vendor's reason"}}`)
+	}))
+	defer srv.Close()
+	for _, provider := range []string{"anthropic", "gemini"} {
+		p, err := New(Options{Provider: provider, APIKey: "k", BaseURL: srv.URL})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range []struct {
+			status int
+			is     []error
+			not    []error
+		}{
+			{429, []error{ErrQuota, ErrUnavailable}, []error{ErrKey}},
+			{503, []error{ErrUnavailable}, []error{ErrQuota, ErrKey, ErrModel}},
+			{401, []error{ErrKey}, []error{ErrUnavailable}},
+			{403, []error{ErrKey}, []error{ErrUnavailable}},
+			{404, []error{ErrModel}, []error{ErrUnavailable, ErrKey}},
+			{400, nil, []error{ErrUnavailable, ErrKey, ErrModel, ErrQuota}},
+		} {
+			status = c.status
+			_, err := p.Ask(context.Background(), "s", "m")
+			if err == nil || !strings.Contains(err.Error(), "the vendor's reason") {
+				t.Errorf("%s %d: %v", provider, c.status, err)
+			}
+			for _, want := range c.is {
+				if !errors.Is(err, want) {
+					t.Errorf("%s %d: %v is not %v", provider, c.status, err, want)
+				}
+			}
+			for _, bad := range c.not {
+				if errors.Is(err, bad) {
+					t.Errorf("%s %d: %v is %v", provider, c.status, err, bad)
+				}
+			}
+		}
+	}
+}

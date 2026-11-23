@@ -65,9 +65,16 @@ func (g *gemini) Ask(ctx context.Context, system, message string) (string, error
 		defer resp.Body.Close()
 		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 		switch {
+		case resp.StatusCode == 429:
+			wait, _ := strconv.Atoi(resp.Header.Get("retry-after"))
+			return true, time.Duration(wait) * time.Second, fmt.Errorf("%w: %w: %s answered %d: %s", ErrUnavailable, ErrQuota, g.Name(), resp.StatusCode, apiMessage(raw))
 		case resp.StatusCode == 429 || resp.StatusCode == 503:
 			wait, _ := strconv.Atoi(resp.Header.Get("retry-after"))
 			return true, time.Duration(wait) * time.Second, fmt.Errorf("%w: %s answered %d: %s", ErrUnavailable, g.Name(), resp.StatusCode, apiMessage(raw))
+		case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
+			return false, 0, fmt.Errorf("%w: %s answered %d: %s", ErrKey, g.Name(), resp.StatusCode, apiMessage(raw))
+		case resp.StatusCode == http.StatusNotFound:
+			return false, 0, fmt.Errorf("%w: %s answered %d: %s", ErrModel, g.Name(), resp.StatusCode, apiMessage(raw))
 		case resp.StatusCode != http.StatusOK:
 			return false, 0, fmt.Errorf("ai: %s answered %d: %s", g.Name(), resp.StatusCode, apiMessage(raw))
 		}

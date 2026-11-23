@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -37,6 +38,26 @@ func (s *Server) aiFor(user string, sp *core.Space) (ai.Provider, error) {
 		return nil, &keyError{http.StatusForbidden, "ai.policy", ""}
 	}
 	return p, nil
+}
+
+// aiFailed turns a backend's failure into what the user is told, and writes
+// the backend's own words to the server's log: the user sees which kind of
+// failure it is, the operator sees why.
+func (s *Server) aiFailed(user string, err error) error {
+	log.Printf("gtd: ai: asked by %s: %v", user, err)
+	switch {
+	case errors.Is(err, ai.ErrQuota):
+		return &keyError{http.StatusBadGateway, "ai.quota", ""}
+	case errors.Is(err, ai.ErrUnavailable), errors.Is(err, context.DeadlineExceeded):
+		return &keyError{http.StatusBadGateway, "ai.unavailable", ""}
+	case errors.Is(err, ai.ErrKey):
+		return &keyError{http.StatusBadGateway, "ai.key", ""}
+	case errors.Is(err, ai.ErrModel):
+		return &keyError{http.StatusBadGateway, "ai.model", ""}
+	case errors.Is(err, ai.ErrRefused):
+		return &keyError{http.StatusBadGateway, "ai.refused", ""}
+	}
+	return &keyError{http.StatusBadGateway, "ai.failed", ""}
 }
 
 // userAI is a user's own generation backend (user state "ai"): their
@@ -163,13 +184,8 @@ func (s *Server) taskLines(w http.ResponseWriter, r *http.Request, a actor) erro
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Minute)
 	defer cancel()
 	lines, err := ai.SuggestTaskLines(ctx, p, it.Title, it.Body, names)
-	switch {
-	case errors.Is(err, ai.ErrUnavailable):
-		return &keyError{http.StatusBadGateway, "ai.unavailable", ""}
-	case errors.Is(err, ai.ErrRefused):
-		return &keyError{http.StatusBadGateway, "ai.refused", ""}
-	case err != nil:
-		return err
+	if err != nil {
+		return s.aiFailed(a.user, err)
 	}
 	if lines == nil {
 		lines = []ai.TaskLine{}
@@ -216,13 +232,8 @@ func (s *Server) suggestLabels(w http.ResponseWriter, r *http.Request, a actor) 
 			ask[i] = ai.Unlabelled{ID: it.ID, Title: it.Title, Project: title(st, it.Project)}
 		}
 		got, err := ai.SuggestLabels(ctx, p, ask, core.Contexts(st, a.user))
-		switch {
-		case errors.Is(err, ai.ErrUnavailable):
-			return &keyError{http.StatusBadGateway, "ai.unavailable", ""}
-		case errors.Is(err, ai.ErrRefused):
-			return &keyError{http.StatusBadGateway, "ai.refused", ""}
-		case err != nil:
-			return err
+		if err != nil {
+			return s.aiFailed(a.user, err)
 		}
 		for _, it := range items {
 			l, ok := got[it.ID]
@@ -310,13 +321,8 @@ func (s *Server) clarifySuggest(ctx context.Context, v *store.View, ws *wizardSe
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	got, err := ai.SuggestClarify(ctx, p, text, env.Contexts, titles)
-	switch {
-	case errors.Is(err, ai.ErrUnavailable):
-		return &keyError{http.StatusBadGateway, "ai.unavailable", ""}
-	case errors.Is(err, ai.ErrRefused):
-		return &keyError{http.StatusBadGateway, "ai.refused", ""}
-	case err != nil:
-		return err
+	if err != nil {
+		return s.aiFailed(ws.user, err)
 	}
 	if i, err := strconv.Atoi(got["project"]); err == nil && i < len(env.Projects) {
 		got["project"] = env.Projects[i].ID

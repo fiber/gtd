@@ -31,6 +31,14 @@ var (
 	// ErrUnavailable: the model could not be reached, or said "not now"
 	// (rate limit, overload) after the retries. Trying again later may work.
 	ErrUnavailable = errors.New("ai: model unavailable")
+	// ErrQuota: the provider says the key's rate limit or quota is used up
+	// (429). It is also ErrUnavailable: waiting may help, or the plan does not
+	// cover the model.
+	ErrQuota = errors.New("ai: rate limit or quota reached")
+	// ErrKey: the provider did not accept the API key (401, 403).
+	ErrKey = errors.New("ai: the API key was not accepted")
+	// ErrModel: the provider does not know the model (404).
+	ErrModel = errors.New("ai: unknown model")
 	// ErrRefused: the model declined to answer this request.
 	ErrRefused = errors.New("ai: the model declined")
 )
