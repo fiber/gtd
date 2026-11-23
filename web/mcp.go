@@ -531,7 +531,7 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 		},
 		{
 			Name:        "search",
-			Description: "Find items by words in their title, text and attached PDFs. Where the server has a similarity index, items close in meaning follow (similar: true). Archived notes are left out.",
+			Description: "Find items by words in their title, text and attached PDFs. Where the server has a similarity index, items close in meaning follow (similar: true). Archived notes are left out. Each hit says when it was written: a note is a record of its day, not of how things stand now, so say how old your source is and do not present old plans as open.",
 			Schema:      schema(`"query":{"type":"string"},`+propSpace+`,`+propLimit, "query"),
 			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
 				var in struct {
@@ -555,12 +555,13 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 					State   string `json:"state"`
 					Title   string `json:"title"`
 					Space   string `json:"space"`
+					Written string `json:"written"` // the day it was written; old text may no longer hold
 					Similar bool   `json:"similar,omitempty"`
 				}
 				hits := []hit{}
 				for _, h := range res.Hits {
 					if in.Space == "" || h.Space == in.Space {
-						hits = append(hits, hit{h.ID, h.Kind, h.State, h.Title, h.Space, h.Similar})
+						hits = append(hits, hit{h.ID, h.Kind, h.State, h.Title, h.Space, h.Created.Format(time.DateOnly), h.Similar})
 					}
 				}
 				out := map[string]any{"hits": hits, "by_meaning": res.Semantic}

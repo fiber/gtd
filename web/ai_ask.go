@@ -32,6 +32,7 @@ type askSource struct {
 	Title     string `json:"title"`
 	State     string `json:"state"`
 	SpaceName string `json:"space_name"`
+	Written   string `json:"written"` // the day the note was written
 }
 
 // passage picks the part of a note that goes to the model: the paragraph
@@ -110,8 +111,8 @@ func (s *Server) ask(w http.ResponseWriter, r *http.Request, a actor) error {
 			continue
 		}
 		it := st.Item(h.ID)
-		if it == nil || it.Kind != core.KindNote || it.State == core.StTrashed {
-			continue
+		if it == nil || it.Kind != core.KindNote || it.State == core.StTrashed || it.State == core.StArchived {
+			continue // what was put away is not asked: it is history, not how things stand
 		}
 		if _, err := s.aiFor(a.user, st.Space); err != nil {
 			skipped++ // this space's text stays where it is
@@ -121,8 +122,10 @@ func (s *Server) ask(w http.ResponseWriter, r *http.Request, a actor) error {
 		if text == "" {
 			text = it.Title // a note that is only a title
 		}
-		passages = append(passages, ai.Passage{Title: it.Title, Text: text})
-		notes = append(notes, askSource{ID: it.ID, Title: it.Title, State: it.State, SpaceName: st.Space.Name})
+		// The model is told when each note was written, and so is the reader.
+		written := it.Created.Format(time.DateOnly)
+		passages = append(passages, ai.Passage{Title: it.Title, Text: text, Written: written})
+		notes = append(notes, askSource{ID: it.ID, Title: it.Title, State: it.State, SpaceName: st.Space.Name, Written: written})
 		if len(passages) == askNotes {
 			break
 		}

@@ -8,3 +8,5 @@ Rules:
 - Answer in the language of the question.
 
 Answer with the answer text and nothing else.
+
+Each passage says when its note was written. A note records how things stood that day. If your answer rests on a note that is more than a few months old, say so in the answer ("as of May 2025 …"), and do not present an old plan or an old open question as still open.

@@ -70,7 +70,7 @@ func TestAskNotes(t *testing.T) {
 		t.Fatalf("answer: %d %+v, %d calls", code, a, m.calls())
 	}
 	sent := m.asked[0]
-	if !strings.Contains(sent, "The question: When is the van booked?") || !strings.Contains(sent, `[1] From the note "Moving day":`) ||
+	if !strings.Contains(sent, "The question: When is the van booked?") || !strings.Contains(sent, `[1] From the note "Moving day", written 20`) ||
 		!strings.Contains(sent, "The van is booked for the 12th") || strings.Contains(sent, "Jo's") || strings.Contains(sent, "Team van") ||
 		strings.Contains(sent, "Return the van") || strings.Contains(sent, van) {
 		t.Errorf("sent to the model:\n%s", sent)
@@ -88,6 +88,21 @@ func TestAskNotes(t *testing.T) {
 	for _, bad := range []string{"", " ", strings.Repeat("x", 1001)} {
 		if code, _, _ := ask(robin, bad); code != 400 {
 			t.Errorf("question of %d characters: %d", len(bad), code)
+		}
+	}
+	// A note that was put away is history: it is not asked about.
+	var arch ItemView
+	robin.ok("GET", "/api/v1/items/"+van, nil, &arch)
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "transition", "item": van, "base_rev": arch.Rev,
+		"changes": []map[string]any{{"field": "state", "new": "archived"}}}}}, nil)
+	before := m.calls()
+	if code, _, a := ask(robin, "When is the van booked?"); code != 200 || len(a.Sources) != 0 {
+		t.Errorf("an archived note was used: %d %+v", code, a)
+	} else if m.calls() != before {
+		for _, sent := range m.asked[before:] {
+			if strings.Contains(sent, "booked for the 12th") {
+				t.Errorf("an archived note was sent to the model:\n%s", sent)
+			}
 		}
 	}
 }

@@ -2,7 +2,7 @@
 // the notes the answer rests on. The last question and its answer stay for
 // this browser tab, so that looking at a source and coming back loses nothing.
 import { store } from './store.js';
-import { t } from './i18n.js';
+import { t, fmtDate } from './i18n.js';
 import { View, html, nothing } from './widgets.js';
 
 const KEY = 'gtd.ask';
@@ -52,7 +52,7 @@ class Ask extends View {
       <div class="notice answer"><label>✦ ${t('ask.answer')}</label>
         <div class="body" .innerHTML=${r.html}></div>
         <div class="related"><label>${t('ask.sources')}</label>
-          ${r.sources.map((s) => html`<a class="chip link" data-state=${s.state} href=${'i/' + s.id}>[${s.n}] ${s.title}</a>`)}</div>
+          ${r.sources.map((s) => html`<a class="chip link" data-state=${s.state} href=${'i/' + s.id}>[${s.n}] ${s.title} · ${fmtDate(s.written)}</a>`)}</div>
         ${r.skipped ? html`<small>${t('ask.skipped', { n: r.skipped })}</small>` : nothing}
         <button class="link" @click=${() => this.clear()}>${t('action.close')}</button>
       </div>`;

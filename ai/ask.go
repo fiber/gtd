@@ -15,8 +15,9 @@ var askPrompt string
 
 // Passage is a piece of a note offered to the model as a source.
 type Passage struct {
-	Title string
-	Text  string
+	Title   string
+	Text    string
+	Written string // the day the note was written (YYYY-MM-DD), if known
 }
 
 var reCite = regexp.MustCompile(`\[(\d{1,3})\]`)
@@ -35,7 +36,11 @@ func Answer(ctx context.Context, p Provider, question string, passages []Passage
 	var b strings.Builder
 	b.WriteString("The question: " + squash(question) + "\n\nThe passages:\n")
 	for i, ps := range passages {
-		fmt.Fprintf(&b, "\n[%d] From the note \"%s\":\n%s\n", i+1, squash(ps.Title), strings.TrimSpace(ps.Text))
+		when := ""
+		if ps.Written != "" {
+			when = ", written " + ps.Written
+		}
+		fmt.Fprintf(&b, "\n[%d] From the note \"%s\"%s:\n%s\n", i+1, squash(ps.Title), when, strings.TrimSpace(ps.Text))
 	}
 	answer, err := p.Ask(ctx, askPrompt, b.String())
 	if err != nil {

@@ -53,7 +53,7 @@ class Areas extends View {
 customElements.define('gtd-areas', Areas);
 
 class Search extends View {
-  static properties = { res: { state: true }, hide: { state: true } };
+  static properties = { res: { state: true }, hide: { state: true }, asking: { state: true } };
   constructor() {
     super();
     // Whether archived notes are left out: kept on this device.
@@ -86,7 +86,24 @@ class Search extends View {
   }
   hit(h) {
     const can = h.kind === 'note' && (h.state === 'unsorted' || h.state === 'filed');
-    return row(h, { state: true, actions: can ? html`<button @click=${() => this.archive(h)}>${t('transition.archived')}</button>` : null });
+    return row({ ...h, updated: h.created }, { state: true, ages: true, actions: can ? html`<button @click=${() => this.archive(h)}>${t('transition.archived')}</button>` : null });
+  }
+  // All notes on the list can be put away at once; Undo brings them back.
+  async archiveAll(notes) {
+    this.asking = false;
+    const done = [];
+    for (const h of notes) {
+      if (await this.run(() => store.transition(h, 'archived'))) done.push(h);
+    }
+    const undo = async () => {
+      for (const h of done) {
+        const now = await store.item(h.id);
+        await store.transition(now, h.state);
+      }
+      this.search(this.q, 0);
+    };
+    toast(t('search.archived_all', { n: done.length }), false, { label: t('action.undo'), run: undo });
+    this.search(this.q, 0);
   }
   setHide(on) {
     this.hide = on;
@@ -97,10 +114,17 @@ class Search extends View {
     const r = this.res;
     const exact = (r?.hits || []).filter((h) => !h.similar);
     const similar = (r?.hits || []).filter((h) => h.similar);
+    // The notes found by the words typed that are not put away yet.
+    const open = exact.filter((h) => h.kind === 'note' && (h.state === 'unsorted' || h.state === 'filed'));
     return html`
       <header class="bar"><h1>${t('nav.search')}</h1></header>
       <input class="search" type="search" placeholder=${t('search.placeholder')} @input=${(e) => this.search(e.target.value)}>
       <p class="search-options"><label class="check"><input type="checkbox" .checked=${this.hide} @change=${(e) => this.setHide(e.target.checked)}> ${t('search.hide_archived')}</label></p>
+      ${open.length > 1 ? html`<p class="search-options">${this.asking
+        ? html`<span>${t('search.archive_all_sure', { n: open.length })}</span>
+          <button class="primary" @click=${() => this.archiveAll(open)}>${t('transition.archived')}</button>
+          <button @click=${() => { this.asking = false; }}>${t('action.cancel')}</button>`
+        : html`<button @click=${() => { this.asking = true; }}>${t('search.archive_all', { n: open.length })}</button>`}</p>` : nothing}
       ${exact.map((h) => this.hit(h))}
       ${similar.length ? html`<h2>${t('search.similar')}</h2>${similar.map((h) => this.hit(h))}` : nothing}
       ${r && !r.hits.length ? html`<p class="empty">${t('search.empty')}</p>` : nothing}
