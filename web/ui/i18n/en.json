@@ -544,6 +544,7 @@
  "warning.target_before_blocker": "“{item}” has an earlier target than “{other}”, which it waits for.",
  "wizard.cancel": "Cancel",
  "wizard.duplicate": "probably the same",
+ "wizard.expired": "The server was restarted while this was open. Start it again: nothing was changed.",
  "wizard.key": "Alt+{n}",
  "wizard.progress": "{index} of {total}",
  "wizard.restart": "Start over",

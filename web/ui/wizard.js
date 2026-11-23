@@ -41,8 +41,26 @@ class Wizard extends View {
       return;
     }
     this.session = res.session;
+    this.current = res.item;
+    this.gen = (this.gen || 0) + 1; // one per item on screen: late answers for an earlier one are dropped
     this.first = res.step.key;
     this.show(res.step);
+  }
+
+  // send posts to the wizard session. Sessions live in the server's memory
+  // and end when it restarts. A panel knows everything it needs itself (its
+  // values), so it starts a new session for the same item and sends again:
+  // the user notices nothing.
+  async send(body) {
+    try {
+      return await store.wizardStep(this.kind, this.session, body);
+    } catch (e) {
+      if (e.message !== 'wizard.expired' || this.step?.type !== 'panel' || !this.current) throw e;
+      const res = await store.wizardStart(this.kind, this.current, this.skip);
+      if (res.done || res.item !== this.current) throw e;
+      this.session = res.session;
+      return store.wizardStep(this.kind, this.session, body);
+    }
   }
 
   // show draws a step. With typed (the values before a redraw of the same
@@ -69,12 +87,12 @@ class Wizard extends View {
   // the step looks like with the values so far. One request after the other,
   // and an answer waits for the last one.
   redraw() {
-    const session = this.session;
+    const gen = this.gen;
     this._redraw = (this._redraw || Promise.resolve()).then(async () => {
-      if (session !== this.session || !this.step) return;
+      if (gen !== this.gen || !this.step) return;
       try {
-        const res = await store.wizardStep(this.kind, session, { choice: 'change', values: this.values });
-        if (session === this.session && res.step) this.show(res.step, this.values);
+        const res = await this.send({ choice: 'change', values: this.values });
+        if (gen === this.gen && res.step) this.show(res.step, this.values);
       } catch (e) {
         this.error = { field: e.field, text: t(e.message) };
       }
@@ -87,13 +105,13 @@ class Wizard extends View {
   // at their fields, and with whatever was chosen meanwhile.
   async suggest() {
     if (this.asking) return;
-    const session = this.session;
+    const gen = this.gen;
     this.asking = true;
     try {
-      await store.wizardStep(this.kind, session, { choice: 'suggest', values: this.values });
-      if (session === this.session && this.step) await this.redraw();
+      await this.send({ choice: 'suggest', values: this.values });
+      if (gen === this.gen && this.step) await this.redraw();
     } catch (e) {
-      if (session === this.session) this.error = { field: e.field, text: t(e.message) };
+      if (gen === this.gen) this.error = { field: e.field, text: t(e.message) };
     }
     this.asking = false;
   }
@@ -103,7 +121,7 @@ class Wizard extends View {
     this.busy = true;
     await this._redraw;
     try {
-      const res = await store.wizardStep(this.kind, this.session, { choice, values: this.values });
+      const res = await this.send({ choice, values: this.values });
       if (res.done) {
         this.step = null;
         this.dispatchEvent(new CustomEvent('finished', { detail: res }));

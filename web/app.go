@@ -1612,7 +1612,9 @@ func (s *Server) wizardStep(w http.ResponseWriter, r *http.Request, a actor) err
 	ws := ap.wizards[id]
 	ap.mu.Unlock()
 	if ws == nil || ws.user != a.user || ws.kind != r.PathValue("kind") {
-		return fmt.Errorf("%w: wizard session (it may have expired: start again)", core.ErrNotFound)
+		// Sessions live in the daemon's memory: a restart ends them. The
+		// client starts a new one for the same item.
+		return &keyError{http.StatusNotFound, "wizard.expired", ""}
 	}
 	v, err := s.st.View(a.user)
 	if err != nil {
