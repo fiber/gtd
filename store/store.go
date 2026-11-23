@@ -53,6 +53,13 @@ type Store struct {
 	// outside the store's locks and must not block.
 	OnCommit func(space string, items []*core.Item)
 
+	// OnOps, if set, is called after every committed batch with the ops it
+	// logged in a space and the items they name, as they are now (an item
+	// that left the space is not in the map). Linked servers use it to pass
+	// on what happens to a handed-over item. It runs under the space's write
+	// lock: it must not apply ops to that space.
+	OnOps func(space string, ops []core.Op, items map[string]*core.Item)
+
 	pdfMu sync.RWMutex
 	pdf   map[string]string // extracted PDF text by blob hash, for search
 

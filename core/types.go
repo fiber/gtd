@@ -203,6 +203,8 @@ type Comment struct {
 	Mentions    []string          `json:"mentions,omitempty"`
 	Attachments []Attachment      `json:"attachments,omitempty"`
 	AI          bool              `json:"ai,omitempty"`
+	From        string            `json:"from,omitempty"`    // the linked server it came from (link.go)
+	Outcome     string            `json:"outcome,omitempty"` // what became of the handed-over copy there
 	Proposals   []json.RawMessage `json:"proposals,omitempty"`
 	Deleted     bool              `json:"deleted,omitempty"`
 }

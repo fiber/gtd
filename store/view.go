@@ -440,7 +440,24 @@ func (s *Store) commit(b *pebble.Batch, groups ...*staged) error {
 		}
 		g.sp.seq = g.seq
 	}
+	var named []map[string]*core.Item
+	if s.OnOps != nil {
+		for _, g := range groups {
+			m := map[string]*core.Item{}
+			for _, op := range g.logged {
+				if it := g.sp.items[op.Item]; it != nil {
+					m[op.Item] = it
+				}
+			}
+			named = append(named, m)
+		}
+	}
 	s.mu.Unlock()
+	for i, m := range named {
+		if len(groups[i].logged) > 0 {
+			s.OnOps(groups[i].id, groups[i].logged, m)
+		}
+	}
 	if s.OnCommit != nil {
 		for _, g := range groups {
 			changed := append([]*core.Item(nil), g.removed...)
