@@ -180,6 +180,47 @@ machines** (the default) or **Also a cloud model**. Anthropic and Gemini are clo
 models, so until a space is set to "Also a cloud model", nothing of it is sent
 anywhere and it shows no AI buttons.
 
+### Calendars
+
+gtd shows the appointments of your calendars on Engage's **Today** tab, above what is
+due: the fixed points of the day, from a 1:1 to taking the bins out. It reads
+calendars and manages none. Nothing can be created or changed from gtd, and nothing is
+written back.
+
+A calendar hands out a link for this (an "ICS" or "iCal" feed). Add it under
+Settings › Calendars with a name of your choice:
+
+- **Outlook / Office 365** (Outlook on the web): Settings › Calendar › Shared
+  calendars › Publish a calendar › choose the calendar and how much detail › Publish,
+  then copy the **ICS** link. An organisation can switch this off; then there is no
+  link to get.
+- **Google Calendar**: Settings › the calendar on the left › Integrate calendar ›
+  **Secret address in iCal format**.
+
+The link is the only protection of such a feed: whoever has it reads the calendar,
+without signing in. gtd treats it like a token: it is stored on the server, never
+shown again (only its host is), and it is not part of an export. Publishing a work
+calendar may be against your employer's rules: check before you do.
+
+How it behaves:
+
+- The daemon reads each feed every 15 minutes and when it starts, over https only,
+  and keeps the appointments in memory. Nothing of a calendar is written to the
+  database except the list of feeds. Published feeds themselves lag behind the
+  calendar (Outlook and Google refresh theirs on their own schedule).
+- It does not fetch from its own machine or network (loopback, private and
+  link-local addresses are refused), and goes straight to the host, not through a
+  proxy.
+- Repeating appointments are followed for daily, weekly, monthly and yearly rules as
+  calendars usually write them. A rule gtd does not understand is shown once, at its
+  first date, and Settings says how many there are. Times in a zone nobody knows are
+  read as UTC and counted the same way.
+- An appointment whose title names someone gtd knows (a member of a shared space,
+  one of your people) links to what you have with them.
+- **Privacy** in the title bar hides titles and places, leaving the times.
+- An assistant connected through MCP can read the appointments (`list_events`) and
+  nothing more.
+
 ### Capturing from outside the app
 
 A capture-only token can put things into your inbox and can do nothing else: it
@@ -216,8 +257,8 @@ opens no other route of the server. A capture-only token works here too and gets
 the capture tool alone. Revoke a token in Settings and the assistant is out.
 
 Tools: `capture`, `comment`, `report`, `add_note`, `list_inbox`, `list_next_actions`,
-`list_waiting_for`, `list_projects`, `list_notes`, `get_item`, `get_project`, `search`,
-`list_agent_work`.
+`list_waiting_for`, `list_projects`, `list_notes`, `list_events`, `get_item`,
+`get_project`, `search`, `list_agent_work`.
 
 Connect Claude Code (the form `claude mcp add --help` of version 2.1.330 shows; the
 token goes into the header):

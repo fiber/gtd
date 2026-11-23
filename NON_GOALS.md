@@ -9,6 +9,8 @@ If a task seems to need one of these, stop and ask.
   optional destination for nightly exports.
 - Any outbound call except the configured embedding and generation backends. A cloud
   generation provider is allowed only where the server's config names one (D-25).
+  Since 2026-11-23 also: fetching the calendar feeds a user subscribed to (see
+  Product, "Calendar").
 - Op-log compaction, sharding, replication, HA
 
 **Collaboration**
@@ -21,7 +23,11 @@ If a task seems to need one of these, stop and ask.
 
 **Product**
 - Native apps (the PWA covers it). A TUI is later, not v1.
-- Calendar integration. `due` and `target` are dates, nothing more.
+- Managing a calendar: creating or changing appointments, invitations, reminders,
+  writing anything back, two-way sync, sign-in to a calendar service. `due` and
+  `target` are dates, nothing more. The one thing gtd does, since 2026-11-23: it
+  reads the calendar feeds (ICS links) a user subscribes to and shows the day's
+  appointments, read-only (README, "Calendars").
 - Gantt charts, timeline views, critical-path or resource planning
 - Checklists (repeating actions exist since 2026-11-19, SPEC §6.6)
 - Horizons above areas as special objects (goals and vision are plain notes)

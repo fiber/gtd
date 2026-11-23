@@ -228,6 +228,12 @@ choice only by a tap (invariant 2).
   filtered by the three questions), **Waiting for** (COLLAB.md §3) and **Due and
   targets** (next 14 days).
 
+- **Appointments (since 2026-11-23):** above the Today tab's actions, the day's
+  appointments from the calendar feeds the user subscribed to (`GET /day`), all-day
+  ones first, then by the clock, and tomorrow's in one line. Read-only: the hard
+  landscape of the day, not a list to work off. Which day an appointment belongs to
+  is decided in the viewer's time zone. Managing a calendar is a non-goal.
+
 ### 5.4 Weekly Review (guided, resumable on any device)
 Progress is stored per user. Steps:
 1. **Get clear:** captures to zero (embedded Clarify), From others, conflicts.
