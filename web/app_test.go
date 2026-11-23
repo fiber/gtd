@@ -1656,3 +1656,25 @@ func TestEngageLeadsAndPlaces(t *testing.T) {
 		t.Errorf("keep with another user's item: %+v", r)
 	}
 }
+
+// TestItemWarningNamesTheOther: a date warning on an item's page comes with
+// the other item's title and target, so that the page can say it plainly
+// and offer to settle it.
+func TestItemWarningNamesTheOther(t *testing.T) {
+	s := newSite(t)
+	robin := s.login("robin")
+	first := robin.create("robin", map[string]any{"kind": "action", "title": "Measure the rooms", "target": "2099-12-20"})
+	second := robin.create("robin", map[string]any{"kind": "action", "title": "Order the furniture", "target": "2099-12-04", "state": "planned", "blocked_by": []string{first}})
+	var iv struct {
+		Warnings []struct {
+			Type, Other string
+			OtherTitle  string `json:"other_title"`
+			OtherTarget string `json:"other_target"`
+		}
+	}
+	robin.ok("GET", "/api/v1/items/"+second, nil, &iv)
+	if len(iv.Warnings) != 1 || iv.Warnings[0].Type != core.WarnTargetBeforeBlocker || iv.Warnings[0].Other != first ||
+		iv.Warnings[0].OtherTitle != "Measure the rooms" || iv.Warnings[0].OtherTarget != "2099-12-20" {
+		t.Errorf("warnings: %+v", iv.Warnings)
+	}
+}

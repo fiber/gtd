@@ -4,7 +4,7 @@
 // server rendered; the editor shows tokens as readable labels ([[Title]],
 // ![[name.png]]) and maps them back to tokens on save.
 import { store } from './store.js';
-import { t, fmtTime } from './i18n.js';
+import { t, fmtTime, fmtDate } from './i18n.js';
 import { View, html, nothing, stateChip, chips, dateField, select, go, back, toast, icon } from './widgets.js';
 
 const ENERGIES = ['low', 'med', 'high'].map((v) => ({ value: v, label: 'energy.' + v }));
@@ -380,63 +380,66 @@ class Note extends View {
     const space = store.space(it.space);
     const f = (key, input) => html`<div class="field"><label>${t('field.' + key)}</label>${input}</div>`;
     const members = (space?.members || []).map((m) => ({ id: m, title: m }));
-    const out = [];
+    // Groups, each closed by a thin line: where it belongs; where, how long
+    // and with how much energy it is done; who; when.
+    const groups = [[], [], [], [], []];
+    const [belongs, doing, who, when, extra] = groups;
     if (it.kind === 'action' || it.kind === 'note') {
-      out.push(f('project', select(o.projects, it.project, (v) => this.set('project', v), t('option.no_project'))));
+      belongs.push(f('project', select(o.projects, it.project, (v) => this.set('project', v), t('option.no_project'))));
     }
     if (it.kind === 'project') {
-      out.push(f('parent', select(o.projects.filter((p) => p.id !== it.id), it.parent, (v) => this.set('parent', v), t('option.none'))));
+      belongs.push(f('parent', select(o.projects.filter((p) => p.id !== it.id), it.parent, (v) => this.set('parent', v), t('option.none'))));
     }
     if (['action', 'project', 'note'].includes(it.kind)) {
-      out.push(f('area', select(o.areas, it.area, (v) => this.set('area', v), t('option.none'))));
+      belongs.push(f('area', select(o.areas, it.area, (v) => this.set('area', v), t('option.none'))));
     }
     const elsewhere = store.me.spaces.filter((sp) => sp.id !== it.space);
     if (it.kind !== 'area' && elsewhere.length) {
-      out.push(f('space', select(elsewhere.map((sp) => ({ id: sp.id, title: sp.id === store.me.user.id ? t('clarify.opt.personal') : sp.name })), '',
-        (v) => this.moveTo(v, false), it.space === store.me.user.id ? t('clarify.opt.personal') : it.space_name)));
+      belongs.push(html`<div class="field"><label>${t('item.space')}</label>${select(elsewhere.map((sp) => ({ id: sp.id, title: sp.id === store.me.user.id ? t('clarify.opt.personal') : sp.name })), '',
+        (v) => this.moveTo(v, false), it.space === store.me.user.id ? t('clarify.opt.personal') : it.space_name)}</div>`);
     }
     if (it.kind === 'action') {
-      out.push(f('context', chips(o.contexts, it.context, (v) => this.set('context', v === it.context ? '' : v))));
+      doing.push(f('context', chips(o.contexts, it.context, (v) => this.set('context', v === it.context ? '' : v))));
+      doing.push(f('time', chips(TIMES, it.time, (v) => this.set('time', v === it.time ? '' : v))));
+      doing.push(f('energy', chips(ENERGIES, it.energy, (v) => this.set('energy', v === it.energy ? '' : v))));
       if (space?.kind === 'shared') {
-        out.push(f('owner', select(members, it.owner, (v) => this.set('owner', v), t('option.anyone'))));
+        who.push(f('owner', select(members, it.owner, (v) => this.set('owner', v), t('option.anyone'))));
       }
-      out.push(f('waiting_on', html`<input type="text" .value=${it.waiting_on || ''} list="people"
+      who.push(f('waiting_on', html`<input type="text" .value=${it.waiting_on || ''} list="people"
         @change=${(e) => this.set('waiting_on', e.target.value.trim())}>
         <datalist id="people">${(o.people || []).map((p) => html`<option value=${p}></option>`)}</datalist>`));
+      const candidates = o.actions.filter((a) => a.id !== it.id && !(it.blocked_by || []).includes(a.id));
+      who.push(html`<div class="field stack"><label>${t('field.blocked_by')}</label>
+        ${it.blockers.length ? html`<div class="chips">${it.blockers.map((b) => html`
+          <span class="chip ${['done', 'dropped', 'trashed'].includes(b.state) ? 'finished' : 'waits'}">
+            <a href=${'i/' + b.id}>${b.title}</a>${b.owner ? ` (${b.owner})` : ''}
+            <button class="x" aria-label=${t('action.remove')}
+              @click=${() => this.set('blocked_by', it.blocked_by.filter((x) => x !== b.id))}>×</button></span>`)}</div>` : nothing}
+        ${select(candidates, '', (v) => v && this.set('blocked_by', [...(it.blocked_by || []), v]), t('option.add_blocker'))}</div>`);
     }
     if (['action', 'project', 'note'].includes(it.kind)) {
-      out.push(f('defer_until', dateField(it.defer_until, (v) => this.set('defer_until', v))));
+      when.push(f('defer_until', dateField(it.defer_until, (v) => this.set('defer_until', v))));
     }
     if (it.kind === 'action' || it.kind === 'project') {
-      out.push(f('target', dateField(it.target, (v) => this.set('target', v))));
-      out.push(html`<div class="field"><label>${t('field.due')}</label>
-        ${dateField(it.due, (v) => this.set('due', v), [])}<small>${t('hint.due')}</small></div>`);
+      when.push(f('target', dateField(it.target, (v) => this.set('target', v))));
+      when.push(html`<div class="field" title=${t('hint.due')}><label>${t('item.due')}</label>
+        ${dateField(it.due, (v) => this.set('due', v), [])}</div>`);
     }
     if (it.kind === 'action') {
-      out.push(f('energy', chips(ENERGIES, it.energy, (v) => this.set('energy', v === it.energy ? '' : v))));
-      out.push(f('time', chips(TIMES, it.time, (v) => this.set('time', v === it.time ? '' : v))));
       const weekdays = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
       const onDays = weekdays.filter((d) => (it.repeat || '').split(',').includes(d));
       const byDays = onDays.length > 0 || this.repeatDays;
       const dayName = (i) => new Intl.DateTimeFormat(store.me.lang, { weekday: 'short' }).format(new Date(2024, 0, i + 1));
-      out.push(html`<div class="field"><label>${t('field.repeat')}</label>
+      when.push(html`<div class="field"><label>${t('field.repeat')}</label>
         ${select(['1d', '2d', '3d', '1w', '2w', '4w'].map((v) => ({ id: v, title: t('repeat.' + v) })).concat([{ id: 'days', title: t('repeat.days') }]),
           byDays ? 'days' : it.repeat || '',
           (v) => { this.repeatDays = v === 'days'; if (v !== 'days') this.set('repeat', v); else this.requestUpdate(); }, t('repeat.none'))}
         ${byDays ? chips(weekdays.map((d, i) => ({ value: d, text: dayName(i) })), onDays,
           (d) => this.set('repeat', weekdays.filter((x) => (x === d) !== onDays.includes(x)).join(','))) : nothing}
       </div>`);
-      const candidates = o.actions.filter((a) => a.id !== it.id && !(it.blocked_by || []).includes(a.id));
-      out.push(html`<div class="field"><label>${t('field.blocked_by')}</label>
-        <div class="chips">${it.blockers.map((b) => html`
-          <span class="chip ${['done', 'dropped', 'trashed'].includes(b.state) ? 'finished' : 'waits'}">
-            <a href=${'i/' + b.id}>${b.title}</a>${b.owner ? ` (${b.owner})` : ''}
-            <button class="x" aria-label=${t('action.remove')}
-              @click=${() => this.set('blocked_by', it.blocked_by.filter((x) => x !== b.id))}>×</button></span>`)}</div>
-        ${select(candidates, '', (v) => v && this.set('blocked_by', [...(it.blocked_by || []), v]), t('option.add_blocker'))}</div>`);
     }
     if (it.templates.length) {
-      out.push(f('template', select(it.templates.map((x) => ({ id: x.key, title: x.label?.[store.me.lang] || x.key })), it.template,
+      extra.push(f('template', select(it.templates.map((x) => ({ id: x.key, title: x.label?.[store.me.lang] || x.key })), it.template,
         (v) => this.setTemplate(v), t('option.none'))));
     }
     for (const tf of it.template_def?.fields || []) {
@@ -446,9 +449,9 @@ class Note extends View {
       if (tf.type === 'enum') input = chips(tf.options.map((x) => ({ value: x, text: x })), v, (x) => setField(x === v ? '' : x));
       else if (tf.type === 'date') input = dateField(v, setField);
       else input = html`<input type=${tf.type === 'number' ? 'number' : 'text'} step="any" .value=${v} @change=${(e) => setField(e.target.value.trim())}>`;
-      out.push(html`<div class="field"><label>${tf.label?.[store.me.lang] || tf.key}</label>${input}</div>`);
+      extra.push(html`<div class="field"><label>${tf.label?.[store.me.lang] || tf.key}</label>${input}</div>`);
     }
-    return out;
+    return groups.filter((g) => g.length).map((g) => html`<div class="group">${g}</div>`);
   }
 
   body() {
@@ -552,7 +555,9 @@ class Note extends View {
         ${it.handed_to ? html`<p class="notice">${t('item.delegated_by_you', { name: it.handed_to })}</p>` : nothing}
         ${it.delegated_by === store.me.user.id && it.owner !== store.me.user.id ? html`
           <p class="notice">${t('item.delegated_by_you', { name: it.owner })}</p>` : nothing}
-        ${it.warnings.length ? html`<ul class="warnings">${it.warnings.map((w) => html`<li>${t('warning.short.' + w.Type)}</li>`)}</ul>` : nothing}
+        ${it.warnings.length ? html`<ul class="warnings">${it.warnings.map((w) => html`<li>
+          <span>${t('warning.short.' + w.Type, { other: w.other_title || '', date: fmtDate(w.other_target), own: fmtDate(it.target) })}</span>
+          ${w.other_target ? html`<button @click=${() => this.set('target', w.other_target)}>${t('warning.fix', { date: fmtDate(w.other_target) })}</button>` : nothing}</li>`)}</ul>` : nothing}
 
         <div class="item-cols">
         <div class="item-main">

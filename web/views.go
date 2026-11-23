@@ -2,6 +2,7 @@ package web
 
 import (
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -230,7 +231,7 @@ type ItemView struct {
 	Tasks        int             `json:"tasks"` // open task lines, for "Process note"
 	Deferred     bool            `json:"deferred"`
 	Rollup       *core.Rollup    `json:"rollup,omitempty"`
-	Warnings     []core.Warning  `json:"warnings"`
+	Warnings     []ItemWarning   `json:"warnings"`
 	TemplateDef  *core.Template  `json:"template_def,omitempty"`
 	Templates    []core.Template `json:"templates"` // the space's templates for this kind
 	// Related are the items most similar in meaning, from all the viewer's
@@ -298,6 +299,14 @@ func spaceOptions(st *core.State, user string) *SpaceOptions {
 	return o
 }
 
+// ItemWarning is a date warning on an item's page, with what it takes to
+// say it plainly and to settle it: the other item and its target.
+type ItemWarning struct {
+	core.Warning
+	OtherTitle  string `json:"other_title,omitempty"`
+	OtherTarget string `json:"other_target,omitempty"`
+}
+
 // tokensFor resolves tokens for a viewer looking at one item.
 func (s *Server) tokensFor(v *store.View, it *core.Item, lang string) tokens {
 	return tokens{
@@ -337,7 +346,7 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string) (*It
 	iv := &ItemView{Item: it, BodyHTML: renderMarkdown(it.Body, tk), Transitions: core.Transitions(it),
 		SpaceName: st.Space.Name, ProjectTitle: title(st, it.Project), AreaTitle: title(st, it.Area), ParentTitle: title(st, it.Parent),
 		Blockers: []Named{}, Dependents: []Named{}, Backlinks: []Named{}, Derived: []Named{}, Sources: []Named{},
-		Tasks: len(wizard.TaskLines(it.Body)), Deferred: core.Deferred(it, today), Warnings: []core.Warning{},
+		Tasks: len(wizard.TaskLines(it.Body)), Deferred: core.Deferred(it, today), Warnings: []ItemWarning{},
 		Templates: []core.Template{}, Options: spaceOptions(st, v.User())}
 	iv.BodyEdit, iv.Refs = editForm(it.Body, tk)
 	if link, _ := fromLink(it); link != "" && it.Source.By == v.User() {
@@ -347,7 +356,7 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string) (*It
 	if iv.HandedTo = s.handed(v.User())[it.ID]; iv.HandedTo == "" && s.canHandOver(v.User(), it) {
 		iv.HandTo = linkNames(s.userLinks(v.User()))
 	}
-	rel := s.Embed.SimilarTo(v, it, 5, func(x *core.Item) bool { return x.Kind != core.KindCapture })
+	rel := s.Embed.SimilarTo(v, it, 12, func(x *core.Item) bool { return x.Kind != core.KindCapture })
 	iv.Related, iv.RelatedState = s.related(v, rel.Hits), rel.State
 	if iv.Transitions == nil {
 		iv.Transitions = []string{}
@@ -395,8 +404,24 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string) (*It
 	}
 	for _, w := range core.Warnings(st, today) {
 		if w.Item == it.ID {
-			iv.Warnings = append(iv.Warnings, w)
+			iw := ItemWarning{Warning: w}
+			if x := st.Item(w.Other); x != nil {
+				iw.OtherTitle, iw.OtherTarget = x.Title, x.Target
+			}
+			iv.Warnings = append(iv.Warnings, iw)
 		}
+	}
+	// "Related" is for what is close in meaning and not linked yet: what the
+	// page already shows under another heading is left out.
+	linked := map[string]bool{it.Project: true, it.Parent: true, it.Area: true}
+	for _, l := range [][]Named{iv.Blockers, iv.Dependents, iv.Backlinks, iv.Derived, iv.Sources} {
+		for _, n := range l {
+			linked[n.ID] = true
+		}
+	}
+	iv.Related = slices.DeleteFunc(iv.Related, func(r Related) bool { return linked[r.ID] })
+	if len(iv.Related) > 5 {
+		iv.Related = iv.Related[:5]
 	}
 	for i, t := range st.Space.Templates {
 		if t.Kind == it.Kind {
