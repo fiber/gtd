@@ -10,6 +10,7 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -35,6 +36,10 @@ type Event struct {
 	// Join is where to join the meeting online, if the feed says so and it
 	// is one of the meeting services this package knows (JoinLink).
 	Join string
+	// People are who the feed lists for the appointment: its organizer and
+	// attendees, each once, by mail address. Empty where a feed does not
+	// publish them.
+	People []Participant
 
 	wall    time.Time     // DTSTART as a wall-clock time (held in UTC)
 	zone    *Zone         // nil: floating or all-day, read in the viewer's zone
@@ -58,6 +63,36 @@ type Calendar struct {
 	ZoneWarnings int
 }
 
+// Participant is someone a feed lists for an appointment.
+type Participant struct {
+	Name string // as the calendar writes it (CN), may be empty
+	Mail string // lower case; never empty
+}
+
+// maxPeople is how many participants of one appointment are kept.
+const maxPeople = 500
+
+// participant reads an ATTENDEE or ORGANIZER line: CN and the mailto
+// address. A line without a mail address is nobody we could tell apart.
+func participant(l line) (Participant, bool) {
+	v := strings.TrimSpace(l.value)
+	if len(v) < 7 || !strings.EqualFold(v[:7], "mailto:") {
+		return Participant{}, false
+	}
+	mail := strings.ToLower(strings.TrimSpace(v[7:]))
+	if at := strings.LastIndex(mail, "@"); at <= 0 || at == len(mail)-1 || len(mail) > 254 || strings.ContainsAny(mail, " <>,;\"") {
+		return Participant{}, false
+	}
+	name := strings.TrimSpace(l.params["CN"])
+	if r := []rune(name); len(r) > 200 {
+		name = string(r[:200])
+	}
+	if strings.EqualFold(name, mail) {
+		name = ""
+	}
+	return Participant{Name: name, Mail: mail}, true
+}
+
 // Occurrence is one appointment at one time.
 type Occurrence struct {
 	UID         string
@@ -67,6 +102,9 @@ type Occurrence struct {
 	AllDay      bool
 	Transparent bool
 	Join        string
+	People      []Participant // shared with the event: not to be changed
+	// Recurring: one of several, by a rule or as an override of one.
+	Recurring bool
 }
 
 type line struct {
@@ -274,6 +312,11 @@ func (c *Calendar) event(ls []line, zones map[string]*Zone) *Event {
 	var joinProp, description string
 	for i, l := range ls {
 		switch l.name {
+		case "ORGANIZER", "ATTENDEE":
+			if p, ok := participant(l); ok && len(e.People) < maxPeople &&
+				!slices.ContainsFunc(e.People, func(x Participant) bool { return x.Mail == p.Mail }) {
+				e.People = append(e.People, p)
+			}
 		case "X-MICROSOFT-SKYPETEAMSMEETINGURL", "X-GOOGLE-CONFERENCE":
 			if joinProp == "" {
 				joinProp = l.value
@@ -446,7 +489,7 @@ func (c *Calendar) Occurrences(from, to time.Time, viewer *time.Location) []Occu
 			return
 		}
 		out = append(out, Occurrence{UID: e.UID, Summary: e.Summary, Location: e.Location, Start: start, End: end,
-			AllDay: e.AllDay, Transparent: e.Transparent, Join: e.Join})
+			AllDay: e.AllDay, Transparent: e.Transparent, Join: e.Join, People: e.People, Recurring: e.rule != nil || e.HasRecurID})
 	}
 	for _, e := range c.Events {
 		switch {
@@ -514,4 +557,16 @@ func (c *Calendar) Span(viewer *time.Location) (first, last time.Time, open, ok 
 		last = first
 	}
 	return first, last, false, true
+}
+
+// WithPeople counts the appointments for which the feed lists participants.
+// A published feed may leave them out altogether.
+func (c *Calendar) WithPeople() int {
+	n := 0
+	for _, e := range c.Events {
+		if len(e.People) > 0 {
+			n++
+		}
+	}
+	return n
 }
