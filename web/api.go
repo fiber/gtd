@@ -66,6 +66,10 @@ type Server struct {
 	quiet sync.Map
 	// mcpCalls limits how often one token calls the MCP endpoint (mcp.go).
 	mcpCalls mcpLimiter
+	// cals holds the appointments of the users' calendar feeds, in memory
+	// only (calendar.go). calHTTP replaces the guarded client in tests.
+	cals    calendars
+	calHTTP *http.Client
 	// Admins are the users who may administer the server (config.yaml,
 	// `admins`): users, spaces, backups. Being listed is not enough: admin
 	// routes also need the SSH-key challenge, not a web session (D-21).

@@ -99,6 +99,11 @@ export const store = {
   comments: (id) => get(`/items/${encodeURIComponent(id)}/comments`),
   engage: (params) => get('/engage' + query(params)),
   suggestLabels: () => post('/engage/suggest', {}),
+  day: (params) => get('/day' + query(params)),
+  calendars: () => get('/me/calendars'),
+  addCalendar: (name, url) => post('/me/calendars', { name, url }),
+  refreshCalendar: (id) => post(`/me/calendars/${encodeURIComponent(id)}/refresh`),
+  removeCalendar: (id) => request('DELETE', '/me/calendars/' + encodeURIComponent(id)),
   proposeSteps: (project) => post(`/projects/${encodeURIComponent(project)}/steps`, {}),
   async addSteps(project, steps) {
     const res = await post(`/projects/${encodeURIComponent(project)}/steps`, { add: steps });

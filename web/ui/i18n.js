@@ -52,6 +52,12 @@ export function fmtDay(iso) {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(iso));
 }
 
+// The time of day of a moment, as the user's clock shows it: "14:30".
+export function fmtClock(iso) {
+  if (!iso) return '';
+  return new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
+}
+
 export function fmtTime(iso) {
   if (!iso) return '';
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));

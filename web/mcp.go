@@ -96,6 +96,7 @@ func (s *Server) mcpServe(w http.ResponseWriter, r *http.Request) {
 const mcpInstructions = `This is the user's GTD system (Getting Things Done): an inbox, next actions, projects, things they wait for, and notes.
 You act with the user's token. You can read, capture into their inbox, comment on items and, when asked for one, add a note. You cannot change, complete, move or delete anything: the user decides what becomes of what you write.
 - A text the user asks you to write for them (a summary, minutes, a write-up): "add_note". A thing to do is never a note.
+- "list_events" shows the appointments of a day from the user's calendars: what is fixed. Mention them in a daily overview; you cannot change them.
 - Notes are records of their day. "list_notes", "search" and "get_item" say when a note was written: say how old your source is, and do not present an old plan as open.
 - Something the user should do, decide or remember later: "capture" it, one thing per capture, in the user's language.
 - If you are an agent working on a task for the user, tell them where it stands with "report": when you start, when you need an answer from them (status needs_you, with the question), and when you are done or failed. Use the same agent name and session for the whole task. The answer to a report lists what the user wrote back.
@@ -676,6 +677,77 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 					return nil, errors.New("the note was not stored")
 				}
 				return map[string]string{"added": "to the user's notes", "id": res.Ops[0].Item}, nil
+			},
+		},
+		{
+			Name:        "list_events",
+			Description: "The appointments in the user's calendars for a span of days (at most 14): the fixed points of a day, read from the calendar feeds the user subscribed to. You can only read them: nothing here creates or changes an appointment. An appointment is a fact of the day, not a task.",
+			Schema: schema(`"from":{"type":"string","description":"The first day, YYYY-MM-DD. Without it, today."},` +
+				`"to":{"type":"string","description":"The last day, YYYY-MM-DD, included. Without it, the first day."},` +
+				`"tz":{"type":"string","description":"The time zone to read days and times in, such as Europe/Berlin. Without it, the zone of the user's browser."}`),
+			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var in struct {
+					From string `json:"from"`
+					To   string `json:"to"`
+					TZ   string `json:"tz"`
+				}
+				if err := mcp.Args(raw, &in); err != nil {
+					return nil, err
+				}
+				var loc *time.Location
+				var err error
+				if in.TZ == "" {
+					loc, err = s.zoneOf(user, "")
+				} else if loc, err = time.LoadLocation(in.TZ); strings.EqualFold(in.TZ, "local") {
+					err = errors.New("local")
+				}
+				if err != nil {
+					return nil, fmt.Errorf("%w: list_events does not know the time zone %q", mcp.ErrArgs, in.TZ)
+				}
+				from := s.st.Now().In(loc)
+				if in.From != "" {
+					if from, err = time.ParseInLocation(time.DateOnly, in.From, loc); err != nil {
+						return nil, fmt.Errorf("%w: list_events wants from as YYYY-MM-DD", mcp.ErrArgs)
+					}
+				}
+				from = time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, loc)
+				last := from
+				if in.To != "" {
+					if last, err = time.ParseInLocation(time.DateOnly, in.To, loc); err != nil {
+						return nil, fmt.Errorf("%w: list_events wants to as YYYY-MM-DD", mcp.ErrArgs)
+					}
+				}
+				to := last.AddDate(0, 0, 1)
+				if !to.After(from) || to.After(from.AddDate(0, 0, calMaxDays)) {
+					return nil, fmt.Errorf("%w: list_events covers 1 to %d days", mcp.ErrArgs, calMaxDays)
+				}
+				events, feeds, stale := s.appointments(user, from, to, loc)
+				type event struct {
+					Start    string `json:"start"` // a day for an all-day appointment, else a moment
+					End      string `json:"end"`
+					AllDay   bool   `json:"all_day,omitempty"`
+					Title    string `json:"title"`
+					Location string `json:"location,omitempty"`
+					Calendar string `json:"calendar"`
+					Free     bool   `json:"free,omitempty"`
+				}
+				out := []event{}
+				for _, e := range events {
+					x := event{Start: e.Start.Format(time.RFC3339), End: e.End.Format(time.RFC3339), AllDay: e.AllDay, Title: e.Title,
+						Location: e.Location, Calendar: e.Calendar, Free: e.Free}
+					if e.AllDay { // the last day it covers, not the midnight after
+						x.Start, x.End = e.Start.Format(time.DateOnly), e.End.AddDate(0, 0, -1).Format(time.DateOnly)
+					}
+					out = append(out, x)
+				}
+				res := map[string]any{"tz": loc.String(), "calendars": feeds, "events": out}
+				if stale {
+					res["stale"] = "a calendar could not be read lately: this may be out of date"
+				}
+				if feeds == 0 {
+					res["note"] = "the user has not subscribed to any calendar"
+				}
+				return res, nil
 			},
 		},
 		{

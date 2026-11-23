@@ -1,6 +1,7 @@
 // The smaller screens: areas, search, settings.
 import { store } from './store.js';
 import { t, loadLanguage, fmtDay } from './i18n.js';
+import './day.js';
 import { View, html, nothing, row, select, toast } from './widgets.js';
 
 class Areas extends View {
@@ -310,6 +311,7 @@ class Settings extends View {
           ${this.ai.state === 'off' ? '' : ' · ' + t('ai.counts', { vectors: this.ai.vectors, queued: this.ai.queued })}
           ${this.ai.error ? html`<br><small>${this.ai.error}</small>` : nothing}</p>` : nothing}
         ${me.user.admin ? html`<p><a class="button" href="admin">${t('nav.admin')}</a></p>` : nothing}
+        <gtd-calendars></gtd-calendars>
         <h2>${t('tokens.title')}</h2>
         <p><small>${t('tokens.about')}</small></p>
         ${(this.tokens || []).filter((k) => !k.link).map((k) => html`
