@@ -180,6 +180,9 @@ func (s *Server) any(h handler) http.HandlerFunc {
 				if user, tok, valid = s.st.TokenUser(token); valid {
 					p := r.URL.Path
 					ok := r.Method == "POST" && p == "/api/v1/capture" && slices.Contains(tok.Scopes, store.ScopeCapture) ||
+						// `gtd docs`: the owner's document sources, and the files they show.
+						slices.Contains(tok.Scopes, store.ScopeDocs) && tok.Link == "" &&
+							(p == "/api/v1/docs" || strings.HasPrefix(p, "/api/v1/docs/") || r.Method == "POST" && p == "/api/v1/attachments") ||
 						slices.Contains(tok.Scopes, store.ScopeOutbox) && tok.Link != "" &&
 							(r.Method == "GET" && (p == "/api/v1/outbox" || strings.HasPrefix(p, "/api/v1/outbox/")) ||
 								r.Method == "POST" && strings.HasPrefix(p, "/api/v1/outbox/") && strings.HasSuffix(p, "/ack") ||

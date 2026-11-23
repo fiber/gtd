@@ -127,6 +127,10 @@ func (s *Server) initApp() {
 	m.HandleFunc("GET /api/v1/ai/calibration", s.user(s.calibration))
 	m.HandleFunc("GET /api/v1/import", s.user(s.importState))
 	m.HandleFunc("POST /api/v1/import", s.user(s.importNotes))
+	m.HandleFunc("GET /api/v1/docs", s.user(s.docSources))
+	m.HandleFunc("GET /api/v1/docs/{source}", s.user(s.docState))
+	m.HandleFunc("POST /api/v1/docs/{source}/sync", s.user(s.docSync))
+	m.HandleFunc("DELETE /api/v1/docs/{source}", s.user(s.docRemove))
 	m.HandleFunc("GET /api/v1/att/{sha}", s.user(s.attachment))
 	m.HandleFunc("POST /api/v1/render", s.user(s.render))
 	m.HandleFunc("GET /api/v1/pick", s.user(s.pick))
@@ -703,8 +707,8 @@ func (s *Server) postOps(w http.ResponseWriter, r *http.Request, a actor) error 
 	}
 	for i := range in.Ops {
 		op := &in.Ops[i]
-		if op.Via == "" || op.Via == core.ViaLink {
-			op.Via = "web" // what a linked server sent is marked by the server only
+		if op.Via == "" || op.Via == core.ViaLink || op.Via == core.ViaDocs {
+			op.Via = "web" // what a linked server sent, or a sync, is marked by the server only
 		}
 		if op.Type == core.OpCreate {
 			var m map[string]json.RawMessage
@@ -1224,6 +1228,7 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request, a actor) error {
 	out := []Brief{}
 	counts := map[string]int{}
 	projects := []Named{}
+	sources := []string{} // the document sources notes follow or followed (IMPORT.md §8)
 	for _, sp := range v.Spaces() {
 		st, err := v.State(sp.ID)
 		if err != nil {
@@ -1240,6 +1245,12 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request, a actor) error {
 				return
 			}
 			if ar := q.Get("area"); ar != "" && !it.InArea(ar) {
+				return
+			}
+			if it.Tracked != nil && !slices.Contains(sources, it.Tracked.Source) {
+				sources = append(sources, it.Tracked.Source)
+			}
+			if src := q.Get("source"); src != "" && (it.Tracked == nil || it.Tracked.Source != src) {
 				return
 			}
 			text := strings.ToLower(it.Title + "\n" + wordsBody(it))
@@ -1266,7 +1277,8 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request, a actor) error {
 	sort.Slice(projects, func(i, j int) bool {
 		return strings.ToLower(projects[i].Title)+projects[i].ID < strings.ToLower(projects[j].Title)+projects[j].ID
 	})
-	res := map[string]any{"notes": out, "counts": counts, "projects": projects}
+	sort.Strings(sources)
+	res := map[string]any{"notes": out, "counts": counts, "projects": projects, "sources": sources}
 	if text := strings.TrimSpace(q.Get("q")); q.Get("meaning") != "" && text != "" && q.Get("similar") == "" {
 		listed := map[string]bool{}
 		for _, b := range out {
