@@ -136,7 +136,7 @@ or ignore. The buttons:
   its proposals marked ✦; `Alt+T` takes them all and Enter saves. The proposals wait
   on the server with the capture and go when it is clarified or changed.
 - **Suggest** in Engage's "Give them a place": proposes place, time and energy for
-  the actions without a place, marked with a dot; accept per action or all.
+  the actions without a place, marked with ✦; accept per action or all.
 - **Propose steps** on a project's plan: proposes the next three to six steps in
   order. You tick and reword; "Add" puts them into the plan, each waiting for the one
   before, so only the first shows in Engage.
