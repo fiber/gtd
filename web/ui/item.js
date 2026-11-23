@@ -6,6 +6,7 @@
 import { store } from './store.js';
 import { t, fmtTime, fmtDate } from './i18n.js';
 import { View, html, nothing, stateChip, chips, dateField, select, go, back, toast, icon } from './widgets.js';
+import { contactCard } from './contacts.js';
 
 const ENERGIES = ['low', 'med', 'high'].map((v) => ({ value: v, label: 'energy.' + v }));
 const TIMES = ['5m', '15m', '30m', '1h', '2h+'].map((v) => ({ value: v, label: 'time.' + v }));
@@ -426,6 +427,9 @@ class Note extends View {
       who.push(f('waiting_on', html`<input type="text" .value=${it.waiting_on || ''} list="people"
         @change=${(e) => this.set('waiting_on', e.target.value.trim())}>
         <datalist id="people">${(o.people || []).map((p) => html`<option value=${p}></option>`)}</datalist>`));
+      // Whom it is done with or at: the supplier to call, the office to write to.
+      who.push(html`<div class="field" title=${t('contact.field_hint')}><label>${t('contact.field')}</label>
+        <gtd-contact-pick .value=${it.contact || ''} @pick=${(e) => this.set('contact', e.detail)}></gtd-contact-pick></div>`);
       const candidates = o.actions.filter((a) => a.id !== it.id && !(it.blocked_by || []).includes(a.id));
       who.push(html`<div class="field stack"><label>${t('field.blocked_by')}</label>
         ${it.blockers.length ? html`<div class="chips">${it.blockers.map((b) => html`
@@ -619,6 +623,7 @@ class Note extends View {
         ${it.handed_to ? html`<p class="notice">${t('item.delegated_by_you', { name: it.handed_to })}</p>` : nothing}
         ${it.delegated_by === store.me.user.id && it.owner !== store.me.user.id ? html`
           <p class="notice">${t('item.delegated_by_you', { name: it.owner })}</p>` : nothing}
+        ${contactCard(it.contact_card, true)}
         ${it.warnings.length ? html`<ul class="warnings">${it.warnings.map((w) => html`<li>
           <span>${t('warning.short.' + w.Type, { other: w.other_title || '', date: fmtDate(w.other_target), own: fmtDate(it.target) })}</span>
           ${w.other_target ? html`<button @click=${() => this.set('target', w.other_target)}>${t('warning.fix', { date: fmtDate(w.other_target) })}</button>` : nothing}</li>`)}</ul>` : nothing}

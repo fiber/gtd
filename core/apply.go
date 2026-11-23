@@ -316,7 +316,7 @@ func prepareCreate(ws *State, op *Op) error {
 // created, original, source and the rev/updated bookkeeping are not among them.
 var patchable = map[string]bool{
 	"title": true, "body": true, "area": true, "project": true, "parent": true,
-	"context": true, "owner": true, "delegated_by": true, "waiting_on": true,
+	"context": true, "owner": true, "delegated_by": true, "waiting_on": true, "contact": true,
 	"blocked_by": true, "defer_until": true, "target": true, "due": true,
 	"energy": true, "time": true, "repeat": true, "template": true, "fields": true,
 	"derived_from": true, "generated": true, "conflict": true, "imported": true,
@@ -722,6 +722,14 @@ func validate(ws *State, it *Item) error {
 	}
 	if it.Confidential && it.Kind != KindNote {
 		return bad("only a note can be confidential, not a %s", it.Kind)
+	}
+	if it.Contact != "" {
+		switch {
+		case it.Kind != KindAction:
+			return bad("only an action has a contact, not a %s", it.Kind)
+		case len([]rune(it.Contact)) > 200 || it.Contact != strings.Join(strings.Fields(it.Contact), " "):
+			return bad("a contact is a name on one line, up to 200 characters")
+		}
 	}
 	if strings.TrimSpace(it.Title) == "" {
 		return bad("empty title")

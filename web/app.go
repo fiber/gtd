@@ -189,6 +189,10 @@ func (s *Server) initApp() {
 	m.HandleFunc("GET /api/v1/agents", s.user(s.agents))
 	m.HandleFunc("GET /api/v1/day", s.user(s.day))
 	m.HandleFunc("GET /api/v1/weeks", s.user(s.weeks))
+	m.HandleFunc("GET /api/v1/me/contacts", s.user(s.contacts))
+	m.HandleFunc("POST /api/v1/me/contacts", s.user(s.contacts))
+	m.HandleFunc("DELETE /api/v1/me/contacts", s.user(s.contacts))
+	m.HandleFunc("GET /api/v1/contacts", s.user(s.lookupContacts))
 	m.HandleFunc("GET /api/v1/me/calendars", s.user(s.calendarFeeds))
 	m.HandleFunc("POST /api/v1/me/calendars", s.user(s.calendarFeeds))
 	m.HandleFunc("POST /api/v1/me/calendars/{id}/refresh", s.user(s.calendarFeeds))
@@ -553,15 +557,16 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request, a actor) error {
 	return reply(w, map[string]any{
 		"user": map[string]any{"id": u.ID, "name": u.Name, "admin": slices.Contains(s.Admins, u.ID), "personal_contexts": contexts,
 			"aliases": append([]string{}, u.Aliases...)},
-		"ai":      s.aiInfo(a.user),
-		"lang":    s.lang(r, a.user),
-		"pin":     s.hasPIN(a.user), // has a PIN for confidential notes
-		"spaces":  v.Spaces(),
-		"today":   s.today(),
-		"review":  s.reviewInfo(a.user),
-		"presets": wizard.DatePresets(s.today()),
-		"server":  s.st.Server().Name,
-		"links":   linkNames(s.userLinks(a.user)),
+		"ai":       s.aiInfo(a.user),
+		"lang":     s.lang(r, a.user),
+		"pin":      s.hasPIN(a.user), // has a PIN for confidential notes
+		"contacts": len(s.book(a.user).Contacts),
+		"spaces":   v.Spaces(),
+		"today":    s.today(),
+		"review":   s.reviewInfo(a.user),
+		"presets":  wizard.DatePresets(s.today()),
+		"server":   s.st.Server().Name,
+		"links":    linkNames(s.userLinks(a.user)),
 	})
 }
 

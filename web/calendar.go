@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net"
 	"net/http"
 	"net/netip"
@@ -16,6 +17,7 @@ import (
 	"syscall"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/fiber/gtd/core"
 	"github.com/fiber/gtd/store"
@@ -34,12 +36,22 @@ import (
 // not exported, and never sent back to the client. The appointments
 // themselves are kept in memory only and fetched again after a restart.
 
-// calFeed is one subscription (user state "calendars").
+// calFeed is one calendar of a user (user state "calendars"): a
+// subscription to an address, or a file the user uploaded.
 type calFeed struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
-	URL  string `json:"url"`
+	URL  string `json:"url,omitempty"`
+	// File: the calendar came as an .ics file (a waste-collection plan for a
+	// year, say) and has no address to read again. Its text is user state
+	// of its own (calFileKey), parsed when first asked for.
+	File bool `json:"file,omitempty"`
 }
+
+// calFileKey is the user state that holds an uploaded calendar's text.
+func calFileKey(id string) string { return "calfile-" + id }
+
+const calMaxFile = 2 << 20
 
 const (
 	calStateKey = "calendars"
@@ -94,6 +106,26 @@ func (s *Server) calFeeds(user string) []calFeed {
 	var feeds []calFeed
 	s.st.GetUserState(user, calStateKey, &feeds)
 	return feeds
+}
+
+// calOf is what the daemon holds of one of the user's calendars. A file's
+// appointments are read from its stored text the first time they are asked
+// for after a start: a file has no source to fetch again.
+func (s *Server) calOf(user string, f calFeed) calData {
+	d := s.cals.get(user, f.ID)
+	if !f.File || d.cal != nil || d.err != "" {
+		return d
+	}
+	var text string
+	if !s.st.GetUserState(user, calFileKey(f.ID), &text) {
+		d.err = "not_a_calendar"
+	} else if cal, err := ical.Parse(strings.NewReader(text)); err != nil {
+		d.err = "not_a_calendar"
+	} else {
+		d.cal = cal
+	}
+	s.cals.set(user, f.ID, d)
+	return d
 }
 
 // ---- fetching ----
@@ -238,7 +270,9 @@ func (s *Server) FetchCalendars(ctx context.Context) {
 			if ctx.Err() != nil {
 				return
 			}
-			s.fetchFeed(ctx, user, f)
+			if !f.File {
+				s.fetchFeed(ctx, user, f)
+			}
 		}
 	}
 }
@@ -270,21 +304,41 @@ type calFeedView struct {
 	Unknown int        `json:"unknown"` // recurrence rules not understood: those appointments show once
 	Zones   int        `json:"zones"`   // times whose zone is unknown: read as UTC
 	Error   string     `json:"error,omitempty"`
+	// An uploaded file: what days it covers, so that the user sees when a
+	// year's plan runs out. Open: something in it repeats without an end.
+	File   bool   `json:"file,omitempty"`
+	First  string `json:"first,omitempty"` // YYYY-MM-DD
+	Last   string `json:"last,omitempty"`  // the last day it has something on
+	Open   bool   `json:"open,omitempty"`
+	UsedUp bool   `json:"used_up,omitempty"` // its last appointment is over
 }
 
 func (s *Server) calViews(user string) []calFeedView {
 	out := []calFeedView{}
+	loc, err := s.zoneOf(user, "")
+	if err != nil {
+		loc = time.UTC
+	}
 	for _, f := range s.calFeeds(user) {
-		v := calFeedView{ID: f.ID, Name: f.Name}
-		if u, err := url.Parse(f.URL); err == nil {
+		v := calFeedView{ID: f.ID, Name: f.Name, File: f.File}
+		if u, err := url.Parse(f.URL); err == nil && !f.File {
 			v.Host = u.Hostname()
 		}
-		d := s.cals.get(user, f.ID)
+		d := s.calOf(user, f)
 		if !d.fetched.IsZero() {
 			v.Fetched = &d.fetched
 		}
 		if d.cal != nil {
 			v.Events, v.Unknown, v.Zones = len(d.cal.Events), d.cal.Unknown, d.cal.ZoneWarnings
+		}
+		if d.cal != nil && f.File {
+			if first, last, open, ok := d.cal.Span(loc); ok {
+				v.First, v.Open = first.Format(time.DateOnly), open
+				if !open {
+					v.Last = last.Add(-time.Second).Format(time.DateOnly) // an all-day entry ends at the next midnight
+					v.UsedUp = !last.After(s.st.Now())
+				}
+			}
 		}
 		v.Error = d.err
 		out = append(out, v)
@@ -302,6 +356,12 @@ func (s *Server) calendarFeeds(w http.ResponseWriter, r *http.Request, a actor) 
 	feeds := s.calFeeds(a.user)
 	id := r.PathValue("id")
 	at := slices.IndexFunc(feeds, func(f calFeed) bool { return f.ID == id })
+	if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); r.Method == "POST" && mt == "multipart/form-data" {
+		if err := s.calendarFile(r, a.user, feeds, at); err != nil {
+			return err
+		}
+		return reply(w, map[string]any{"feeds": s.calViews(a.user)})
+	}
 	switch {
 	case r.Method == "GET":
 	case r.Method == "POST" && id == "":
@@ -332,14 +392,90 @@ func (s *Server) calendarFeeds(w http.ResponseWriter, r *http.Request, a actor) 
 	case at < 0:
 		return fmt.Errorf("%w: calendar %q", core.ErrNotFound, id)
 	case r.Method == "POST":
-		s.fetchFeed(r.Context(), a.user, feeds[at])
+		if !feeds[at].File {
+			s.fetchFeed(r.Context(), a.user, feeds[at])
+		}
 	case r.Method == "DELETE":
+		file := feeds[at].File
 		if err := s.st.PutUserState(a.user, calStateKey, slices.Delete(feeds, at, at+1)); err != nil {
 			return err
+		}
+		if file {
+			s.st.DeleteUserState(a.user, calFileKey(id))
 		}
 		s.cals.drop(a.user, id)
 	}
 	return reply(w, map[string]any{"feeds": s.calViews(a.user)})
+}
+
+// calendarFile adds a calendar from an uploaded .ics file, or (at >= 0)
+// replaces the file of one that came as a file: the form has "name" (for a
+// new one) and the part "file". A provider that only offers a download, a
+// waste-collection plan for one year, is used this way: download, upload,
+// and again when the next year's plan is out. The text is kept as the
+// user's own state and never sent back.
+//
+//	POST /me/calendars              (multipart: name, file) → a new calendar
+//	POST /me/calendars/{id}/refresh (multipart: file)       → replaces its file
+func (s *Server) calendarFile(r *http.Request, user string, feeds []calFeed, at int) error {
+	mr, err := r.MultipartReader()
+	if err != nil {
+		return &keyError{http.StatusBadRequest, "err.calendar_file", "file"}
+	}
+	name, text, got := "", "", false
+	for {
+		p, err := mr.NextPart()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return &keyError{http.StatusBadRequest, "err.calendar_file", "file"}
+		}
+		raw, err := io.ReadAll(io.LimitReader(p, calMaxFile+1))
+		if err != nil {
+			return &keyError{http.StatusBadRequest, "err.calendar_file", "file"}
+		}
+		switch p.FormName() {
+		case "name":
+			name = strings.Join(strings.Fields(string(raw)), " ")
+		case "file":
+			if len(raw) > calMaxFile {
+				return &keyError{http.StatusBadRequest, "err.calendar_file_big", "file"}
+			}
+			text, got = string(raw), true
+		}
+	}
+	id := r.PathValue("id")
+	switch {
+	case id != "" && at < 0:
+		return fmt.Errorf("%w: calendar %q", core.ErrNotFound, id)
+	case id != "" && !feeds[at].File:
+		return &keyError{http.StatusBadRequest, "err.calendar_file", "file"} // a subscription is read from its address
+	case !got:
+		return &keyError{http.StatusBadRequest, "err.calendar_file", "file"}
+	case id == "" && (name == "" || len([]rune(name)) > 40):
+		return &keyError{http.StatusBadRequest, "err.calendar_name", "name"}
+	case id == "" && len(feeds) >= calMaxFeeds:
+		return &keyError{http.StatusBadRequest, "err.calendar_many", ""}
+	case id == "" && slices.ContainsFunc(feeds, func(f calFeed) bool { return strings.EqualFold(f.Name, name) }):
+		return &keyError{http.StatusBadRequest, "err.calendar_twice", "name"}
+	}
+	cal, err := ical.Parse(strings.NewReader(text))
+	if err != nil || !utf8.ValidString(text) {
+		return &keyError{http.StatusBadRequest, "err.calendar_file", "file"}
+	}
+	if id == "" {
+		id = s.st.NewID()
+		feeds = append(feeds, calFeed{ID: id, Name: name, File: true})
+	}
+	if err := s.st.PutUserState(user, calFileKey(id), text); err != nil {
+		return err
+	}
+	if err := s.st.PutUserState(user, calStateKey, feeds); err != nil {
+		return err
+	}
+	s.cals.set(user, id, calData{cal: cal, fetched: s.st.Now()})
+	return nil
 }
 
 // ---- the day ----
@@ -357,6 +493,13 @@ type dayEvent struct {
 	// Person is someone gtd knows whose name is in the title: the client
 	// links to what there is to talk about with them.
 	Person string `json:"person,omitempty"`
+	// Join is where the meeting is held online, if the calendar says so
+	// (ical.JoinLink): one of the known meeting services, https.
+	Join string `json:"join,omitempty"`
+	// Birthday: not an appointment of a calendar but a contact's birthday
+	// (contacts.go). Title is their name; Age is what they turn, if known.
+	Birthday bool `json:"birthday,omitempty"`
+	Age      int  `json:"age,omitempty"`
 }
 
 // appointments returns what the user's feeds hold in [from, to), in loc:
@@ -366,7 +509,7 @@ func (s *Server) appointments(user string, from, to time.Time, loc *time.Locatio
 	events = []dayEvent{}
 	for _, f := range s.calFeeds(user) {
 		feeds++
-		d := s.cals.get(user, f.ID)
+		d := s.calOf(user, f)
 		if d.err != "" || d.cal == nil {
 			stale = true
 		}
@@ -375,9 +518,10 @@ func (s *Server) appointments(user string, from, to time.Time, loc *time.Locatio
 		}
 		for _, o := range d.cal.Occurrences(from, to, loc) {
 			events = append(events, dayEvent{Start: o.Start.In(loc), End: o.End.In(loc), AllDay: o.AllDay, Title: o.Summary,
-				Location: o.Location, Calendar: f.Name, Free: o.Transparent})
+				Location: o.Location, Calendar: f.Name, Free: o.Transparent, Join: o.Join})
 		}
 	}
+	events = append(events, s.birthdays(user, from, to, loc)...)
 	day := func(t time.Time) string { return t.Format(time.DateOnly) }
 	sort.SliceStable(events, func(i, j int) bool {
 		a, b := events[i], events[j]
@@ -386,6 +530,8 @@ func (s *Server) appointments(user string, from, to time.Time, loc *time.Locatio
 			return day(a.Start) < day(b.Start)
 		case a.AllDay != b.AllDay:
 			return a.AllDay // all day first, among what a day holds
+		case a.Birthday != b.Birthday:
+			return a.Birthday // and birthdays before the rest of them
 		case !a.Start.Equal(b.Start):
 			return a.Start.Before(b.Start)
 		}
@@ -489,6 +635,9 @@ func (s *Server) day(w http.ResponseWriter, r *http.Request, a actor) error {
 		people := s.knownPeople(v, a.user)
 		for _, list := range [][]dayEvent{today, tomorrow} {
 			for i := range list {
+				if list[i].Birthday {
+					continue // it names its person already
+				}
 				if at := slices.IndexFunc(people, func(n string) bool { return mentions(list[i].Title, n) }); at >= 0 {
 					list[i].Person = people[at]
 				}
@@ -559,6 +708,9 @@ func (s *Server) weeks(w http.ResponseWriter, r *http.Request, a actor) error {
 		events, n, old := s.appointments(a.user, from, from.AddDate(0, 0, 1), loc)
 		feeds, stale = n, stale || old
 		for j := range events {
+			if events[j].Birthday {
+				continue
+			}
 			if at := slices.IndexFunc(people, func(name string) bool { return mentions(events[j].Title, name) }); at >= 0 {
 				events[j].Person = people[at]
 			}

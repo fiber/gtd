@@ -2,6 +2,7 @@
 import { store } from './store.js';
 import { t, loadLanguage, fmtDay } from './i18n.js';
 import './day.js';
+import './contacts.js';
 import { View, html, nothing, row, select, toast } from './widgets.js';
 
 class Areas extends View {
@@ -333,6 +334,7 @@ class Settings extends View {
           ${this.ai.error ? html`<br><small>${this.ai.error}</small>` : nothing}</p>` : nothing}
         ${me.user.admin ? html`<p><a class="button" href="admin">${t('nav.admin')}</a></p>` : nothing}
         <gtd-calendars></gtd-calendars>
+        <gtd-contacts></gtd-contacts>
         <h2>${t('tokens.title')}</h2>
         <p><small>${t('tokens.about')}</small></p>
         ${(this.tokens || []).filter((k) => !k.link).map((k) => html`

@@ -251,6 +251,9 @@ type ItemView struct {
 	HandTo   []string `json:"hand_to,omitempty"`
 	// CanNudge: the user waits for someone on this; a follow-up can be drafted.
 	CanNudge bool `json:"can_nudge,omitempty"`
+	// ContactCard: what the viewer's own contacts know about whom this
+	// action is done with, waits for or is to be raised with (contacts.go).
+	ContactCard *contactCard `json:"contact_card,omitempty"`
 }
 
 // Related is an item similar to the one shown.
@@ -368,6 +371,7 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 		iv.HandBack = core.HandoverOutcome(core.OutcomeReopened, it.State) == ""
 	}
 	iv.CanNudge = canNudge(it, v.User())
+	iv.ContactCard = s.itemContact(v.User(), it)
 	for _, l := range s.userLinks(v.User()) {
 		if l.Agent && !slices.Contains(iv.Options.People, l.Name) {
 			// An agent is someone to wait for: its name is offered with the people.

@@ -4,6 +4,7 @@ import { store } from './store.js';
 import { t } from './i18n.js';
 import './day.js';
 import { View, html, nothing, row, chips, toast } from './widgets.js';
+import { contactCard } from './contacts.js';
 
 const KEY = 'gtd.engage';
 const TIMES = ['5m', '15m', '30m', '1h', '2h+'].map((v) => ({ value: v, label: 'time.' + v }));
@@ -220,6 +221,7 @@ class Focus extends View {
         <p class="timer">${clock}</p>
         <h1>${it.title}</h1>
         ${it.project_title ? html`<p class="subject">${it.project_title}</p>` : nothing}
+        ${contactCard(it.contact_card)}
         <div class="body" .innerHTML=${it.body_html}></div>
         <div class="atts">${(it.attachments || []).map((a) => (a.mime || '').startsWith('image/')
           ? html`<img class="att" src=${'api/v1/att/' + a.sha256} alt=${a.name}>`

@@ -70,6 +70,8 @@ type Server struct {
 	// only (calendar.go). calHTTP replaces the guarded client in tests.
 	cals    calendars
 	calHTTP *http.Client
+	// books are the users' imported contacts, read once (contacts.go).
+	books books
 	// Admins are the users who may administer the server (config.yaml,
 	// `admins`): users, spaces, backups. Being listed is not enough: admin
 	// routes also need the SSH-key challenge, not a web session (D-21).

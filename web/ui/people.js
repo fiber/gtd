@@ -6,6 +6,7 @@
 import { store } from './store.js';
 import { t, fmtAgo, fmtDay } from './i18n.js';
 import { View, html, nothing, row, back, go, toast } from './widgets.js';
+import { contactCard } from './contacts.js';
 
 const personLink = (name) => 'people/' + encodeURIComponent(name);
 
@@ -22,6 +23,7 @@ class People extends View {
     return html`
       <header class="bar"><h1>${t('people.title')}</h1></header>
       <p class="hint">${t('people.about')}</p>
+      <gtd-contact-find></gtd-contact-find>
       ${!l ? nothing : l.length ? l.map((p) => html`
         <div class="row" data-name=${p.name}>
           <a class="row-main" href=${personLink(p.name)}>
@@ -170,6 +172,7 @@ class Person extends View {
           <button @click=${() => this.talked()}>${t('people.talked_today')}</button>
         </span>
       </header>
+      ${contactCard(d.card)}
       <p class="hint">${d.talked ? t('people.last_talked', { day: fmtDay(d.talked), ago: fmtAgo(d.talked) }) : t('people.never_talked')}</p>
       ${this.brief ? html`<div class="notice briefing"><label>✦ ${t('people.briefing')}</label>
         <div class="body" .innerHTML=${this.brief.html}></div>

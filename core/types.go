@@ -88,26 +88,30 @@ type Attachment struct {
 // Item is the stored record of SPEC §2. Its JSON encoding is canonical: zero
 // values are omitted, so marshal(unmarshal(x)) == x for every stored item.
 type Item struct {
-	V           int               `json:"v"`
-	ID          string            `json:"id"`
-	Space       string            `json:"space"`
-	Kind        string            `json:"kind"`
-	Title       string            `json:"title,omitempty"`
-	State       string            `json:"state"`
-	Rev         uint64            `json:"rev,omitempty"`
-	Created     time.Time         `json:"created"`
-	Updated     time.Time         `json:"updated,omitzero"`
-	UpdatedBy   string            `json:"updated_by,omitempty"`
-	Original    string            `json:"original,omitempty"`
-	Source      Source            `json:"source,omitzero"`
-	AIGenerated bool              `json:"ai_generated,omitempty"`
-	Area        string            `json:"area,omitempty"`
-	Project     string            `json:"project,omitempty"`
-	Parent      string            `json:"parent,omitempty"`
-	Context     string            `json:"context,omitempty"`
-	Owner       string            `json:"owner,omitempty"`
-	DelegatedBy string            `json:"delegated_by,omitempty"`
-	WaitingOn   string            `json:"waiting_on,omitempty"`
+	V           int       `json:"v"`
+	ID          string    `json:"id"`
+	Space       string    `json:"space"`
+	Kind        string    `json:"kind"`
+	Title       string    `json:"title,omitempty"`
+	State       string    `json:"state"`
+	Rev         uint64    `json:"rev,omitempty"`
+	Created     time.Time `json:"created"`
+	Updated     time.Time `json:"updated,omitzero"`
+	UpdatedBy   string    `json:"updated_by,omitempty"`
+	Original    string    `json:"original,omitempty"`
+	Source      Source    `json:"source,omitzero"`
+	AIGenerated bool      `json:"ai_generated,omitempty"`
+	Area        string    `json:"area,omitempty"`
+	Project     string    `json:"project,omitempty"`
+	Parent      string    `json:"parent,omitempty"`
+	Context     string    `json:"context,omitempty"`
+	Owner       string    `json:"owner,omitempty"`
+	DelegatedBy string    `json:"delegated_by,omitempty"`
+	WaitingOn   string    `json:"waiting_on,omitempty"`
+	// Contact is the name of whoever the action is done with or at: the
+	// supplier to call, the office to write to. A name, like WaitingOn; each
+	// reader's own imported contacts say what is known about it.
+	Contact     string            `json:"contact,omitempty"`
 	BlockedBy   []string          `json:"blocked_by,omitempty"`
 	DeferUntil  string            `json:"defer_until,omitempty"`
 	Target      string            `json:"target,omitempty"`

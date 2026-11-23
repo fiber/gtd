@@ -175,7 +175,7 @@ func (s *Server) person(w http.ResponseWriter, r *http.Request, a actor) error {
 			settle = append(settle, e.it.ID)
 		}
 	}
-	res := map[string]any{"name": name, "raise": s.briefs(ag.raise, today), "waiting": s.briefs(ag.waiting, today),
+	res := map[string]any{"name": name, "card": s.cardFor(a.user, name), "raise": s.briefs(ag.raise, today), "waiting": s.briefs(ag.waiting, today),
 		"owed": s.briefs(ag.owed, today), "changed": s.briefs(ag.changed, today), "settle": settle}
 	if !since.IsZero() {
 		res["talked"] = since

@@ -3,7 +3,7 @@
 // be created, changed or opened in a calendar. Which appointment falls into
 // which day, their order and whom a title names are decided by the server.
 import { store } from './store.js';
-import { t, fmtAgo, fmtClock } from './i18n.js';
+import { t, fmtAgo, fmtClock, fmtDate } from './i18n.js';
 import { View, html, nothing, toast, privacy } from './widgets.js';
 
 // The browser's time zone and day: appointments are read where the user is.
@@ -51,7 +51,21 @@ class Day extends View {
     return e.start === e.end ? from : `${from} – ${to}`;
   }
 
+  // A contact's birthday: whom to congratulate, linked to their page, where
+  // the card offers to call or write.
+  birthday(e) {
+    return html`
+      <li class="birthday">
+        <span class="when">${t('day.birthday')}</span>
+        <span class="what">${this.hidden_ ? html`<span class="veiled">${t('day.birthday_private')}</span>` : html`
+          <a class="title" href=${'people/' + encodeURIComponent(e.person)}>${e.title}</a>
+          ${e.age ? html`<span class="place">${t('day.turns', { n: e.age })}</span>` : nothing}`}</span>
+        <span class="chip calendar">${t('day.birthdays')}</span>
+      </li>`;
+  }
+
   entry(e, d) {
+    if (e.birthday) return this.birthday(e);
     const now = Date.now();
     const state = e.all_day ? '' : new Date(e.end) <= now ? 'past' : new Date(e.start) <= now ? 'now' : '';
     return html`
@@ -60,7 +74,8 @@ class Day extends View {
         <span class="what">${this.hidden_ ? html`<span class="veiled">${t('day.private')}</span>` : html`
           <span class="title">${e.title || t('day.untitled')}</span>
           ${e.location ? html`<span class="place">${e.location}</span>` : nothing}
-          ${e.person ? html`<a class="chip link" href=${'people/' + encodeURIComponent(e.person)} title=${t('people.open', { name: e.person })}>${e.person}</a>` : nothing}`}
+          ${e.person ? html`<a class="chip link" href=${'people/' + encodeURIComponent(e.person)} title=${t('people.open', { name: e.person })}>${e.person}</a>` : nothing}
+          ${e.join ? html`<a class="chip link join" href=${e.join} target="_blank" rel="noopener">${t('day.join')}</a>` : nothing}`}
           ${e.free ? html`<span class="chip">${t('day.free')}</span>` : nothing}
         </span>
         <span class="chip calendar">${e.calendar}</span>
@@ -69,14 +84,15 @@ class Day extends View {
 
   render() {
     const d = this.data;
-    if (!d || !d.feeds) return nothing;
+    if (!d || (!d.feeds && !d.events.length && !d.tomorrow.length)) return nothing; // no calendar, and nobody's birthday
     return html`
       <section class="day">
         <h2>${t('day.title')}</h2>
         ${d.events.length ? html`<ul>${d.events.map((e) => this.entry(e, d))}</ul>` : html`<p class="none">${t('day.none')}</p>`}
         ${d.tomorrow.length ? html`<p class="tomorrow"><label>${t('day.tomorrow')}</label>
           ${this.hidden_ ? t('day.tomorrow_count', { n: d.tomorrow.length })
-            : d.tomorrow.map((e) => `${e.all_day ? '' : span(e) + ' '}${e.title || t('day.untitled')}`).join(' · ')}</p>` : nothing}
+            : d.tomorrow.map((e) => (e.birthday ? t('day.birthday_of', { name: e.title })
+              : `${e.all_day ? '' : span(e) + ' '}${e.title || t('day.untitled')}`)).join(' · ')}</p>` : nothing}
         ${d.stale ? html`<p class="stale">${t('day.stale')}</p>` : nothing}
       </section>`;
   }
@@ -106,6 +122,42 @@ class Calendars extends View {
     toast(made.error ? t('calendar.added_failing') : t('calendar.added', { n: made.events }), !!made.error);
   }
 
+  // A calendar that only comes as a file to download (a waste-collection
+  // plan): uploaded here, and again when the next year's file is out.
+  async addFile(e) {
+    e.preventDefault();
+    const f = e.target;
+    const file = f.file.files[0];
+    if (!file) return;
+    this.busy = true;
+    const res = await this.run(() => store.calendarFile(file, f.name.value));
+    this.busy = false;
+    if (!res) return;
+    this.feeds = res.feeds;
+    f.reset();
+    toast(t('calendar.added', { n: res.feeds[res.feeds.length - 1].events }));
+  }
+
+  async replaceFile(f, e) {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    this.busy = true;
+    const res = await this.run(() => store.calendarFile(file, '', f.id));
+    this.busy = false;
+    if (!res) return;
+    this.feeds = res.feeds;
+    toast(t('calendar.file_replaced', { n: res.feeds.find((x) => x.id === f.id)?.events || 0 }));
+  }
+
+  // covers says which days a file has something on, so that the user sees
+  // when a year's plan runs out.
+  covers(f) {
+    if (!f.first) return t('calendar.file_empty');
+    if (f.open) return t('calendar.file_open', { n: f.events, first: fmtDate(f.first) });
+    return t('calendar.file_status', { n: f.events, first: fmtDate(f.first), last: fmtDate(f.last) });
+  }
+
   async again(f) {
     this.busy = true;
     const res = await this.run(() => store.refreshCalendar(f.id));
@@ -125,12 +177,15 @@ class Calendars extends View {
       <p><small>${t('calendar.about')}</small></p>
       ${feeds.map((f) => html`
         <div class="row calendar-feed"><span class="row-main"><span class="title">${f.name}</span>
-          <span class="meta"><span class="chip">${f.host}</span>
-            <small>${f.fetched ? t('calendar.status', { n: f.events, ago: fmtAgo(f.fetched) }) : t('calendar.never')}</small>
+          <span class="meta"><span class="chip">${f.file ? t('calendar.file') : f.host}</span>
+            <small>${f.file ? this.covers(f) : f.fetched ? t('calendar.status', { n: f.events, ago: fmtAgo(f.fetched) }) : t('calendar.never')}</small>
+            ${f.used_up ? html`<small class="error">${t('calendar.file_used_up')}</small>` : nothing}
             ${f.error ? html`<small class="error">${t('calendar.err.' + f.error)}</small>` : nothing}
             ${f.unknown ? html`<small>${t(f.unknown === 1 ? 'calendar.unknown_one' : 'calendar.unknown', { n: f.unknown })}</small>` : nothing}
             ${f.zones ? html`<small>${t(f.zones === 1 ? 'calendar.zones_one' : 'calendar.zones', { n: f.zones })}</small>` : nothing}</span></span>
-          <span class="row-actions"><button ?disabled=${this.busy} @click=${() => this.again(f)}>${t('calendar.again')}</button>
+          <span class="row-actions">${f.file
+            ? html`<label class="button">${t('calendar.file_replace')}<input type="file" accept=".ics,text/calendar" hidden ?disabled=${this.busy} @change=${(e) => this.replaceFile(f, e)}></label>`
+            : html`<button ?disabled=${this.busy} @click=${() => this.again(f)}>${t('calendar.again')}</button>`}
             <button @click=${() => this.remove(f)}>${t('action.remove')}</button></span></div>`)}
       <form class="password" @submit=${(e) => this.add(e)}>
         <div class="field"><label>${t('calendar.name')}</label>
@@ -139,6 +194,14 @@ class Calendars extends View {
           <input type="text" name="url" required maxlength="2000" autocomplete="off" autocapitalize="off" spellcheck="false">
           <small>${t('calendar.address_hint')}</small></div>
         <button type="submit" ?disabled=${this.busy}>${this.busy ? t('calendar.reading') : t('calendar.add')}</button>
+      </form>
+      <form class="password" @submit=${(e) => this.addFile(e)}>
+        <p><small>${t('calendar.file_about')}</small></p>
+        <div class="field"><label>${t('calendar.name')}</label>
+          <input type="text" name="name" required maxlength="40" placeholder=${t('calendar.file_name_example')}></div>
+        <div class="field"><label>${t('calendar.file_pick')}</label>
+          <input type="file" name="file" required accept=".ics,text/calendar"></div>
+        <button type="submit" ?disabled=${this.busy}>${this.busy ? t('calendar.reading') : t('calendar.file_add')}</button>
       </form>`;
   }
 }

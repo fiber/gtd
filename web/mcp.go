@@ -686,7 +686,7 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 		},
 		{
 			Name:        "list_events",
-			Description: "The appointments in the user's calendars for a span of days (at most 14): the fixed points of a day, read from the calendar feeds the user subscribed to. You can only read them: nothing here creates or changes an appointment. An appointment is a fact of the day, not a task.",
+			Description: "The appointments in the user's calendars for a span of days (at most 14): the fixed points of a day, read from the calendar feeds the user subscribed to, and the birthdays of the user's contacts (birthday: true, title is the name, turns is the age where known). You can only read them: nothing here creates or changes an appointment. An appointment is a fact of the day, not a task.",
 			Schema: schema(`"from":{"type":"string","description":"The first day, YYYY-MM-DD. Without it, today."},` +
 				`"to":{"type":"string","description":"The last day, YYYY-MM-DD, included. Without it, the first day."},` +
 				`"tz":{"type":"string","description":"The time zone to read days and times in, such as Europe/Berlin. Without it, the zone of the user's browser."}`),
@@ -735,11 +735,18 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 					Location string `json:"location,omitempty"`
 					Calendar string `json:"calendar"`
 					Free     bool   `json:"free,omitempty"`
+					// A contact's birthday: title is their name. Nothing else
+					// of a contact is given to an assistant.
+					Birthday bool `json:"birthday,omitempty"`
+					Turns    int  `json:"turns,omitempty"`
 				}
 				out := []event{}
 				for _, e := range events {
 					x := event{Start: e.Start.Format(time.RFC3339), End: e.End.Format(time.RFC3339), AllDay: e.AllDay, Title: e.Title,
-						Location: e.Location, Calendar: e.Calendar, Free: e.Free}
+						Location: e.Location, Calendar: e.Calendar, Free: e.Free, Birthday: e.Birthday, Turns: e.Age}
+					if e.Birthday {
+						x.Calendar = "Birthdays"
+					}
 					if e.AllDay { // the last day it covers, not the midnight after
 						x.Start, x.End = e.Start.Format(time.DateOnly), e.End.AddDate(0, 0, -1).Format(time.DateOnly)
 					}
@@ -749,7 +756,7 @@ func (s *Server) mcpTools(user string) []mcp.Tool {
 				if stale {
 					res["stale"] = "a calendar could not be read lately: this may be out of date"
 				}
-				if feeds == 0 {
+				if feeds == 0 && len(out) == 0 {
 					res["note"] = "the user has not subscribed to any calendar"
 				}
 				return res, nil

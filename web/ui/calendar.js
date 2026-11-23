@@ -43,6 +43,14 @@ class Calendar extends View {
   }
 
   event(e, day) {
+    if (e.birthday) {
+      return html`
+        <li class="allday birthday">
+          <span class="when">${t('day.birthday')}</span>
+          ${this.hidden_ ? html`<span class="veiled">${t('day.birthday_private')}</span>` : html`
+            <a class="title" href=${'people/' + encodeURIComponent(e.person)}>${e.title}</a>${e.age ? html` <small>${t('day.turns', { n: e.age })}</small>` : nothing}`}
+        </li>`;
+    }
     const now = Date.now();
     const state = e.all_day ? 'allday' : new Date(e.end) <= now ? 'past' : new Date(e.start) <= now ? 'now' : '';
     return html`
@@ -50,7 +58,8 @@ class Calendar extends View {
         <span class="when">${this.when(e, day)}</span>
         ${this.hidden_ ? html`<span class="veiled">${t('day.private')}</span>` : html`
           <span class="title">${e.title || t('day.untitled')}</span>
-          ${e.person ? html`<a class="chip link" href=${'people/' + encodeURIComponent(e.person)}>${e.person}</a>` : nothing}`}
+          ${e.person ? html`<a class="chip link" href=${'people/' + encodeURIComponent(e.person)}>${e.person}</a>` : nothing}
+          ${e.join ? html`<a class="chip link join" href=${e.join} target="_blank" rel="noopener">${t('day.join')}</a>` : nothing}`}
         <span class="cal">${e.calendar}</span>
       </li>`;
   }

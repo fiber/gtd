@@ -105,6 +105,27 @@ export const store = {
   addCalendar: (name, url) => post('/me/calendars', { name, url }),
   refreshCalendar: (id) => post(`/me/calendars/${encodeURIComponent(id)}/refresh`),
   removeCalendar: (id) => request('DELETE', '/me/calendars/' + encodeURIComponent(id)),
+  // A calendar that comes as a file: a new one (name), or a newer file for one that is there (id).
+  calendarFile(file, name, id) {
+    const form = new FormData();
+    if (name) form.append('name', name);
+    form.append('file', file, file.name);
+    return request('POST', id ? `/me/calendars/${encodeURIComponent(id)}/refresh` : '/me/calendars', form, true);
+  },
+  contactsInfo: () => get('/me/contacts'),
+  async importContacts(file) {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    const res = await request('POST', '/me/contacts', form, true);
+    store.me.contacts = res.count;
+    return res;
+  },
+  async removeContacts() {
+    const res = await request('DELETE', '/me/contacts');
+    store.me.contacts = 0;
+    return res;
+  },
+  lookupContacts: (q) => get('/contacts' + query({ q })),
   proposeSteps: (project) => post(`/projects/${encodeURIComponent(project)}/steps`, {}),
   async addSteps(project, steps) {
     const res = await post(`/projects/${encodeURIComponent(project)}/steps`, { add: steps });

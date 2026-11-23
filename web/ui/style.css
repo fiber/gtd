@@ -722,3 +722,23 @@ h2.agent-group.s-needs_you .count, h2.agent-group.s-failed .count { background: 
   .cal-day.empty.gone { display: none; }
   .cal-day h3 { justify-content: flex-start; }
 }
+
+/* A contact's card: who it is, and the ways to reach them */
+.contact-card { margin: 8px 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--r-m); background: var(--surface); }
+.contact-card header { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-bottom: 6px; }
+.contact-card .name { font-weight: 750; color: inherit; text-decoration: none; }
+.contact-card a.name:hover { text-decoration: underline; }
+.contact-card .org { color: var(--muted); font-size: .9rem; }
+.contact-card .none { margin: 0; color: var(--muted); font-size: .88rem; }
+.reach-line { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+a.button.reach { min-height: 36px; padding: 5px 12px; font-weight: 550; font-size: .9rem; text-decoration: none; overflow-wrap: anywhere; }
+a.button.reach b { font-weight: 750; margin-right: 4px; color: var(--accent-strong); }
+a.button.reach small { color: var(--muted); margin-left: 4px; }
+a.button.reach.teams { color: var(--accent-strong); }
+.chip.birthday { background: var(--accent-soft); color: var(--accent-strong); }
+.contact-find { margin: 0 0 12px; }
+.contact-find input { margin-bottom: 6px; }
+.focus .contact-card { text-align: left; }
+.day li.birthday .when, .cal-day li.birthday .when { color: var(--accent-strong); }
+.day li.birthday a.title, .cal-day li.birthday a.title { color: inherit; }
+.chip.join { font-weight: 750; }
