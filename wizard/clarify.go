@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/fiber/gtd/core"
 )
@@ -163,7 +164,21 @@ func (c Clarify) Take(env Env, values map[string]string) map[string]string {
 			out[k] = v
 		}
 	}
+	// The dates of the step, where the kind has a step and the day is still ahead.
+	if kind := c.kind(); kind == "action" || kind == "project" {
+		for _, k := range []string{"target", "due"} {
+			if v := c.proposedFor(env, k); fromToday(v, env.Today) {
+				out[k] = v
+			}
+		}
+	}
 	return out
+}
+
+// fromToday says whether v is a day (YYYY-MM-DD) that is today or later.
+func fromToday(v, today string) bool {
+	_, err := time.Parse(time.DateOnly, v)
+	return err == nil && v >= today
 }
 
 // Step describes the panel for the answers so far. A field marked Live
@@ -278,7 +293,14 @@ func (c Clarify) Step(env Env) Step {
 		if p == "" || p == f.Value || slices.ContainsFunc(f.Suggest, func(o Option) bool { return o.Value == p }) {
 			continue
 		}
-		if j := slices.IndexFunc(f.Options, func(o Option) bool { return o.Value == p }); j >= 0 && f.Type != "date" {
+		if f.Type == "date" {
+			// A proposed day (a deadline the capture states) is offered while
+			// it is still ahead: proposals may be older than today.
+			if (f.Key == "due" || f.Key == "target") && fromToday(p, env.Today) {
+				f.Suggest = append(f.Suggest, Option{Value: p, Text: p})
+				offered = true
+			}
+		} else if j := slices.IndexFunc(f.Options, func(o Option) bool { return o.Value == p }); j >= 0 {
 			f.Suggest = append(f.Suggest, f.Options[j])
 			offered = true
 		} else if f.Type == "text" {

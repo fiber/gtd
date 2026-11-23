@@ -324,7 +324,7 @@ func (s *Server) clarifySuggest(ctx context.Context, v *store.View, ws *wizardSe
 	// Someone is looking at a panel and waiting: better no proposal than a long wait.
 	ctx, cancel := context.WithTimeout(ctx, 40*time.Second)
 	defer cancel()
-	got, err := ai.SuggestClarify(ctx, p, text, env.Contexts, titles)
+	got, err := ai.SuggestClarify(ctx, p, text, s.today(), env.Contexts, titles)
 	if err != nil {
 		return s.aiFailed(ws.user, err)
 	}

@@ -637,7 +637,7 @@ func TestClarifyProposed(t *testing.T) {
 			t.Errorf("a proposal chose: %s = %q", f.Key, f.Value)
 		}
 	}
-	want := map[string]string{"kind": "reference;", "title": "Call the plumber;", "context": "calls;", "energy": "low;"}
+	want := map[string]string{"kind": "reference;", "title": "Call the plumber;", "context": "calls;", "energy": "low;", "due": "2026-12-01;"}
 	if !maps.Equal(got, want) {
 		t.Errorf("offered %v, want %v", got, want)
 	}
