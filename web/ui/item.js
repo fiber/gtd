@@ -543,7 +543,7 @@ class Note extends View {
 
   async unlock(e) {
     e.preventDefault();
-    const input = e.target.querySelector('input.pin');
+    const input = e.target.querySelector('input[name=note-code]');
     if (await this.run(() => store.unlockNotes(input.value))) this.reload();
     else { input.value = ''; input.focus(); }
   }
