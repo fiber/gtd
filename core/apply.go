@@ -286,6 +286,9 @@ func prepareCreate(ws *State, op *Op) error {
 	if ws.Item(it.ID) != nil {
 		return fmt.Errorf("%w: item %s already exists", ErrConflict, it.ID)
 	}
+	if it.Tracked != nil && op.Via != ViaDocs {
+		return fmt.Errorf("%w: item %s: a note that follows a source is made by `gtd docs sync`", ErrInvalid, it.ID)
+	}
 	states, ok := initial[it.Kind]
 	if !ok {
 		return fmt.Errorf("%w: unknown kind %q", ErrInvalid, it.Kind)
@@ -333,6 +336,7 @@ var patchable = map[string]bool{
 	"confidential": true,
 	"more_areas":   true, "also_for": true, "builds_on": true,
 	"restrict": true,
+	"tracked":  true, // by a sync only (followsOnly)
 }
 
 func preparePatch(cur *Item, op *Op) error {
@@ -346,6 +350,9 @@ func preparePatch(cur *Item, op *Op) error {
 		if !patchable[c.Field] {
 			return fmt.Errorf("%w: field %q cannot be patched", ErrInvalid, c.Field)
 		}
+	}
+	if err := followsOnly(cur, op); err != nil {
+		return err
 	}
 	op.Payload = nil
 	return checkBase(cur, op)
@@ -424,6 +431,10 @@ func prepareDetach(cur *Item, op *Op) error {
 	var a Attachment
 	if err := strict(op.Payload, &a); err != nil {
 		return fmt.Errorf("%w: detach payload: %v", ErrInvalid, err)
+	}
+	if cur.Follows() && op.Via != ViaDocs && strings.Contains(cur.Body, "[[att:"+a.SHA256+"]]") {
+		// Taking it off would take it out of the text, which is the file's.
+		return fmt.Errorf("%w: this note follows %s/%s: its text shows this file, change it there", ErrInvalid, cur.Tracked.Source, cur.Tracked.Path)
 	}
 	for _, x := range cur.Attachments {
 		if x.SHA256 == a.SHA256 {
@@ -734,6 +745,9 @@ func validate(ws *State, it *Item) error {
 	}
 	if it.Confidential && it.Kind != KindNote {
 		return bad("only a note can be confidential, not a %s", it.Kind)
+	}
+	if err := validTracked(it); err != nil {
+		return err
 	}
 	if it.Restrict != RestrictOpen {
 		if tierRank(it.Restrict) < 0 {

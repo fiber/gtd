@@ -137,7 +137,10 @@ type Item struct {
 	// Restrict is the item's own mark of what may leave (restrict.go):
 	// "" (cloud AI allowed), "local", "no_ai" or "private". What holds for
 	// the item is the strictest of this and what it inherits (Effective).
-	Restrict string          `json:"restrict,omitempty"`
+	Restrict string `json:"restrict,omitempty"`
+	// Tracked: the note is gtd's copy of a file that lives elsewhere and
+	// follows it (tracked.go).
+	Tracked  *Tracked        `json:"tracked,omitempty"`
 	Conflict json.RawMessage `json:"conflict,omitempty"`
 	Imported map[string]any  `json:"imported,omitempty"`
 	Body     string          `json:"body,omitempty"`
