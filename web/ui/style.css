@@ -784,3 +784,7 @@ details.person-known .field { margin: 8px 0; }
 @media (max-width: 700px) { .found-events li { grid-template-columns: 1fr; } }
 .related.appts ul { list-style: none; margin: 2px 0 0; padding: 0; }
 .related.appts li { padding: 2px 0; font-size: .92rem; }
+
+/* A tick box in the item's Details: box and text on one line, in the value column */
+.item-side .field .tick label.check { display: flex; align-items: center; gap: 7px; margin: 0; font-size: .86rem; font-weight: 500; color: var(--text); text-transform: none; letter-spacing: 0; cursor: pointer; }
+.item-side .field .tick input[type=checkbox] { width: auto; min-height: 0; margin: 0; flex: none; }

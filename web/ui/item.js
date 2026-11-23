@@ -415,8 +415,8 @@ class Note extends View {
     }
     if (it.kind === 'note') {
       belongs.push(html`<div class="field" title=${t('note.confidential_hint')}><label>${t('note.confidential')}</label>
-        <label class="check"><input type="checkbox" .checked=${!!it.confidential} @change=${(e) => this.setConfidential(e.target.checked)}>
-          <span>${t('note.confidential_short')}</span></label></div>`);
+        <div class="tick"><label class="check"><input type="checkbox" .checked=${!!it.confidential} @change=${(e) => this.setConfidential(e.target.checked)}>
+          <span>${t('note.confidential_short')}</span></label></div></div>`);
     }
     if (it.kind === 'action') {
       doing.push(f('context', chips(o.contexts, it.context, (v) => this.set('context', v === it.context ? '' : v))));
@@ -484,7 +484,7 @@ class Note extends View {
         <div class="body" .innerHTML=${it.body_html}></div>
         <div class="buttons">
           <button @click=${() => this.startEdit()}>${t(it.body ? 'action.edit' : 'note.write')}</button>
-          ${it.body && this.aiAllowed() ? html`<button ?disabled=${this.asking} @click=${() => this.suggest()}
+          ${it.body && this.aiAllowed() && !it.confidential ? html`<button ?disabled=${this.asking} @click=${() => this.suggest()}
             title=${t('tasklines.hint', { model: store.me.ai.name })}>${this.asking ? t('tasklines.asking') : '✦ ' + t('tasklines.suggest')}</button>` : nothing}
           ${it.tasks ? html`<a class="button primary" href=${'process/' + it.id}>${t('note.process', { n: it.tasks })}</a>` : nothing}
           <label class="button">${icon.clip} ${t('note.attach')}<input type="file" multiple hidden @change=${(e) => this.attach(e)}></label>
