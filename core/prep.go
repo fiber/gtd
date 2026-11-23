@@ -72,7 +72,7 @@ func ReviewPrep(st *State, user, today string) []Stale {
 	st.Each(func(it *Item) {
 		d := daysBetween(it.Updated, today)
 		switch {
-		case it.Kind == KindProject && it.State == StActive && !rolls[it.ID].Alive:
+		case it.Kind == KindProject && it.State == StActive && rolls[it.ID].Stuck():
 			out = append(out, Stale{it, PrepStuck, d})
 		case it.Kind == KindAction && it.State == StNext && mine(it) && !Deferred(it, today) && d > StaleDays:
 			out = append(out, Stale{it, PrepStale, d})

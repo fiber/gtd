@@ -42,11 +42,12 @@ func CleanStep(st *State, s NewStep) (NewStep, error) {
 // PlanTails returns the open actions of a project that nothing else in the
 // project waits for: the ends of its plan as it stands. An action counts
 // when it is next, waiting or planned; what is parked as someday is not
-// part of the plan's sequence.
+// part of the plan's sequence. An action of another project that also
+// counts for this one is part of its plan.
 func PlanTails(st *State, project string) []*Item {
 	var open []*Item
 	st.Each(func(it *Item) {
-		if it.Kind == KindAction && it.Project == project && (it.State == StNext || it.State == StWaiting || it.State == StPlanned) {
+		if it.Kind == KindAction && it.ForProject(project) && (it.State == StNext || it.State == StWaiting || it.State == StPlanned) {
 			open = append(open, it)
 		}
 	})

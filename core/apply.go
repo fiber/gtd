@@ -152,8 +152,18 @@ func Apply(st *State, op Op, newID func() string) (*Result, error) {
 			return nil, err
 		}
 	}
+	// The first area and the home project stay filled while there are
+	// others (relations.go).
+	if relate(before, &op, after) {
+		if after, err = replayItem(before, op); err != nil {
+			return nil, err
+		}
+	}
 	ws.Pending[after.ID] = after
 	if err := validate(ws, after); err != nil {
+		return nil, err
+	}
+	if err := newRefs(ws, before, after); err != nil {
 		return nil, err
 	}
 	res.Ops = []Op{op}
@@ -321,6 +331,7 @@ var patchable = map[string]bool{
 	"energy": true, "time": true, "repeat": true, "template": true, "fields": true,
 	"derived_from": true, "generated": true, "conflict": true, "imported": true,
 	"confidential": true,
+	"more_areas":   true, "also_for": true, "builds_on": true,
 }
 
 func preparePatch(cur *Item, op *Op) error {
@@ -758,6 +769,9 @@ func validate(ws *State, it *Item) error {
 	}
 	if it.Parent != "" && reaches(ws, []string{it.Parent}, it.ID, func(x *Item) []string { return []string{x.Parent} }) {
 		return bad("parent %s would create a cycle", it.Parent)
+	}
+	if err := validateRelations(ws, it); err != nil {
+		return err
 	}
 	for i, b := range it.BlockedBy {
 		if err := ref("blocked_by", b, KindAction, KindAction); err != nil {

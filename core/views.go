@@ -281,7 +281,17 @@ type Rollup struct {
 	EarliestTarget string `json:"earliest_target,omitempty"` // of open actions and projects
 	Slipping       bool   `json:"slipping,omitempty"`
 	Alive          bool   `json:"alive"`
+	// Rests: the project has no next action of its own, but a project it
+	// builds on is active and alive. It is not stuck: it moves with those.
+	// Only what it builds on directly counts, and only a foundation that is
+	// alive by its own work, so that a chain of projects resting on each
+	// other does not hide that none of them moves.
+	Rests []ProjectRef `json:"rests,omitempty"`
 }
+
+// Stuck reports whether an active project with this roll-up needs a next
+// action: it is not alive and rests on nothing.
+func (r Rollup) Stuck() bool { return !r.Alive && len(r.Rests) == 0 }
 
 // Rollups returns the roll-up of every project in the space.
 func Rollups(st *State, today string) map[string]Rollup {
@@ -313,21 +323,25 @@ func Rollups(st *State, today string) map[string]Rollup {
 			if it.Project == "" || it.State == StDropped || it.State == StTrashed {
 				return
 			}
-			r := own[it.Project]
-			r.Total++
-			switch it.State {
-			case StDone:
-				r.Done++
-			case StPlanned:
-				r.Blocked++
-			case StWaiting:
-				r.Waiting++
+			// An action counts for its home project and for every project
+			// it also counts for: one action, a next action for each.
+			for _, p := range it.Projects() {
+				r := own[p]
+				r.Total++
+				switch it.State {
+				case StDone:
+					r.Done++
+				case StPlanned:
+					r.Blocked++
+				case StWaiting:
+					r.Waiting++
+				}
+				target(&r, it)
+				if actionKeepsAlive(st, it) {
+					r.Alive = true
+				}
+				own[p] = r
 			}
-			target(&r, it)
-			if actionKeepsAlive(st, it) {
-				r.Alive = true
-			}
-			own[it.Project] = r
 		}
 	})
 	out := map[string]Rollup{}
@@ -352,6 +366,18 @@ func Rollups(st *State, today string) map[string]Rollup {
 	}
 	for _, id := range projects {
 		out[id] = sum(id, map[string]bool{})
+	}
+	for _, id := range projects {
+		r := out[id]
+		if r.Alive {
+			continue
+		}
+		for _, f := range Foundations(st, st.Item(id)) {
+			if f.State == StActive && out[f.ID].Alive {
+				r.Rests = append(r.Rests, ProjectRef{f.ID, f.Title})
+			}
+		}
+		out[id] = r
 	}
 	return out
 }

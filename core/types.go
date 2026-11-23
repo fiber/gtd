@@ -104,10 +104,16 @@ type Item struct {
 	Area        string    `json:"area,omitempty"`
 	Project     string    `json:"project,omitempty"`
 	Parent      string    `json:"parent,omitempty"`
-	Context     string    `json:"context,omitempty"`
-	Owner       string    `json:"owner,omitempty"`
-	DelegatedBy string    `json:"delegated_by,omitempty"`
-	WaitingOn   string    `json:"waiting_on,omitempty"`
+	// More relations inside the space (relations.go): the areas an item is
+	// in besides its first, the projects an action also counts for besides
+	// its home project, and the projects a project builds on.
+	MoreAreas   []string `json:"more_areas,omitempty"`
+	AlsoFor     []string `json:"also_for,omitempty"`
+	BuildsOn    []string `json:"builds_on,omitempty"`
+	Context     string   `json:"context,omitempty"`
+	Owner       string   `json:"owner,omitempty"`
+	DelegatedBy string   `json:"delegated_by,omitempty"`
+	WaitingOn   string   `json:"waiting_on,omitempty"`
 	// Contact is the name of whoever the action is done with or at: the
 	// supplier to call, the office to write to. A name, like WaitingOn; each
 	// reader's own imported contacts say what is known about it.

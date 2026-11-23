@@ -3,6 +3,7 @@ package core
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -124,13 +125,13 @@ func TestRollups(t *testing.T) {
 	w.must(w.move("robin", "gone", StDropped))
 
 	r := Rollups(w.st, "2026-11-19")
-	if got, want := r["p"], (Rollup{Done: 1, Total: 5, Blocked: 1, Waiting: 1, EarliestTarget: "2026-11-01", Slipping: true, Alive: true}); got != want {
+	if got, want := r["p"], (Rollup{Done: 1, Total: 5, Blocked: 1, Waiting: 1, EarliestTarget: "2026-11-01", Slipping: true, Alive: true}); !reflect.DeepEqual(got, want) {
 		t.Errorf("p = %+v\nwant %+v", got, want)
 	}
-	if got, want := r["c"], (Rollup{Total: 2, Blocked: 1, EarliestTarget: "2026-11-01", Slipping: true, Alive: true}); got != want {
+	if got, want := r["c"], (Rollup{Total: 2, Blocked: 1, EarliestTarget: "2026-11-01", Slipping: true, Alive: true}); !reflect.DeepEqual(got, want) {
 		t.Errorf("c = %+v\nwant %+v", got, want)
 	}
-	if got := r["empty"]; got != (Rollup{}) {
+	if got := r["empty"]; !reflect.DeepEqual(got, Rollup{}) {
 		t.Errorf("empty = %+v", got)
 	}
 }

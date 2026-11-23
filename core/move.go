@@ -117,6 +117,27 @@ func Relocate(it *Item, target *State, moving func(id string) bool) *Item {
 		return ""
 	}
 	n.Project, n.Parent, n.Area = keep(it.Project), keep(it.Parent), ""
+	// The other relations follow the same rule: areas stay behind, and of
+	// the projects an action also counts for, or a project builds on, those
+	// that come along stay. If the home project stays behind and another
+	// one comes, that one is the home now.
+	n.MoreAreas, n.AlsoFor, n.BuildsOn = nil, nil, nil
+	for _, p := range it.AlsoFor {
+		if moving(p) {
+			n.AlsoFor = append(n.AlsoFor, p)
+		}
+	}
+	if n.Project == "" && len(n.AlsoFor) > 0 {
+		n.Project, n.AlsoFor = n.AlsoFor[0], n.AlsoFor[1:]
+	}
+	if len(n.AlsoFor) == 0 {
+		n.AlsoFor = nil
+	}
+	for _, p := range it.BuildsOn {
+		if moving(p) {
+			n.BuildsOn = append(n.BuildsOn, p)
+		}
+	}
 	n.BlockedBy = nil
 	for _, b := range it.BlockedBy {
 		if moving(b) {
