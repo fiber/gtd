@@ -131,6 +131,15 @@ or ignore. The buttons:
   place, time and energy. Each shows as "Suggested" at its field; a tap takes it.
 - **Suggest** in Engage's "Give them a place": proposes place, time and energy for
   the actions without a place, marked with a dot; accept per action or all.
+- **Brief me** on a person's page (Engage › People): a short briefing from what you
+  want to raise, what you wait for and what changed since you last talked. After the
+  talk, **Suggest what is settled** marks the items your notes settle and proposes
+  task lines; you tick and save.
+- **Draft a follow-up** on an action you wait for: a short message to copy into your
+  mail or chat. gtd sends nothing.
+- **Ask** on the Notes page: a question answered from your own notes, with the notes
+  it rests on. It needs the similarity index (`embed:`); only the passages of the
+  nearest notes are sent, and only from spaces that allow the model.
 
 The config is the same as nuro's: one provider and one key per server.
 
