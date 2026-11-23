@@ -18,23 +18,23 @@ export async function newNote(space, project) {
 const STATES = ['', 'unsorted', 'filed', 'archived'];
 
 class Notes extends View {
-  static keep = ['tab', 'state', 'project', 'q', 'similar', 'meaning'];
+  static keep = ['tab', 'state', 'project', 'source', 'q', 'similar', 'meaning'];
   static properties = {
-    tab: { state: true }, state: { state: true }, project: { state: true }, q: { state: true }, similar: { state: true }, meaning: { state: true },
+    tab: { state: true }, state: { state: true }, project: { state: true }, source: { state: true }, q: { state: true }, similar: { state: true }, meaning: { state: true },
     data: { state: true }, ideas: { state: true },
   };
 
   constructor() {
     super();
     this.tab = new URLSearchParams(location.search).get('tab') === 'ideas' ? 'ideas' : 'notes';
-    this.state = this.project = this.q = this.similar = '';
+    this.state = this.project = this.source = this.q = this.similar = '';
   }
 
   async reload() {
     if (this.tab === 'ideas') {
       this.ideas = await this.run(() => store.ideas());
     } else {
-      this.data = await this.run(() => store.notes({ state: this.state, project: this.project, q: this.q, similar: this.similar, meaning: this.meaning ? '1' : '' }));
+      this.data = await this.run(() => store.notes({ state: this.state, project: this.project, source: this.source, q: this.q, similar: this.similar, meaning: this.meaning ? '1' : '' }));
     }
   }
 
@@ -70,6 +70,7 @@ class Notes extends View {
         ${d.counts.unsorted > 1 ? html`<a class="button" href="sweep">${t('notes.sweep', { n: d.counts.unsorted })}</a>` : nothing}
         <input type="search" .value=${this.q || ''} placeholder=${t('notes.filter')} @input=${(e) => this.search(e)} @keydown=${(e) => this.byMeaning(e)}>
         ${select(d.projects, this.project, (v) => this.set('project', v), t('board.all_projects'))}
+        ${d.sources?.length ? select(d.sources.map((s) => ({ id: s, title: s })), this.source, (v) => this.set('source', v), t('docs.all_sources')) : nothing}
       </div>
       ${d.similar ? html`<p class="notice similar-to">
         <span>${t('notes.similar_to', { title: d.similar.title })}${d.similar.state === 'ok' ? '' : ' · ' + t('ai.state.' + d.similar.state)}</span>

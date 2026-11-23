@@ -1,6 +1,6 @@
 // The smaller screens: areas, search, settings.
 import { store } from './store.js';
-import { t, loadLanguage, fmtDay } from './i18n.js';
+import { t, loadLanguage, fmtDay, fmtAgo } from './i18n.js';
 import './day.js';
 import './contacts.js';
 import { View, html, nothing, row, select, toast, privacy } from './widgets.js';
@@ -161,7 +161,7 @@ class Search extends View {
 customElements.define('gtd-search', Search);
 
 class Settings extends View {
-  static properties = { space: { state: true }, yaml: { state: true }, error: { state: true }, ai: { state: true }, links: { state: true }, linkError: { state: true }, newToken: { state: true }, tokens: { state: true }, madeToken: { state: true } };
+  static properties = { space: { state: true }, yaml: { state: true }, error: { state: true }, ai: { state: true }, links: { state: true }, linkError: { state: true }, newToken: { state: true }, tokens: { state: true }, madeToken: { state: true }, docs: { state: true } };
   constructor() {
     super();
     this.space = store.me.user.id;
@@ -172,6 +172,11 @@ class Settings extends View {
     this.ai = await this.run(() => store.aiStatus());
     this.links = await this.run(() => store.links());
     this.tokens = await this.run(() => store.tokens());
+    this.docs = (await this.run(() => store.docs()))?.sources || [];
+  }
+  async removeDocs(name) {
+    await this.run(() => store.removeDocs(name));
+    this.docs = (await this.run(() => store.docs()))?.sources || [];
   }
   async setLang(lang) {
     await this.run(async () => {
@@ -384,6 +389,7 @@ class Settings extends View {
         ${(this.tokens || []).filter((k) => !k.link).map((k) => html`
           <div class="row"><span class="row-main"><span class="title">${k.label || k.id}</span>
             <span class="meta"><span class="chip">${k.id}</span>
+              ${k.scopes.includes('docs') ? html`<span class="chip">${t('tokens.scope_docs_chip')}</span>` : nothing}
               ${k.scopes.includes('mcp') ? html`<span class="chip owner">${t('tokens.scope_mcp_chip')}</span>
                 <span class="chip">${t(k.local ? 'restrict.runs_local' : 'restrict.runs_cloud')}</span>` : nothing}
               <span class="chip">${k.last_used ? t('tokens.used', { date: fmtDay(k.last_used) }) : t('tokens.never_used')}</span></span></span>
@@ -397,12 +403,24 @@ class Settings extends View {
         <form class="password" @submit=${(e) => this.addToken(e)}>
           <div class="field"><label>${t('tokens.label')}</label><input type="text" name="label" required maxlength="40"></div>
           <div class="field"><label>${t('tokens.scope')}</label>
-            <select name="scope"><option value="capture">${t('tokens.scope_capture')}</option><option value="mcp">${t('tokens.scope_mcp')}</option></select>
+            <select name="scope"><option value="capture">${t('tokens.scope_capture')}</option><option value="mcp">${t('tokens.scope_mcp')}</option><option value="docs">${t('tokens.scope_docs')}</option></select>
             <small>${t('tokens.scope_hint')}</small></div>
           <div class="field" title=${t('restrict.runs_hint')}><label>${t('restrict.runs')}</label>
             <div class="tick"><label class="check"><input type="checkbox" name="local"><span>${t('restrict.runs_local_tick')}</span></label></div></div>
           <button type="submit">${t('tokens.add')}</button>
         </form>
+        <h2>${t('docs.title')}</h2>
+        <p><small>${t('docs.about')}</small></p>
+        ${(this.docs || []).map((d) => html`
+          <div class="row"><span class="row-main"><span class="title">${d.name}</span>
+            <span class="meta"><span class="chip">${d.space_name || d.space}</span>
+              <span class="chip">${t('docs.notes', { n: d.notes })}</span>
+              ${d.gone ? html`<span class="chip">${t('docs.gone', { n: d.gone })}</span>` : nothing}
+              <span class="chip">${d.synced ? t('docs.synced', { when: fmtAgo(d.synced) }) : t('docs.never_synced')}</span>
+              ${d.root ? html`<span class="chip">${d.root}</span>` : nothing}</span>
+            <code class="token">${d.command}</code></span>
+            <span class="row-actions"><button title=${t('docs.remove_hint')} @click=${() => this.removeDocs(d.name)}>${t('docs.remove')}</button></span></div>`)}
+        <p><small>${t('docs.token_hint')}</small></p>
         <h2>${t('links.title')}</h2>
         <p><small>${t('links.about')}</small></p>
         ${(this.links?.links || []).map((l) => html`

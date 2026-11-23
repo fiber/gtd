@@ -259,6 +259,10 @@ export const store = {
   setLinkLocal: (name, local) => put('/me/links/' + encodeURIComponent(name), { local }),
   agents: () => get('/agents'),
   removeToken: (id) => request('DELETE', '/me/tokens/' + encodeURIComponent(id)),
+  // Document sources: sets of files that live elsewhere and are followed
+  // (`gtd docs sync`). The app lists them and can take one away.
+  docs: () => get('/docs'),
+  removeDocs: (name) => request('DELETE', '/docs/' + encodeURIComponent(name)),
   adminUnlock: (password) => post('/admin/unlock', { password }),
   adminUsers: () => get('/admin/users'),
   adminSpaces: () => get('/admin/spaces'),

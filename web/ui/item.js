@@ -4,7 +4,7 @@
 // server rendered; the editor shows tokens as readable labels ([[Title]],
 // ![[name.png]]) and maps them back to tokens on save.
 import { store } from './store.js';
-import { t, fmtTime, fmtDate } from './i18n.js';
+import { t, fmtTime, fmtDate, fmtAgo } from './i18n.js';
 import { View, html, nothing, stateChip, chips, dateField, select, go, back, toast, icon, rests, veiled, shown } from './widgets.js';
 import { whenOf } from './appoint.js';
 import { contactCard } from './contacts.js';
@@ -522,10 +522,17 @@ class Note extends View {
   body() {
     const it = this.item;
     if (!this.editing) {
+      // A note that follows a file elsewhere says so where Edit would be.
+      const tr = it.tracked;
+      const follows = tr && !tr.gone;
       return html`
         <div class="body" .innerHTML=${it.body_html}></div>
+        ${tr ? html`<p class="notice follows">
+          ${follows ? t('docs.follows', { source: tr.source, path: tr.path }) : t('docs.followed', { source: tr.source, path: tr.path, date: fmtDate(tr.gone) })}
+          <small>${[tr.commit ? t('docs.commit', { commit: tr.commit.slice(0, 8) }) : '', tr.remote || '',
+            follows && tr.synced ? t('docs.synced', { when: fmtAgo(tr.synced) }) : ''].filter(Boolean).join(' · ')}</small></p>` : nothing}
         <div class="buttons">
-          <button @click=${() => this.startEdit()}>${t(it.body ? 'action.edit' : 'note.write')}</button>
+          ${follows ? nothing : html`<button @click=${() => this.startEdit()}>${t(it.body ? 'action.edit' : 'note.write')}</button>`}
           ${it.body && this.aiAllowed() && !it.confidential ? html`<button ?disabled=${this.asking} @click=${() => this.suggest()}
             title=${t('tasklines.hint', { model: store.me.ai.name })}>${this.asking ? t('tasklines.asking') : '✦ ' + t('tasklines.suggest')}</button>` : nothing}
           ${it.tasks ? html`<a class="button primary" href=${'process/' + it.id}>${t('note.process', { n: it.tasks })}</a>` : nothing}
@@ -655,7 +662,7 @@ class Note extends View {
             ${it.deferred ? html`<span class="chip deferred">${t('item.deferred', { date: it.defer_until })}</span>` : nothing}
             ${it.rollup && it.state === 'active' && !it.rollup.alive ? rests(it.rollup) : nothing}
           </span>
-          <input class="title" type="text" .value=${it.title} aria-label=${t('field.title')}
+          <input class="title" type="text" .value=${it.title} aria-label=${t('field.title')} ?readonly=${!!it.tracked && !it.tracked.gone}
             @change=${(e) => e.target.value.trim() && this.set('title', e.target.value.trim())}>
           <div class="buttons">
             ${it.kind === 'capture' && it.state === 'inbox' ? html`<a class="button primary" href=${'clarify?item=' + it.id}>${t('inbox.clarify')}</a>` : nothing}
