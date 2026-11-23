@@ -77,6 +77,8 @@ type wizardSession struct {
 	// What the embedding index said about the item when the wizard started.
 	similar  []wizard.Similar
 	projects []string
+	// What a model proposed for the capture, by field, when the user asked.
+	proposed map[string]string
 }
 
 var reImportMap = regexp.MustCompile(`(?s)<script type="importmap">(.*?)</script>`)
@@ -1547,6 +1549,9 @@ func (s *Server) wizardEnv(v *store.View, ws *wizardSession) (wizard.Env, error)
 		}
 	}
 	if ws.kind == "clarify" {
+		env.Proposed = ws.proposed
+		_, err := s.clarifyAI(v, ws)
+		env.AI = err == nil
 		env.Later = ws.later
 		for _, l := range s.userLinks(ws.user) {
 			env.Links = append(env.Links, l.Name)
@@ -1619,6 +1624,14 @@ func (s *Server) wizardStep(w http.ResponseWriter, r *http.Request, a actor) err
 		ap.mu.Lock()
 		ws.space = sp
 		ap.mu.Unlock()
+	}
+	if ws.kind == "clarify" && in.Choice == "suggest" {
+		// AI, on request: proposals for this capture. They are offered at
+		// the fields; for the machine it is a redraw like any other.
+		if err := s.clarifySuggest(r.Context(), v, ws); err != nil {
+			return err
+		}
+		in.Choice = "change"
 	}
 	env, err := s.wizardEnv(v, ws)
 	if err != nil {

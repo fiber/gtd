@@ -197,7 +197,8 @@ class Wizard extends View {
         <div class="frame-body">
         ${panel ? html`<div class="about">${d.original ? nothing : subject}${this.data(about)}</div>` : nothing}
         <div class="answer">
-        <h1>${t(s.question)}</h1>
+        <h1>${t(s.question)}${panel && d.ai ? html` <button type="button" class="ai" ?disabled=${this.busy}
+          title=${t('clarify.suggest_hint', { model: store.me.ai?.name || '' })} @click=${() => this.answer('suggest')}>✦ ${t('clarify.suggest')}</button>` : nothing}</h1>
         ${panel ? nothing : subject}
         ${this.data(panel ? { done: d.done, people: d.people } : s.data)}
         <div class="fields">${(s.fields || []).map((f) => this.field(f))}</div>

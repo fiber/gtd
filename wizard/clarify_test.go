@@ -3,6 +3,7 @@ package wizard
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -617,5 +618,41 @@ func TestClarifyHandOver(t *testing.T) {
 	}
 	if got, want := w.describe(), []string{`c: action/waiting "Renew the lease" owner=robin waiting_on=club target=2026-12-01`}; !slices.Equal(got, want) {
 		t.Errorf("items:\n got %q\nwant %q", got, want)
+	}
+}
+
+// TestClarifyProposed: what a model proposed is offered at the field and
+// chooses nothing; a value the field does not have is not offered.
+func TestClarifyProposed(t *testing.T) {
+	env := Env{Space: &core.Space{ID: "robin"}, Contexts: []string{"calls", "home"}, Today: "2026-11-23",
+		Proposed: map[string]string{"kind": "reference", "title": "Call the plumber", "context": "calls", "time": "9h", "energy": "low", "due": "2026-12-01"}}
+	c := StartClarify(&core.Item{ID: "01A", Title: "plumber?? call", Original: "plumber?? call"})
+	s := c.Step(env)
+	got := map[string]string{}
+	for _, f := range s.Fields {
+		for _, o := range f.Suggest {
+			got[f.Key] += o.Value + ";"
+		}
+		if f.Key == "kind" && f.Value != "action" || f.Key == "title" && f.Value != "plumber?? call" || f.Key == "context" && f.Value != "" {
+			t.Errorf("a proposal chose: %s = %q", f.Key, f.Value)
+		}
+	}
+	want := map[string]string{"kind": "reference;", "title": "Call the plumber;", "context": "calls;", "energy": "low;"}
+	if !maps.Equal(got, want) {
+		t.Errorf("offered %v, want %v", got, want)
+	}
+	if s.Data["ai"] != nil {
+		t.Error("the panel offers AI without a backend")
+	}
+	// Once chosen, it is no longer offered.
+	c.Values["context"] = "calls"
+	for _, f := range c.Step(env).Fields {
+		if f.Key == "context" && len(f.Suggest) != 0 {
+			t.Errorf("still offered: %v", f.Suggest)
+		}
+	}
+	env.AI = true
+	if c.Step(env).Data["ai"] != true {
+		t.Error("the panel does not offer AI")
 	}
 }

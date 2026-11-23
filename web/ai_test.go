@@ -301,3 +301,76 @@ func TestSuggestLabels(t *testing.T) {
 		t.Errorf("the proposal was stored: %+v", iv)
 	}
 }
+
+// TestClarifySuggest: Clarify's AI button offers the model's proposals at the
+// panel's fields and chooses nothing; it is there only where the spaces
+// involved allow the model.
+func TestClarifySuggest(t *testing.T) {
+	s := newSite(t)
+	robin := s.login("robin")
+	project := robin.create("robin", map[string]any{"kind": "project", "title": "Bathroom"})
+	robin.ok("POST", "/api/v1/capture", map[string]string{"text": "plumber?? quote"}, nil)
+	type field struct {
+		Key, Value string
+		Suggest    []struct{ Value string }
+	}
+	type res struct {
+		Session string
+		Step    struct {
+			Data   map[string]any
+			Fields []field
+		}
+		Done bool
+	}
+	var w res
+	step := func(choice string, values map[string]string) (int, string) {
+		w.Step.Data, w.Step.Fields = nil, nil
+		return robin.do("POST", "/api/v1/wizard/clarify/"+w.Session+"/step", map[string]any{"choice": choice, "values": values}, &w)
+	}
+	m := &model{answer: `{"kind":"project","title":"Call the plumber about the quote","project":1,"context":"calls","time":"15m","energy":"low"}`}
+	s.srv.AI = m
+	robin.ok("POST", "/api/v1/wizard/clarify/start", map[string]string{}, &w)
+	if w.Step.Data["ai"] != nil {
+		t.Errorf("the panel offers AI although the space does not allow it: %v", w.Step.Data)
+	}
+	if code, body := step("suggest", map[string]string{"title": "plumber?? quote"}); code != 403 || !strings.Contains(body, "ai.policy") || m.calls() != 0 {
+		t.Errorf("suggest against the policy: %d %s", code, body)
+	}
+	robin.ok("PUT", "/api/v1/spaces/robin/ai", map[string]string{"policy": "any"}, nil)
+	if code, body := step("change", map[string]string{"title": "plumber?? quote"}); code != 200 || w.Step.Data["ai"] != true {
+		t.Fatalf("the panel with AI allowed: %d %s", code, body)
+	}
+	if code, body := step("suggest", map[string]string{"title": "plumber?? quote", "kind": "action"}); code != 200 || m.calls() != 1 {
+		t.Fatalf("suggest: %d %s", code, body)
+	}
+	if sent := m.asked[0]; !strings.Contains(sent, "plumber?? quote") || !strings.Contains(sent, "1. Bathroom") || strings.Contains(sent, project) {
+		t.Errorf("sent to the model:\n%s", sent)
+	}
+	offered := map[string]string{}
+	for _, f := range w.Step.Fields {
+		for _, o := range f.Suggest {
+			offered[f.Key] = o.Value
+		}
+		if f.Key == "kind" && f.Value != "action" || f.Key == "title" && f.Value != "plumber?? quote" || f.Key == "context" && f.Value != "" {
+			t.Errorf("the proposal chose %s = %q", f.Key, f.Value)
+		}
+	}
+	if offered["kind"] != "project" || offered["title"] != "Call the plumber about the quote" || offered["context"] != "calls" || offered["time"] != "15m" || offered["energy"] != "low" {
+		t.Errorf("offered: %v", offered)
+	}
+	// Taking the kind brings the project field, with the proposed project offered there.
+	step("change", map[string]string{"title": "plumber?? quote", "kind": "project"})
+	offered = map[string]string{}
+	for _, f := range w.Step.Fields {
+		for _, o := range f.Suggest {
+			offered[f.Key] = o.Value
+		}
+	}
+	if offered["project"] != project {
+		t.Errorf("the project is not offered: %v", offered)
+	}
+	// The user's own answers decide.
+	if code, body := step("apply", map[string]string{"title": "Call the plumber", "kind": "action", "context": "home"}); code != 200 || !w.Done || m.calls() != 1 {
+		t.Errorf("apply: %d %s", code, body)
+	}
+}

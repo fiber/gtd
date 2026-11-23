@@ -224,6 +224,24 @@ func (c Clarify) Step(env Env) Step {
 		}
 	}
 
+	// What a model proposed is offered at its field, where the field has it
+	// as a choice (or takes any text) and does not say so already.
+	for i := range s.Fields {
+		f := &s.Fields[i]
+		p := env.Proposed[f.Key]
+		if p == "" || p == f.Value || slices.ContainsFunc(f.Suggest, func(o Option) bool { return o.Value == p }) {
+			continue
+		}
+		if j := slices.IndexFunc(f.Options, func(o Option) bool { return o.Value == p }); j >= 0 && f.Type != "date" {
+			f.Suggest = append(f.Suggest, f.Options[j])
+		} else if f.Type == "text" {
+			f.Suggest = append(f.Suggest, Option{Value: p, Text: p})
+		}
+	}
+	if env.AI {
+		s.Data["ai"] = true
+	}
+
 	// The first option is what Enter does: it applies the panel.
 	s.Options = []Option{{Value: "apply", Label: "clarify.opt.apply"}}
 	if kind == "action" || kind == "project" {

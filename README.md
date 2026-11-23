@@ -122,9 +122,15 @@ To upgrade, replace the binary and restart the service.
 ### AI (optional)
 
 gtd asks a language model only when someone presses an AI button, and only with the
-text of a space that allows it. The first such button is **Suggest task lines** on a
-note: it proposes `- [ ]` lines for the commitments in the text, you tick the ones
-you want, and Process note takes it from there.
+text of a space that allows it. What comes back is always a proposal that you accept
+or ignore. The buttons:
+
+- **Suggest task lines** on a note: proposes `- [ ]` lines for the commitments in the
+  text; you tick the ones you want, and Process note takes it from there.
+- **Suggest** in Clarify: proposes what the capture is, a cleaner title, a project,
+  place, time and energy. Each shows as "Suggested" at its field; a tap takes it.
+- **Suggest** in Engage's "Give them a place": proposes place, time and energy for
+  the actions without a place, marked with a dot; accept per action or all.
 
 The config is the same as nuro's: one provider and one key per server.
 

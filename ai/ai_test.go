@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -242,5 +243,25 @@ func TestSuggestLabels(t *testing.T) {
 	}
 	if got, err := SuggestLabels(context.Background(), f, nil, nil); err != nil || len(got) != 0 || len(f.asked) != 2 {
 		t.Errorf("nothing to ask: %v %v, %d requests", got, err, len(f.asked))
+	}
+}
+
+// TestSuggestClarify: only offered values come back, and the title is one line.
+func TestSuggestClarify(t *testing.T) {
+	f := &fake{answers: []string{`Here you go: {"kind":"project","title":"Call the plumber\nabout the quote","project":2,"context":"calls","time":"15m","energy":"extreme"}`,
+		`{"kind":"chore","title":"","project":7,"context":"moon","time":"","energy":""}`, "no"}}
+	got, err := SuggestClarify(context.Background(), f, "plumber?? quote", []string{"calls", "home"}, []string{"Garden", "Bathroom"})
+	want := map[string]string{"kind": "project", "title": "Call the plumber about the quote", "project": "1", "context": "calls", "time": "15m"}
+	if err != nil || !maps.Equal(got, want) {
+		t.Errorf("got %v %v, want %v", got, err, want)
+	}
+	if msg := f.asked[0]; !strings.Contains(msg, "2. Bathroom") || !strings.Contains(msg, "Places: calls, home") || !strings.Contains(msg, "plumber?? quote") {
+		t.Errorf("message:\n%s", msg)
+	}
+	if got, err := SuggestClarify(context.Background(), f, "x", nil, nil); err != nil || len(got) != 0 {
+		t.Errorf("nothing usable: %v %v", got, err)
+	}
+	if _, err := SuggestClarify(context.Background(), f, "x", nil, nil); err == nil {
+		t.Error("an answer that is no object was accepted")
 	}
 }

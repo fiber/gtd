@@ -115,6 +115,12 @@ type Env struct {
 	// one. The wizard works the same without them.
 	Similar         []Similar
 	SuggestProjects []string // project IDs, nearest first
+
+	// AI says that a model may be asked about this capture (choice
+	// "suggest"). Proposed is what it answered, by field key. Like every
+	// suggestion it is offered next to the field and chooses nothing.
+	AI       bool
+	Proposed map[string]string
 }
 
 // Similar is an existing item that resembles the capture.

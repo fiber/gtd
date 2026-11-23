@@ -115,6 +115,8 @@
  "clarify.opt.send": "Senden an",
  "clarify.opt.someday": "Irgendwann",
  "clarify.opt.trash": "Papierkorb",
+ "clarify.suggest": "Vorschlagen",
+ "clarify.suggest_hint": "Schickt diese Erfassung und die Namen deiner Projekte und Orte an {model}. Die Vorschläge erscheinen an den Feldern, als Vorgeschlagen markiert. Nichts wird für dich gewählt.",
  "clarify.what": "Was ist es?",
  "context.agenda": "Agenda",
  "context.anywhere": "Überall",

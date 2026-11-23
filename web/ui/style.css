@@ -577,3 +577,4 @@ p.hint { color: var(--muted); font-size: .86rem; margin: 10px 2px; }
 .row.placing .questions { gap: 6px 18px; }
 .row.placing .questions .chip.has { opacity: 1; border-color: var(--accent); border-style: dashed; }
 .row.placing button.accept { margin-left: auto; }
+.answer h1 button.ai { font-size: .8rem; vertical-align: middle; margin-left: 8px; }

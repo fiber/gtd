@@ -5,11 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/fiber/gtd/ai"
 	"github.com/fiber/gtd/core"
+	"github.com/fiber/gtd/store"
+	"github.com/fiber/gtd/wizard"
 )
 
 // AI on demand (DECISIONS: "ad-hoc AI buttons"). Nothing here runs by
@@ -265,4 +268,63 @@ func (s *Server) putAIPolicy(w http.ResponseWriter, r *http.Request, a actor) er
 		return err
 	}
 	return reply(w, map[string]string{"policy": in.Policy})
+}
+
+// clarifyAI returns the backend that may read a capture being clarified, or
+// why there is none. The capture lives in the user's own space, and the
+// projects and places offered to the model are those of the space chosen in
+// the panel: both must allow it.
+func (s *Server) clarifyAI(v *store.View, ws *wizardSession) (ai.Provider, error) {
+	var p ai.Provider
+	for _, id := range []string{ws.user, ws.space} {
+		st, err := v.State(id)
+		if err != nil {
+			return nil, err
+		}
+		if p, err = s.aiFor(ws.user, st.Space); err != nil {
+			return nil, err
+		}
+	}
+	return p, nil
+}
+
+// clarifySuggest asks the model about the session's capture and keeps what
+// it proposes with the session. Nothing is chosen or stored.
+func (s *Server) clarifySuggest(ctx context.Context, v *store.View, ws *wizardSession) error {
+	p, err := s.clarifyAI(v, ws)
+	if err != nil {
+		return err
+	}
+	st, err := v.State(ws.space)
+	if err != nil {
+		return err
+	}
+	env := wizard.NewEnv(st, ws.user, s.today())
+	titles := make([]string, len(env.Projects))
+	for i, pr := range env.Projects {
+		titles[i] = pr.Title
+	}
+	s.app.mu.Lock()
+	text := ws.clarify.Original
+	s.app.mu.Unlock()
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	got, err := ai.SuggestClarify(ctx, p, text, env.Contexts, titles)
+	switch {
+	case errors.Is(err, ai.ErrUnavailable):
+		return &keyError{http.StatusBadGateway, "ai.unavailable", ""}
+	case errors.Is(err, ai.ErrRefused):
+		return &keyError{http.StatusBadGateway, "ai.refused", ""}
+	case err != nil:
+		return err
+	}
+	if i, err := strconv.Atoi(got["project"]); err == nil && i < len(env.Projects) {
+		got["project"] = env.Projects[i].ID
+	} else {
+		delete(got, "project")
+	}
+	s.app.mu.Lock()
+	ws.proposed = got
+	s.app.mu.Unlock()
+	return nil
 }
