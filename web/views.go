@@ -273,8 +273,12 @@ type ItemView struct {
 	Templates    []core.Template `json:"templates"` // the space's templates for this kind
 	// Related are the items most similar in meaning, from all the viewer's
 	// spaces. RelatedState says whether they could be computed.
-	Related      []Related     `json:"related"`
-	RelatedState string        `json:"related_state"`
+	Related      []Related `json:"related"`
+	RelatedState string    `json:"related_state"`
+	// Notes: the notes closest in meaning that are not linked with this one
+	// yet, and the items its text links to (notes_struct.go).
+	RelatedNotes []relatedNote `json:"related_notes"`
+	LinksTo      []Named       `json:"links_to"`
 	Options      *SpaceOptions `json:"options"`
 	// Hand-over between linked servers (handover.go): the link this item
 	// came from (and may be handed back to), the link it was handed to, or
@@ -514,6 +518,14 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 		for _, n := range l {
 			linked[n.ID] = true
 		}
+	}
+	iv.RelatedNotes, iv.LinksTo = []relatedNote{}, []Named{}
+	if it.Kind == core.KindNote {
+		// A note's page lists the notes near it in full; the chip row is
+		// left for what is of another kind.
+		near := s.Embed.SimilarTo(v, it, 24, func(x *core.Item) bool { return x.Kind == core.KindNote })
+		iv.RelatedNotes, iv.LinksTo = s.relatedNotes(v, it, near.Hits, linked, today)
+		iv.Related = slices.DeleteFunc(iv.Related, func(r Related) bool { return r.Kind == core.KindNote })
 	}
 	iv.Related = slices.DeleteFunc(iv.Related, func(r Related) bool { return linked[r.ID] })
 	if len(iv.Related) > 5 {

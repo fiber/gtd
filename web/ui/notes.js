@@ -71,6 +71,11 @@ class Notes extends View {
         <input type="search" .value=${this.q || ''} placeholder=${t('notes.filter')} @input=${(e) => this.search(e)} @keydown=${(e) => this.byMeaning(e)}>
         ${select(d.projects, this.project, (v) => this.set('project', v), t('board.all_projects'))}
       </div>
+      <div class="notes-tools">
+        <a class="button" href="notes/map">${t('map.title')}</a>
+        <a class="button" href="notes/links">${t('suggest.title')}</a>
+        <a class="button" href="notes/thin">${t('thin.title')}</a>
+      </div>
       ${d.similar ? html`<p class="notice similar-to">
         <span>${t('notes.similar_to', { title: d.similar.title })}${d.similar.state === 'ok' ? '' : ' · ' + t('ai.state.' + d.similar.state)}</span>
         <button @click=${() => this.set('similar', '')}>${t('notes.similar_clear')}</button></p>` : nothing}

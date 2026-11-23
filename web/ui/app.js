@@ -17,6 +17,7 @@ import './admin.js';
 import './more.js';
 import './people.js';
 import './ask.js';
+import './notestruct.js';
 import './agents.js';
 import './calendar.js';
 import { newNote } from './notes.js';
@@ -232,6 +233,9 @@ class App extends LitElement {
     if ((m = p.match(/^\/p\/([^/]+)$/))) return html`<gtd-plan .project=${m[1]}></gtd-plan>`;
     if ((m = p.match(/^\/i\/([^/]+)$/))) return html`<gtd-note .itemId=${m[1]}></gtd-note>`;
     if (p === '/notes') return html`<gtd-notes></gtd-notes>`;
+    if (p === '/notes/map') return html`<gtd-notes-map></gtd-notes-map>`;
+    if (p === '/notes/links') return html`<gtd-notes-links></gtd-notes-links>`;
+    if (p === '/notes/thin') return html`<gtd-notes-thin></gtd-notes-thin>`;
     if (p === '/review') return html`<gtd-review></gtd-review>`;
     if (p === '/sweep') return html`<gtd-sweep></gtd-sweep>`;
     if (p === '/help') return html`<gtd-help></gtd-help>`;
