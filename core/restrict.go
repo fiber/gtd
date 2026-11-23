@@ -135,6 +135,15 @@ func Effective(st *State, it *Item) Restriction {
 	return r
 }
 
+// Locked says whether an item's text, files and thread are kept behind the
+// reader's PIN: a note marked confidential, and anything whose tier is
+// "no sharing". It is the one test for the lock, so that the two cannot
+// drift apart. (A confidential note that is not "no sharing" is locked and
+// may still be shared with people.)
+func Locked(st *State, it *Item) bool {
+	return it.Confidential || Effective(st, it).Tier == RestrictPrivate
+}
+
 // EffectiveText is Effective for text that is no item yet: a capture about
 // to be made in the space.
 func EffectiveText(st *State, text string) Restriction {
@@ -171,7 +180,7 @@ func inherent(st *State, it *Item, depth int) Restriction {
 	if it.Kind == KindProject {
 		up = it.Parent
 	}
-	if p := st.Items[up]; up != "" && p != nil && p.Kind == KindProject && depth < 64 {
+	if p := st.Item(up); up != "" && p != nil && p.Kind == KindProject && depth < 64 {
 		if pr := inherent(st, p, depth+1); Stricter(pr.Tier, r.Tier) {
 			if pr.Why != WhyProject { // it starts at this project
 				pr = Restriction{Tier: pr.Tier, Why: WhyProject, Ref: p.ID, Title: p.Title}

@@ -174,7 +174,7 @@ func (v *View) Grep(query string, open bool) []*core.Item {
 		}
 	next:
 		for id, text := range sp.text {
-			if it := sp.items[id]; it != nil && it.Confidential && !open {
+			if it := sp.items[id]; it != nil && !open && core.Locked(&core.State{Space: sp.rec, Items: sp.items}, it) {
 				text = strings.ToLower(it.Title)
 			}
 			for _, w := range words {

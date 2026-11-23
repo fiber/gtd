@@ -209,6 +209,7 @@ func (s *Service) enqueue(k key) {
 // space, so no text of another space leaks into a vector.
 func (s *Service) text(it *core.Item) string {
 	return Text(it, Resolver{
+		Locked: func(it *core.Item) bool { return s.st.LockedItem(it) },
 		Title: func(id string) string {
 			if x := s.st.ItemOf(it.Space, id); x != nil {
 				return x.Title

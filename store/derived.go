@@ -41,6 +41,18 @@ func (s *Store) ItemOf(space, id string) *core.Item {
 	return nil
 }
 
+// LockedItem says whether an item of the store is kept behind the PIN
+// (core.Locked), for what reads items outside a View: the similarity index
+// then takes its title only.
+func (s *Store) LockedItem(it *core.Item) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if sp := s.spaces[it.Space]; sp != nil {
+		return core.Locked(&core.State{Space: sp.rec, Items: sp.items}, it)
+	}
+	return it.Confidential
+}
+
 // VectorIdentity returns the identity (adapter, model, prompt set) of the
 // stored vectors, or "".
 func (s *Store) VectorIdentity() string {

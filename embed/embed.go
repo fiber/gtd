@@ -64,13 +64,16 @@ type Resolver struct {
 	Title    func(id string) string // title of a linked item in the same space, or ""
 	UserName func(id string) string
 	PDFText  func(sha string) string
+	// Locked says whether the item is kept behind the PIN (core.Locked):
+	// then only its title is indexed. nil means: go by the item's own mark.
+	Locked func(it *core.Item) bool
 }
 
 // Text is the input text of an item (AI_CONTRACT §2.2): title and body with
 // Markdown markup removed and tokens replaced by titles and names, then the
 // template field values, import hints and the text of attached PDFs.
 func Text(it *core.Item, r Resolver) string {
-	if it.Confidential {
+	if it.Confidential || r.Locked != nil && r.Locked(it) {
 		return it.Title // its text stays out of the index
 	}
 	body := reAttToken.ReplaceAllStringFunc(it.Body, func(tok string) string {
