@@ -232,7 +232,13 @@ choice only by a tap (invariant 2).
   appointments from the calendar feeds the user subscribed to (`GET /day`), all-day
   ones first, then by the clock, and tomorrow's in one line. Read-only: the hard
   landscape of the day, not a list to work off. Which day an appointment belongs to
-  is decided in the viewer's time zone. Managing a calendar is a non-goal.
+  is decided in the viewer's time zone. Managing a calendar is a non-goal. A
+  calendar can also be an uploaded `.ics` file where a provider offers no feed. An
+  appointment carries a join link where the calendar names a known meeting service.
+- **Contacts (since 2026-11-23):** a user's imported address book (vCard upload,
+  replaced as a whole, never edited) gives a card with the ways to reach someone on
+  a person's page and on an action that names a contact (item field `contact`), and
+  puts birthdays among the day's all-day entries. Contacts are per user and private.
 
 ### 5.4 Weekly Review (guided, resumable on any device)
 Progress is stored per user. Steps:

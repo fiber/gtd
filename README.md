@@ -236,6 +236,61 @@ How it behaves:
 - **Privacy** in the title bar hides titles and places, leaving the times.
 - An assistant connected through MCP can read the appointments (`list_events`) and
   nothing more.
+- Where the calendar says how to join a meeting online, the appointment has a
+  **Join** link: only for https addresses of Teams, Google Meet, Zoom and Webex;
+  other addresses in a calendar's text are not turned into links. Outlook's
+  published feed carries the Teams link only at the detail level "Can view all
+  details".
+
+**A calendar that only comes as a file.** Some providers offer no feed, only a file
+to download: a municipal waste-collection plan for the year, say. Download the
+`.ics` file and add it under Settings › Calendars, "Add calendar file", with a name
+of your choice (up to 2 MB). It shows like any calendar. Its row says which days it
+covers, and that it is used up once its last appointment is over; when the provider
+publishes the next year's file, use "Replace file". Unlike a feed, the file's text is
+stored in the database (for you alone, not exported), because there is nowhere to
+read it again after a restart.
+
+### Contacts and birthdays
+
+Upload your address book as a vCard file (`.vcf`) under Settings › Contacts, to have
+the way to reach someone where the work is:
+
+- **Google Contacts**: Export › vCard.
+- **iCloud Contacts**: select all › Export vCard.
+- **Outlook**: People › Manage contacts › Export contacts.
+
+gtd keeps the name, organisation, birthday, phone numbers, mail addresses and
+websites of each card, and nothing else (no photos, postal addresses or notes). It is
+not an address book: contacts are never edited here, and **a new upload replaces the
+whole list**. "Remove all" clears it.
+
+Where they show:
+
+- **A person's page** (People) has a card: call (`tel:`), mail, website, and for each
+  mail address a Teams call and a Teams chat link. These are Teams' own links
+  (`teams.microsoft.com/l/call/…` and `/l/chat/…`): they open the Teams app on a
+  phone and on a laptop where it is installed, and Teams asks before it calls. They
+  only work for people your Teams account can reach. People also has a box to look
+  up any contact.
+- **An action** can name a contact (Details › Contact, which offers your contacts
+  while you type). Its page, and Focus mode, then show that card: "order firewood"
+  has the supplier's number and website one tap away. Without a contact of its own,
+  an action shows the card of whom it waits for or is to be raised with.
+- **Birthdays** are all-day entries on the Today tab and the Calendar page, with the
+  age someone turns where the card gives the year, and link to the person's card.
+  Someone born on 29 February is shown on the 28th in other years. They show without
+  any calendar subscribed.
+
+A name is matched to a contact as a whole, ignoring upper and lower case; a single
+word such as "Kim" also finds the only contact whose name begins with it, and
+nobody if there are two.
+
+Mind what this is: **other people's phone numbers and addresses now live on the
+server**. They are yours alone (no other user sees them, also not in a shared space,
+where a colleague sees only the name an action carries), they are not exported, go to
+no AI model, and an assistant over MCP gets birthdays (name and age) and nothing
+else. Whoever runs the server can read them.
 
 ### Capturing from outside the app
 

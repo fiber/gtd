@@ -155,7 +155,11 @@ Changes on an action's page are stored as you make them.
 
 If you subscribed to a calendar (Settings › Calendars), **Today** starts with the
 day's appointments: what is fixed, before what is due. gtd only shows them; you keep
-your calendar where it is.
+your calendar where it is. A meeting held online has a **Join** link.
+
+With your contacts uploaded (Settings › Contacts), **Today** also says whose birthday
+it is, and an action can name a contact: its page then has their number, address and
+website one tap away, and for a colleague a Teams call.
 
 **Today** is the short list to look at first in the morning: what is due or has its
 target today (or is overdue), and what came back today because you deferred it or
