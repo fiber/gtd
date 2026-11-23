@@ -96,6 +96,17 @@ Cohesion = mean cosine to the centroid. Clusters with cohesion under 0.45 or few
 2 members go to "loose notes", shown last. Order: cohesion × size, descending.
 Deterministic. Recomputed per sweep session.
 
+### 2.6 The map of notes
+`embed.Service.MapOf` groups and places any set of items a view can read
+(`embed/map.go`): spherical k-means with `k = round(sqrt(n/2))` between 2 and 12, the
+same seed, iterations and cohesion rule as §2.5; positions from the first two
+principal components (power iteration), drawn halfway to the group's middle, overlaps
+pushed apart. Deterministic for the same vectors. The web layer caps the set at the
+2,000 notes changed most recently, names groups from their titles without a model
+(`structure.Labels`) and keeps the result in memory. `embed.Service.Near` returns the
+pairs of a set at or above a threshold (one matrix product); Thin notes uses it with
+the duplicate threshold.
+
 ## 3. Generation
 
 **The gate.** Before any item's text goes to a generation backend, `core.Allows` is
@@ -184,6 +195,21 @@ from the same space, the request comment. Output:
                "title":"…","project_id":"…","after_id":"…","target":"YYYY-MM-DD","note_id":"…"}]}
 ```
 IDs must come from the supplied context. Proposals become chips.
+
+### 3.8 `structure` — headings for a note (button on the note)
+Input: the title and the Markdown body, at most 24,000 characters. Output, plain
+text: `SUMMARY: …`, a line `===`, the reorganised Markdown. The prompt forbids
+rewording, dropping and adding. The answer is not trusted: `structure.Preserved`
+compares it with the original piece by piece (sentences reduced to words; tokens as a
+set) and a proposal that lost, changed or added anything but headings is discarded
+before the user sees it. The summary is shown and inserted only as a marked quote.
+Accepting is a patch op by the user.
+
+### 3.9 `clusters` — names for the map (button on the map)
+Input: per group up to 25 note titles, only those that may go to the backend
+(space setting and item tier; the rest are counted and reported). Output: a JSON
+array of `{n, name}`; names of one to four words and at most 40 characters are
+taken, the rest ignored. Shown in the page, stored nowhere.
 
 ### 3.7 Image description (optional flag, M7+)
 For a multimodal model only: a one-line description of images without text, used

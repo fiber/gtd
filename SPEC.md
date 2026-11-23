@@ -332,6 +332,17 @@ project from cluster** / **Into area…** / **Someday** / **Archive** / **Skip**
 Per note: accept the AI-restored title (one tap), and "create action" chips from
 todo detection.
 
+### 5.7a Structure for notes
+On a note's page: **Related notes** (up to 8, nearest in meaning, with day, place,
+one line and closeness in three steps; **Link** adds a link under "See also"),
+**Linked from** and **Links to**, **n links suggested** (tick list, "Link these") and,
+with a model set up, **Propose a structure** (side-by-side preview, checked by the
+server before it is shown). From the Notes list: **Map** (notes placed by meaning,
+clusters named from their titles), **Suggest links** (note by note, most first) and
+**Thin notes** (empty, title only, links only, duplicates, fewer than 12 words; nearly
+the same listed apart). Everything is computed in Go; every change is an op by the
+user. Rules and thresholds: DECISIONS.md, 2026-11-23.
+
 ### 5.8 Board
 A Trello-style overview, filterable by space, area and project (incl. subtree).
 Columns: Inbox | Next | Planned | Waiting | Deferred | Someday | Done (14 days).
