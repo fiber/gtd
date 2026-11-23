@@ -716,6 +716,7 @@
  "search.events": "Termine",
  "search.hide_archived": "Archiviertes ausblenden",
  "search.items": "Aktionen, Projekte und Notizen",
+ "search.locked": "Vertrauliche Notizen werden nur nach Titel durchsucht. Gib deine PIN ein, um auch in ihrem Text zu suchen.",
  "search.people": "Personen",
  "search.placeholder": "Titel, Notizen und Felder durchsuchen",
  "search.similar": "Sinngemäß ähnlich",

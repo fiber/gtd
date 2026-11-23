@@ -467,10 +467,10 @@ func TestIsolation(t *testing.T) {
 			t.Errorf("jo sees space %q", sp.ID)
 		}
 	}
-	if hits := jo.Grep("reset"); len(hits) != 0 {
+	if hits := jo.Grep("reset", false); len(hits) != 0 {
 		t.Errorf("jo's grep found %d items of other spaces", len(hits))
 	}
-	if hits := dana.Grep("reset"); len(hits) == 0 {
+	if hits := dana.Grep("reset", false); len(hits) == 0 {
 		t.Error("dana's grep found nothing in net")
 	}
 	if _, err := jo.Find(item.ID); !errors.Is(err, core.ErrNotFound) {
@@ -693,7 +693,7 @@ func TestConcurrent(t *testing.T) {
 					return
 				default:
 				}
-				v.Grep("a")
+				v.Grep("a", false)
 				for _, sp := range v.Spaces() {
 					must(v.Items(sp.ID, func(it *core.Item) bool { return it.State == core.StNext }))
 					must(v.Ops(sp.ID, 5))
@@ -992,10 +992,10 @@ func TestMove(t *testing.T) {
 	if att, ok := dana.Blob(sha); !ok || att.Name != "p.png" {
 		t.Errorf("dana cannot open the attachment of the moved item: %+v %v", att, ok)
 	}
-	if hits := dana.Grep("team"); len(hits) != 1 || hits[0].ID != cap.ID {
+	if hits := dana.Grep("team", false); len(hits) != 1 || hits[0].ID != cap.ID {
 		t.Errorf("dana's search: %v", hits)
 	}
-	if hits := must(s.View("jo")).Grep("team"); len(hits) != 0 {
+	if hits := must(s.View("jo")).Grep("team", false); len(hits) != 0 {
 		t.Errorf("a non-member finds the moved item: %v", hits)
 	}
 	slices.Sort(changed)

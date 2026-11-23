@@ -1201,6 +1201,15 @@ func (s *Server) options(w http.ResponseWriter, r *http.Request, a actor) error 
 // word must occur in title or body). With meaning=1 the notes that are close
 // to q in meaning follow the ones that contain its words, nearest first.
 func (s *Server) notes(w http.ResponseWriter, r *http.Request, a actor) error {
+	// What the words typed are matched against: a confidential note's text
+	// only for someone who has unlocked it. No excerpt of it is shown either way.
+	open := s.notesOpen(r)
+	wordsBody := func(it *core.Item) string {
+		if it.Confidential && !open {
+			return ""
+		}
+		return it.Body
+	}
 	v, err := s.st.View(a.user)
 	if err != nil {
 		return err
@@ -1229,7 +1238,7 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request, a actor) error {
 			if ar := q.Get("area"); ar != "" && !it.InArea(ar) {
 				return
 			}
-			text := strings.ToLower(it.Title + "\n" + openBody(it))
+			text := strings.ToLower(it.Title + "\n" + wordsBody(it))
 			for _, word := range words {
 				if !strings.Contains(text, word) {
 					return
@@ -1271,7 +1280,7 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request, a actor) error {
 				continue
 			}
 			// A note that has the words but another state is counted already.
-			text := strings.ToLower(it.Title + "\n" + openBody(it))
+			text := strings.ToLower(it.Title + "\n" + wordsBody(it))
 			if !slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(text, w) }) {
 				continue
 			}

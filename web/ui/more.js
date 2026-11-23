@@ -82,6 +82,14 @@ class Search extends View {
       this.res = this.q ? await this.run(() => store.search(this.q, this.hide ? { archived: '0' } : {})) : null;
     }, wait);
   }
+  // With the PIN the search also looks into confidential notes, for the
+  // minutes they stay open.
+  async unlockSearch(e) {
+    e.preventDefault();
+    const input = e.target.querySelector('input[name=note-code]');
+    if (await this.run(() => store.unlockNotes(input.value))) this.search(this.q, 0);
+    else input.value = '';
+  }
   // A note can be put away from the list, without opening it.
   async archive(h) {
     await this.run(() => store.transition(h, 'archived'));
@@ -128,6 +136,11 @@ class Search extends View {
           <button class="primary" @click=${() => this.archiveAll(open)}>${t('transition.archived')}</button>
           <button @click=${() => { this.asking = false; }}>${t('action.cancel')}</button>`
         : html`<button @click=${() => { this.asking = true; }}>${t('search.archive_all', { n: open.length })}</button>`}</p>` : nothing}
+      ${r?.locked ? html`<form class="search-options unlock-search" @submit=${(e) => this.unlockSearch(e)}>
+        <span>${t('search.locked')}</span>
+        <input class="pin" type="text" name="note-code" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" spellcheck="false"
+          data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" minlength="4" maxlength="8" required placeholder=${t('note.pin')}>
+        <button type="submit">${t('note.unlock')}</button></form>` : nothing}
       ${r?.people?.length ? html`<h2>${t('search.people')}</h2>
         <div class="chips found-people">${r.people.map((p) => html`
           <a class="chip link" href=${'people/' + encodeURIComponent(p.name)}>${p.name}${p.org && p.org !== p.name ? html` <small>${p.org}</small>` : nothing}</a>`)}</div>` : nothing}

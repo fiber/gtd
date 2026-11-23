@@ -648,6 +648,9 @@ type SearchResult struct {
 	// appointments of their calendars (search_more.go).
 	People []PersonHit `json:"people"`
 	Events []dayEvent  `json:"events"`
+	// Locked: the user has a PIN and has not unlocked: confidential notes
+	// were searched by title only.
+	Locked bool `json:"locked,omitempty"`
 }
 
 func (s *Server) search(w http.ResponseWriter, r *http.Request, a actor) error {
@@ -660,7 +663,10 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, a actor) error {
 	skip := func(it *core.Item) bool { return r.URL.Query().Get("archived") == "0" && it.State == core.StArchived }
 	res := SearchResult{Hits: []Hit{}}
 	seen := map[string]bool{}
-	for _, it := range v.Grep(q) {
+	// Someone who has unlocked their confidential notes searches in their
+	// text too; everyone and everything else finds them by title only.
+	open := s.notesOpen(r)
+	for _, it := range v.Grep(q, open) {
 		if skip(it) {
 			continue
 		}
@@ -677,6 +683,7 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, a actor) error {
 		}
 	}
 	res.People, res.Events = s.searchMore(v, a.user, q)
+	res.Locked = !open && a.cookie && s.hasPIN(a.user)
 	return reply(w, res)
 }
 
