@@ -186,12 +186,18 @@ func (s *Server) dialHTTP(link *Link) (*linkConn, error) {
 	if s.BoxKey == nil {
 		return nil, fmt.Errorf("%w: this server has no sealing key (it is made when the daemon starts)", core.ErrInvalid)
 	}
+	return sealedConn(link, s.BoxKey)
+}
+
+// sealedConn is a client that reaches a link by its URL and seals every
+// request with key.
+func sealedConn(link *Link, key *[32]byte) (*linkConn, error) {
 	peer, err := base64.RawURLEncoding.DecodeString(link.PeerKey)
 	if err != nil || len(peer) != 32 {
 		return nil, &keyError{http.StatusBadRequest, "link.code", "token"}
 	}
 	tr := http.DefaultTransport.(*http.Transport).Clone()
-	st := &sealedTransport{url: link.URL, peer: (*[32]byte)(peer), priv: s.BoxKey, next: tr}
+	st := &sealedTransport{url: link.URL, peer: (*[32]byte)(peer), priv: key, next: tr}
 	return &linkConn{link: link, base: "http://gtd", http: &http.Client{Transport: st, Timeout: 2 * time.Minute},
 		close: tr.CloseIdleConnections}, nil
 }
@@ -443,8 +449,13 @@ func (s *Server) dialWake(ctx context.Context, link Link) (*websocket.Conn, erro
 	if err != nil {
 		return nil, err
 	}
+	defer c.close()
+	return openWake(ctx, c, link)
+}
+
+// openWake fetches a ticket over c and opens the link's WebSocket with it.
+func openWake(ctx context.Context, c *linkConn, link Link) (*websocket.Conn, error) {
 	data, err := c.do("POST", "/api/v1/outbox/ticket", "", nil)
-	c.close()
 	if err != nil {
 		return nil, err
 	}
