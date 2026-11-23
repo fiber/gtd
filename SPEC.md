@@ -239,6 +239,14 @@ choice only by a tap (invariant 2).
   replaced as a whole, never edited) gives a card with the ways to reach someone on
   a person's page and on an action that names a contact (item field `contact`), and
   puts birthdays among the day's all-day entries. Contacts are per user and private.
+- **Appointments and people (since 2026-11-23):** where a calendar lists participants,
+  an appointment shows the user's people among them as initials and the rest as a
+  count; people are told apart by mail addresses pinned to them. A call of up to
+  four people including the user is small: it shows the agenda count per person and
+  is an occasion on that person's page. The user can say by hand whom an appointment
+  is with and link it to a project (one occurrence or the series); a linked
+  appointment appears on the project's plan page and offers "Prepare" (an action) and
+  "Notes" (a note), each made once by the user's own op. All of it is per user.
 
 ### 5.4 Weekly Review (guided, resumable on any device)
 Progress is stored per user. Steps:

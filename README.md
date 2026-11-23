@@ -251,6 +251,42 @@ publishes the next year's file, use "Replace file". Unlike a feed, the file's te
 stored in the database (for you alone, not exported), because there is nowhere to
 read it again after a restart.
 
+**Who a call is with, and what it is for.** Where a calendar lists the participants
+of an appointment (Settings › Calendars says on how many appointments a calendar
+does; a published Outlook feed needs the detail level "all details" for it), gtd shows
+the people it knows as small chips with their initials, `MB` `EL`, and everyone else
+as a count, `+13`. A chip opens that person's page.
+
+- **Telling people apart.** A calendar knows people by mail address, gtd by the
+  names you gave them. On a person's page, under "How calendars know them", pin one
+  or more addresses to the person; if they are one of your contacts, the contact's
+  addresses are offered with one tap, and "Which contact this is" says so where the
+  names differ ("Gary" is the contact "Gerald East"). An address pinned to a person
+  decides, so two Garys are no problem. Without a participant list, or when nobody
+  on it is recognised, gtd goes by the names in the title, as before.
+- **Your own addresses** (Settings › Calendars, "My mail addresses") are left out of
+  the chips and the counts. gtd suggests the address that is on most appointments.
+- **Small calls.** A call with up to four people including you is small: there a
+  person's chip also says how many things you have to raise with them, and the call
+  is listed on their page under "Next calls". Larger meetings show initials and a
+  count only: they are not the place to talk something through with one person.
+- **By hand.** The "…" at the end of an appointment opens a small box: say whom it
+  is with (names, separated by commas) and which of your projects it belongs to, for
+  this one time or for every time it repeats. What you say there counts instead of
+  what the calendar and the title say.
+- **A project's appointments.** An appointment linked to a project shows the project
+  as a chip, and the project's plan page lists its appointments of the next two
+  weeks. There and in the box, **Prepare** makes an action "Prepare: …" in the project
+  with the appointment's day as its target, and **Notes** makes a note in the project
+  to write in; each is made once and opened after that. Nothing is made by itself.
+
+All of this is yours alone and stays on this server: pinned addresses, your own
+addresses, and what you said about an appointment are not exported, not seen by
+other members (a project in a shared space shows its appointments only to the one
+who linked them), and go to no AI model. An assistant over MCP gets the names of the
+people gtd knows on an appointment, the count of others and the project, never an
+address.
+
 ### Contacts and birthdays
 
 Upload your address book as a vCard file (`.vcf`) under Settings › Contacts, to have
@@ -264,6 +300,15 @@ gtd keeps the name, organisation, birthday, phone numbers, mail addresses and
 websites of each card, and nothing else (no photos, postal addresses or notes). It is
 not an address book: contacts are never edited here, and **a new upload replaces the
 whole list**. "Remove all" clears it.
+
+An address book of many years holds a lot that is no longer true. The cleanest way
+to keep that out is to export only part of it: give the people you want in gtd a
+label or group in the address book (a label "gtd" in Google Contacts, say), and
+export that label instead of everything. Since an upload replaces the list, you can
+do this again whenever it changes. gtd judges nothing itself, but shows what helps
+you judge: a card says when the address book last changed the entry ("last changed
+March 2009", where the file has it), and lists the phone numbers in the order
+preferred, mobile, the rest, each with its kind, leaving none out.
 
 Where they show:
 
@@ -280,7 +325,10 @@ Where they show:
 - **Birthdays** are all-day entries on the Today tab and the Calendar page, with the
   age someone turns where the card gives the year, and link to the person's card.
   Someone born on 29 February is shown on the 28th in other years. They show without
-  any calendar subscribed.
+  any calendar subscribed. A birthday you do not want to see can be switched off on
+  the person's page ("How calendars know them" › Birthday); that holds across a new
+  upload, and Settings › Contacts says how many are switched off and brings them all
+  back.
 
 A name is matched to a contact as a whole, ignoring upper and lower case; a single
 word such as "Kim" also finds the only contact whose name begins with it, and
