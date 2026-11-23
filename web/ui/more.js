@@ -202,6 +202,17 @@ class Settings extends View {
     }
     this.requestUpdate();
   }
+  saveOwnAI(e) {
+    e.preventDefault();
+    const f = e.target;
+    this.run(async () => {
+      await store.setOwnAI({ provider: f.provider.value, api_key: f.api_key.value, model: f.model.value.trim() });
+      f.api_key.value = '';
+      toast(t('settings.saved'));
+      this.requestUpdate();
+    });
+  }
+
   render() {
     const me = store.me;
     return html`
@@ -239,7 +250,19 @@ class Settings extends View {
           }}>
           <small>${t('settings.aliases_hint')}</small></div>
         <h2>${t('settings.ai')}</h2>
-        <p><small>${me.ai?.on ? t('settings.ai_about', { model: me.ai.name }) : t('settings.ai_none')}</small></p>
+        <p><small>${me.ai?.on ? t(me.ai.own ? 'settings.ai_about_own' : 'settings.ai_about', { model: me.ai.name }) : t('settings.ai_none')}</small></p>
+        <form class="password" @submit=${(e) => this.saveOwnAI(e)}>
+          <div class="field"><label>${t('settings.ai_own')}</label>
+            <select name="provider">${[['anthropic', 'Anthropic (Claude)'], ['gemini', 'Google (Gemini)']].map(([p, name]) => html`<option value=${p} ?selected=${me.ai?.provider === p}>${name}</option>`)}</select>
+            <small>${t('settings.ai_own_hint')}</small></div>
+          <div class="field"><label>${t('settings.ai_key')}</label>
+            <input type="password" name="api_key" autocomplete="off" maxlength="500" ?required=${!me.ai?.own}
+              placeholder=${me.ai?.own ? t('settings.ai_key_set') : ''}></div>
+          <div class="field"><label>${t('settings.ai_model')}</label>
+            <input type="text" name="model" maxlength="100" autocapitalize="off" .value=${me.ai?.model || ''} placeholder=${t('settings.ai_model_default')}></div>
+          <div class="buttons"><button type="submit">${t('action.save')}</button>
+            ${me.ai?.own ? html`<button type="button" @click=${() => this.run(async () => { await store.removeOwnAI(); toast(t('settings.ai_removed')); this.requestUpdate(); })}>${t('settings.ai_remove')}</button>` : nothing}</div>
+        </form>
         ${me.ai?.on ? me.spaces.map((sp) => html`
           <div class="field"><label>${sp.id === me.user.id ? t('clarify.opt.personal') : sp.name}</label>
             ${select(['off', 'local', 'any'].map((x) => ({ id: x, title: t('ai.policy.' + x) })), sp.ai || 'local', async (v) => {

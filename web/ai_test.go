@@ -2,11 +2,14 @@ package web
 
 import (
 	"context"
+	"net/http"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/fiber/gtd/ai"
 	"github.com/fiber/gtd/core"
+	"github.com/fiber/gtd/store"
 )
 
 // model is a stand-in generation backend: it records what it was sent.
@@ -147,5 +150,112 @@ func TestTaskLinesAndAIPolicy(t *testing.T) {
 	st, _ := must(s.st.View("dana")).State("net")
 	if st.Space.AI != core.AIOff || st.Space.AIPolicy() != core.AIOff {
 		t.Errorf("stored policy: %q", st.Space.AI)
+	}
+}
+
+// TestOwnAI: a user's AI buttons use their own provider and key when they
+// have set one up, and the server's otherwise. The key never comes back, and
+// the space's policy still decides.
+func TestOwnAI(t *testing.T) {
+	s := newSite(t)
+	robin, dana := s.login("robin"), s.login("dana")
+	server := &model{answer: "[]"}
+	s.srv.AI = server
+	own := map[string]*model{}
+	var built []ai.Options
+	s.srv.NewAI = func(o ai.Options) (ai.Provider, error) {
+		built = append(built, o)
+		if own[o.APIKey] == nil {
+			own[o.APIKey] = &model{answer: "[]"}
+		}
+		return own[o.APIKey], nil
+	}
+	note := robin.create("net", map[string]any{"kind": "note", "title": "Minutes", "body": "Robin sends the photos."})
+	robin.ok("PUT", "/api/v1/spaces/net/ai", map[string]string{"policy": "any"}, nil)
+	ask := func(c *client) (int, string) {
+		return c.do("POST", "/api/v1/items/"+note+"/tasklines", map[string]any{}, nil)
+	}
+
+	for _, bad := range []map[string]string{{"provider": "other", "api_key": "k"}, {"provider": "gemini"}, {"provider": "anthropic", "api_key": " "}} {
+		if code, body := robin.do("PUT", "/api/v1/me/ai", bad, nil); code != 400 || !strings.Contains(body, "ai.own.") {
+			t.Errorf("setup %v: %d %s", bad, code, body)
+		}
+	}
+	code, body := robin.do("PUT", "/api/v1/me/ai", map[string]string{"provider": "Gemini", "api_key": "robins-key", "model": "small"}, nil)
+	if code != 200 || strings.Contains(body, "robins-key") {
+		t.Fatalf("setting up: %d %s", code, body)
+	}
+	var me struct{ AI map[string]any }
+	code, body = robin.do("GET", "/api/v1/me", nil, &me)
+	if code != 200 || strings.Contains(body, "robins-key") || me.AI["own"] != true || me.AI["provider"] != "gemini" || me.AI["model"] != "small" || me.AI["on"] != true {
+		t.Errorf("/me with an own setup: %d %v", code, me.AI)
+	}
+	me.AI = nil
+	dana.ok("GET", "/api/v1/me", nil, &me)
+	if me.AI["own"] != false || me.AI["provider"] != nil {
+		t.Errorf("another user's /me: %v", me.AI)
+	}
+
+	// Each user's press goes to their own backend.
+	if code, body := ask(robin); code != 200 {
+		t.Fatalf("robin asks: %d %s", code, body)
+	}
+	if code, body := ask(dana); code != 200 {
+		t.Fatalf("dana asks: %d %s", code, body)
+	}
+	if own["robins-key"].calls() != 1 || server.calls() != 1 {
+		t.Errorf("calls: own %d, server %d", own["robins-key"].calls(), server.calls())
+	}
+	if last := built[len(built)-1]; last.Provider != "gemini" || last.APIKey != "robins-key" || last.Model != "small" {
+		t.Errorf("built with %+v", last)
+	}
+	// A new model without retyping the key keeps the key; another provider needs its own.
+	robin.ok("PUT", "/api/v1/me/ai", map[string]string{"provider": "gemini", "model": "large"}, nil)
+	ask(robin)
+	if last := built[len(built)-1]; last.APIKey != "robins-key" || last.Model != "large" {
+		t.Errorf("after changing the model: %+v", last)
+	}
+	if code, _ := robin.do("PUT", "/api/v1/me/ai", map[string]string{"provider": "anthropic"}, nil); code != 400 {
+		t.Errorf("another provider with the old key: %d", code)
+	}
+	// The space still decides.
+	robin.ok("PUT", "/api/v1/spaces/net/ai", map[string]string{"policy": "local"}, nil)
+	before := own["robins-key"].calls()
+	if code, body := ask(robin); code != 403 || !strings.Contains(body, "ai.policy") || own["robins-key"].calls() != before {
+		t.Errorf("own key against the space's policy: %d %s", code, body)
+	}
+	robin.ok("PUT", "/api/v1/spaces/net/ai", map[string]string{"policy": "any"}, nil)
+
+	// Without a server backend, only users with their own setup have AI.
+	s.srv.AI = nil
+	if code, _ := ask(robin); code != 200 {
+		t.Errorf("own setup without a server backend: %d", code)
+	}
+	if code, body := ask(dana); code != 400 || !strings.Contains(body, "ai.off") {
+		t.Errorf("no setup and no server backend: %d %s", code, body)
+	}
+	// Removing it falls back to the server's.
+	s.srv.AI = server
+	me.AI = nil
+	robin.ok("DELETE", "/api/v1/me/ai", nil, &me.AI)
+	n := server.calls()
+	if code, _ := ask(robin); code != 200 || server.calls() != n+1 || me.AI["own"] != false {
+		t.Errorf("after removing: %d, server calls %d, %v", code, server.calls(), me.AI)
+	}
+	// A token cannot read or set it.
+	plain, _, err := s.st.AddToken("robin", "mail", "", []string{store.ScopeCapture})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, _ := http.NewRequest("PUT", s.url+"/api/v1/me/ai", strings.NewReader(`{"provider":"gemini","api_key":"x"}`))
+	req.Header.Set("Authorization", "Bearer "+plain)
+	req.Header.Set("Content-Type", "application/json")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 403 {
+		t.Errorf("a capture token setting the AI key: %d", res.StatusCode)
 	}
 }

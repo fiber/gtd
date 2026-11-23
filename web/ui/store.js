@@ -156,6 +156,8 @@ export const store = {
   setSpaceContexts: (space, contexts) => put(`/spaces/${encodeURIComponent(space)}/contexts`, { contexts }),
   suggestTaskLines: (id) => post(`/items/${encodeURIComponent(id)}/tasklines`, {}),
   addTaskLines: (id, lines) => post(`/items/${encodeURIComponent(id)}/tasklines`, { accept: lines }),
+  setOwnAI: async (cfg) => { store.me.ai = await put('/me/ai', cfg); },
+  removeOwnAI: async () => { store.me.ai = await request('DELETE', '/me/ai'); },
   setAIPolicy: (space, policy) => put(`/spaces/${encodeURIComponent(space)}/ai`, { policy }),
   handOver: (id, link) => post(`/items/${encodeURIComponent(id)}/handover`, { link }),
   handBackLink: (id, why) => post(`/items/${encodeURIComponent(id)}/handback`, { why }),

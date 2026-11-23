@@ -22,14 +22,78 @@ import (
 
 // aiFor returns the generation backend for text of a space, or why there is
 // none: no backend configured, or the space's policy does not allow it.
-func (s *Server) aiFor(sp *core.Space) (ai.Provider, error) {
-	if s.AI == nil {
+func (s *Server) aiFor(user string, sp *core.Space) (ai.Provider, error) {
+	p, _, err := s.aiOf(user)
+	if err != nil {
+		return nil, err
+	}
+	if p == nil {
 		return nil, &keyError{http.StatusBadRequest, "ai.off", ""}
 	}
-	if !sp.AIAllows(s.AI.Local()) {
+	if !sp.AIAllows(p.Local()) {
 		return nil, &keyError{http.StatusForbidden, "ai.policy", ""}
 	}
-	return s.AI, nil
+	return p, nil
+}
+
+// userAI is a user's own generation backend (user state "ai"): their
+// provider, their key, their bill. It is a secret like a token: never sent
+// back to the client, and not exported.
+type userAI struct {
+	Provider string `json:"provider"`
+	APIKey   string `json:"api_key"`
+	Model    string `json:"model,omitempty"`
+}
+
+const userAIKey = "ai"
+
+// aiOf returns the backend a user's AI buttons use: their own if they have
+// set one up (own is true), otherwise the server's, which may be nil.
+func (s *Server) aiOf(user string) (p ai.Provider, own bool, err error) {
+	var cfg userAI
+	if !s.st.GetUserState(user, userAIKey, &cfg) {
+		return s.AI, false, nil
+	}
+	build := s.NewAI
+	if build == nil {
+		build = ai.New
+	}
+	p, err = build(ai.Options{Provider: cfg.Provider, APIKey: cfg.APIKey, Model: cfg.Model})
+	if err != nil {
+		return nil, true, fmt.Errorf("user %s: own AI setup: %w", user, err)
+	}
+	return p, true, nil
+}
+
+// setUserAI stores or removes the user's own backend.
+//
+//	PUT /me/ai {provider, api_key, model}   api_key may be empty to keep the stored one
+//	DELETE /me/ai
+func (s *Server) setUserAI(w http.ResponseWriter, r *http.Request, a actor) error {
+	if r.Method == "DELETE" {
+		if err := s.st.DeleteUserState(a.user, userAIKey); err != nil {
+			return err
+		}
+		return reply(w, s.aiInfo(a.user))
+	}
+	var in, old userAI
+	if err := body(r, &in); err != nil {
+		return err
+	}
+	in.Provider, in.APIKey, in.Model = strings.ToLower(strings.TrimSpace(in.Provider)), strings.TrimSpace(in.APIKey), strings.TrimSpace(in.Model)
+	if in.APIKey == "" && s.st.GetUserState(a.user, userAIKey, &old) && old.Provider == in.Provider {
+		in.APIKey = old.APIKey
+	}
+	if in.Provider != "anthropic" && in.Provider != "gemini" {
+		return &keyError{http.StatusBadRequest, "ai.own.provider", "provider"}
+	}
+	if in.APIKey == "" || len(in.APIKey) > 500 || len(in.Model) > 100 {
+		return &keyError{http.StatusBadRequest, "ai.own.key", "api_key"}
+	}
+	if err := s.st.PutUserState(a.user, userAIKey, in); err != nil {
+		return err
+	}
+	return reply(w, s.aiInfo(a.user))
 }
 
 // taskLines proposes task lines for an item's text, or, with accept, appends
@@ -81,7 +145,7 @@ func (s *Server) taskLines(w http.ResponseWriter, r *http.Request, a actor) erro
 	if err != nil {
 		return err
 	}
-	p, err := s.aiFor(st.Space)
+	p, err := s.aiFor(a.user, st.Space)
 	if err != nil {
 		return err
 	}

@@ -137,8 +137,16 @@ ai:
 ```
 
 `config.yaml` then holds a secret: `chmod 600` it (the daemon says so at start if
-others can read it). Every user of the server who presses an AI button uses this
-key.
+others can read it). Every user who presses an AI button uses this key, unless they
+have set up their own.
+
+**Each user's own provider.** Under Settings › AI a user can enter their own provider
+(Anthropic or Gemini), API key and, if they want, a model. Their AI buttons then use
+their account and not the server's; removing it falls back to the server's. The
+`ai:` section is optional: without it, only users with their own setup have AI
+buttons. The key is stored in the server's database, is never shown again and is not
+part of an export, but whoever runs the server can read it there, like everything
+else.
 
 Each space has an AI setting (Settings › AI): **Never**, **Only a model on our own
 machines** (the default) or **Also a cloud model**. Anthropic and Gemini are cloud
