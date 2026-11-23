@@ -1543,3 +1543,67 @@ func TestPeople(t *testing.T) {
 		}
 	}
 }
+
+// TestEngageLeadsAndPlaces: Engage lists one next action per project unless
+// all are asked for, counts the actions without a place, and offers them in
+// a pass in which an action stays once it was given one.
+func TestEngageLeadsAndPlaces(t *testing.T) {
+	s := newSite(t)
+	robin := s.login("robin")
+	p := robin.create("robin", map[string]any{"kind": "project", "title": "Move the office"})
+	first := robin.create("robin", map[string]any{"kind": "action", "title": "Measure the rooms", "project": p, "context": "office"})
+	robin.create("robin", map[string]any{"kind": "action", "title": "Order boxes", "project": p})
+	robin.create("robin", map[string]any{"kind": "action", "title": "Book the van", "project": p})
+	loose := robin.create("robin", map[string]any{"kind": "action", "title": "Water the plants"})
+	type res struct {
+		Items []struct {
+			ID, Title, Context string
+			More               int
+			Rev                uint64
+		}
+		Unplaced int
+		Places   map[string][]struct{ Value string }
+	}
+	get := func(query string) res {
+		var r res
+		robin.ok("GET", "/api/v1/engage"+query, nil, &r)
+		return r
+	}
+	r := get("")
+	if len(r.Items) != 2 || r.Items[0].ID != first || r.Items[0].More != 2 || r.Items[1].ID != loose || r.Unplaced != 3 {
+		t.Fatalf("one per project: %+v", r)
+	}
+	if r := get("?all=1"); len(r.Items) != 4 || r.Items[0].More != 0 {
+		t.Errorf("all next actions: %+v", r)
+	}
+	// With a place picked, the project's action for that place leads.
+	if r := get("?context=office"); len(r.Items) != 1 || r.Items[0].ID != first || r.Items[0].More != 0 {
+		t.Errorf("at the office: %+v", r)
+	}
+	r = get("?tab=place")
+	if len(r.Items) != 3 || len(r.Places["robin"]) == 0 {
+		t.Fatalf("the pass: %+v", r)
+	}
+	var given string
+	for _, it := range r.Items {
+		if it.ID == loose {
+			given = it.ID
+			robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "patch", "item": it.ID, "base_rev": it.Rev,
+				"changes": []map[string]any{{"field": "context", "new": "home"}}}}}, nil)
+		}
+	}
+	if given == "" {
+		t.Fatal("the loose action is not in the pass")
+	}
+	if r := get("?tab=place"); len(r.Items) != 2 || r.Unplaced != 2 {
+		t.Errorf("after giving one a place: %+v", r)
+	}
+	if r := get("?tab=place&keep=" + given); len(r.Items) != 3 {
+		t.Errorf("the one just placed stays in the pass: %+v", r)
+	}
+	// keep cannot pull in anything that is not the user's own next action.
+	other := s.login("dana").create("dana", map[string]any{"kind": "action", "title": "Dana's own"})
+	if r := get("?tab=place&keep=" + other); len(r.Items) != 2 {
+		t.Errorf("keep with another user's item: %+v", r)
+	}
+}

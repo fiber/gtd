@@ -53,6 +53,45 @@ func Engage(st *State, user, today string, f EngageFilter) []*Item {
 	return out
 }
 
+// Leads shortens an ordered Engage list to one action per project: the first
+// of each project, which is its next action in the strict sense, and besides
+// it only what the day asks for (ForToday). Actions outside a project all
+// stay. more says, per kept action, how many of its project were left out.
+// Projects of different spaces never share an ID, so one list may hold
+// several spaces.
+func Leads(items []*Item, today string) (leads []*Item, more map[string]int) {
+	first := map[string]string{} // project → its kept first action
+	more = map[string]int{}
+	for _, it := range items {
+		lead, seen := first[it.Project]
+		switch {
+		case it.Project == "" || ForToday(it, today):
+			leads = append(leads, it)
+			if it.Project != "" && !seen {
+				first[it.Project] = it.ID
+			}
+		case !seen:
+			first[it.Project] = it.ID
+			leads = append(leads, it)
+		default:
+			more[lead]++
+		}
+	}
+	return leads, more
+}
+
+// Unplaced returns the actions of an Engage list that have no context. They
+// never show once a place is picked in Engage, so they want one.
+func Unplaced(items []*Item) []*Item {
+	var out []*Item
+	for _, it := range items {
+		if it.Context == "" {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
 // Active says which answers to Engage's questions have something lined up,
 // so that the choices can show it before one is picked.
 type Active struct {

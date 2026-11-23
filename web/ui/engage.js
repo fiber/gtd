@@ -9,15 +9,17 @@ const TIMES = ['5m', '15m', '30m', '1h', '2h+'].map((v) => ({ value: v, label: '
 const ENERGIES = ['low', 'med', 'high'].map((v) => ({ value: v, label: 'energy.' + v }));
 
 class Engage extends View {
+  static keep = ['tab', 'all', 'hidden', 'every', 'placed'];
   static properties = {
     tab: { state: true }, answers: { state: true }, data: { state: true }, all: { state: true },
-    hidden: { state: true }, menu: { state: true }, focus: { state: true },
+    hidden: { state: true }, menu: { state: true }, focus: { state: true }, every: { state: true }, placed: { state: true },
   };
 
   constructor() {
     super();
     this.tab = '';
     this.hidden = [];
+    this.placed = [];
     try {
       this.answers = JSON.parse(localStorage.getItem(KEY)) || {};
     } catch {
@@ -28,7 +30,9 @@ class Engage extends View {
 
   async reload() {
     const a = this.answers;
-    this.data = await this.run(() => store.engage(this.tab ? { tab: this.tab } : { context: a.context, time: a.time, energy: a.energy }));
+    const params = this.tab === 'place' ? { tab: 'place', keep: this.placed.join(',') }
+      : this.tab ? { tab: this.tab } : { context: a.context, time: a.time, energy: a.energy, all: this.every ? '1' : '' };
+    this.data = await this.run(() => store.engage(params));
   }
 
   answer(key, value) {
@@ -46,7 +50,33 @@ class Engage extends View {
   setTab(tab) {
     this.tab = tab;
     this.all = false;
+    this.placed = [];
+    this.data = null;
     this.reload();
+  }
+
+  // The pass that gives actions a place, a time and an energy: one tap each.
+  // An action stays on the list for the rest of the pass once it has a place.
+  async place(b, field, value) {
+    if (!this.placed.includes(b.id)) this.placed = [...this.placed, b.id];
+    await this.run(() => store.patch(b, { [field]: b[field] === value ? '' : value }));
+  }
+
+  placing(d) {
+    return html`
+      <header class="bar"><h1>${t('engage.place_title')}</h1>
+        <button class="primary" @click=${() => this.setTab('')}>${t('engage.place_done')}</button></header>
+      <p class="notice">${t('engage.place_why')}</p>
+      ${!d ? nothing : d.items.length ? d.items.map((b) => html`
+        <div class="row placing" data-id=${b.id}>
+          <a class="row-main" href=${'i/' + b.id}><span class="title">${b.title}</span>
+            ${b.project_title ? html`<span class="meta"><span class="chip project">${b.project_title}</span></span>` : nothing}</a>
+          <div class="questions">
+            <div><label>${t('field.context')}</label>${chips(d.places[b.space] || [], b.context, (v) => this.place(b, 'context', v))}</div>
+            <div><label>${t('field.time')}</label>${chips(TIMES, b.time, (v) => this.place(b, 'time', v))}</div>
+            <div><label>${t('field.energy')}</label>${chips(ENERGIES, b.energy, (v) => this.place(b, 'energy', v))}</div>
+          </div>
+        </div>`) : html`<p class="empty">${t('engage.place_empty')}</p>`}`;
   }
 
   async done(b) {
@@ -63,6 +93,7 @@ class Engage extends View {
 
   actions(b) {
     return html`
+      ${b.more ? html`<a class="chip link more" href=${'p/' + b.project} title=${t('engage.more_project_hint')}>${t('engage.more_project', { n: b.more })}</a>` : nothing}
       <button data-done @click=${() => this.done(b)}>${t('action.done')}</button>
       <button @click=${() => { this.menu = this.menu === b.id ? null : b.id; }}>${t('action.defer')}</button>
       <button @click=${() => { this.hidden = [...this.hidden, b.id]; }}>${t('action.not_now')}</button>
@@ -75,6 +106,7 @@ class Engage extends View {
       return html`<gtd-focus .brief=${this.focus} @exit=${() => { this.focus = null; this.reload(); }}></gtd-focus>`;
     }
     const d = this.data;
+    if (this.tab === 'place') return this.placing(d);
     const tabs = [['', 'engage.tab.next'], ['today', 'engage.tab.today'], ['waiting', 'engage.tab.waiting'], ['dates', 'engage.tab.dates']];
     const items = (d?.items || []).filter((b) => !this.hidden.includes(b.id));
     const shown = this.all || this.tab ? items : items.slice(0, 7);
@@ -87,11 +119,16 @@ class Engage extends View {
           <div><label>${t('engage.where')}</label>${chips(d?.contexts || [], this.answers.context, (v) => this.answer('context', v), d?.active?.context || [])}</div>
           <div><label>${t('engage.time')}</label>${chips(TIMES, this.answers.time, (v) => this.answer('time', v), d?.active?.time || [])}</div>
           <div><label>${t('engage.energy')}</label>${chips(ENERGIES, this.answers.energy, (v) => this.answer('energy', v), d?.active?.energy || [])}</div>
-        </div>`}
+        </div>
+        ${d?.unplaced ? html`<p class="notice unplaced"><span>${t(d.unplaced === 1 ? 'engage.unplaced_one' : 'engage.unplaced', { n: d.unplaced })}</span>
+          <button @click=${() => this.setTab('place')}>${t('engage.place_go')}</button></p>` : nothing}`}
       ${!d ? nothing : shown.length ? shown.map((b) => row(b, { state: !!this.tab, actions: this.tab && this.tab !== 'today' ? null : this.actions(b) }))
         : html`<p class="empty">${t(this.tab === 'today' ? 'engage.empty_today' : this.tab ? 'engage.empty_tab' : 'engage.empty')}</p>`}
       ${shown.length < items.length ? html`
-        <button class="show-more" @click=${() => { this.all = true; }}>${t('engage.more', { n: items.length - shown.length })}</button>` : nothing}`;
+        <button class="show-more" @click=${() => { this.all = true; }}>${t('engage.more', { n: items.length - shown.length })}</button>` : nothing}
+      ${!this.tab && d && (this.every || items.some((b) => b.more)) ? html`
+        <p class="hint">${t(this.every ? 'engage.every_on' : 'engage.every_off')}
+          <button class="link" @click=${() => { this.every = !this.every; this.reload(); }}>${t(this.every ? 'engage.every_hide' : 'engage.every_show')}</button></p>` : nothing}`;
   }
 }
 customElements.define('gtd-engage', Engage);

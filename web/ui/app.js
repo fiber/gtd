@@ -42,7 +42,9 @@ class App extends LitElement {
 
   async connectedCallback() {
     super.connectedCallback();
-    window.addEventListener('popstate', () => { this.path = appPath(); this.menu = false; });
+    // The app restores scroll positions itself: the browser would try before the list is there.
+    history.scrollRestoration = 'manual';
+    window.addEventListener('popstate', () => { this.path = appPath(); this.menu = false; this.scrollBack(history.state?.scroll || 0); });
     window.addEventListener('gtd-auth', () => this.requestUpdate());
     // What makes the app installable on a phone ("Add to home screen").
     navigator.serviceWorker?.register(BASE + '/sw.js', { scope: BASE + '/' }).catch(() => {});
@@ -57,6 +59,21 @@ class App extends LitElement {
     await loadLanguage(store.me ? store.me.lang : (navigator.language || 'en').startsWith('de') ? 'de' : 'en');
     this.ready = true;
     if (store.me) this.count();
+  }
+
+  // scrollBack puts the page where it was when the user left it, once the
+  // screen has loaded enough to be that long. A new screen starts at the top.
+  scrollBack(y) {
+    clearInterval(this._scroll);
+    if (!y) { window.scrollTo(0, 0); return; }
+    let tries = 0;
+    this._scroll = setInterval(() => {
+      const ready = document.documentElement.scrollHeight >= y + window.innerHeight;
+      if (ready || ++tries > 30) {
+        clearInterval(this._scroll);
+        window.scrollTo(0, y);
+      }
+    }, 50);
   }
 
   // Internal links navigate without a page load. This includes the item

@@ -893,14 +893,28 @@ func (s *Server) engage(w http.ResponseWriter, r *http.Request, a actor) error {
 	contexts := []wizard.Option{}
 	seen := map[string]bool{}
 	active := core.Active{Contexts: []string{}, Time: []string{}, Energy: []string{}}
+	unplaced, places := 0, map[string][]wizard.Option{}
 	for _, sp := range v.Spaces() {
 		st, err := v.State(sp.ID)
 		if err != nil {
 			return err
 		}
-		core.EngageActive(core.Engage(st, a.user, today, core.EngageFilter{}), f, &active)
+		mine := core.Engage(st, a.user, today, core.EngageFilter{})
+		core.EngageActive(mine, f, &active)
+		unplaced += len(core.Unplaced(mine))
 		var list []*core.Item
 		switch q.Get("tab") {
+		case "place":
+			// The pass that gives actions a place: those without one, and the
+			// ones just given one in this pass (keep), so that their time and
+			// energy can still be set. Each comes with its space's places.
+			keep := strings.Split(q.Get("keep"), ",")
+			for _, it := range mine {
+				if it.Context == "" || slices.Contains(keep, it.ID) {
+					list = append(list, it)
+				}
+			}
+			places[sp.ID] = wizard.ContextOptions(core.Contexts(st, a.user))
 		case "today":
 			list = core.Today(st, a.user, today)
 		case "waiting":
@@ -920,7 +934,7 @@ func (s *Server) engage(w http.ResponseWriter, r *http.Request, a actor) error {
 			}
 		}
 	}
-	if tab := q.Get("tab"); tab == "" || tab == "today" {
+	if tab := q.Get("tab"); tab == "" || tab == "today" || tab == "place" {
 		// One order across spaces.
 		items := make([]*core.Item, len(all))
 		by := map[string]*core.State{}
@@ -932,14 +946,30 @@ func (s *Server) engage(w http.ResponseWriter, r *http.Request, a actor) error {
 			all[i] = entry{it, by[it.ID]}
 		}
 	}
+	// Next actions: one per project, unless everything is asked for.
+	more := map[string]int{}
+	if q.Get("tab") == "" && q.Get("all") == "" {
+		items := make([]*core.Item, len(all))
+		by := map[string]*core.State{}
+		for i, e := range all {
+			items[i], by[e.it.ID] = e.it, e.st
+		}
+		items, more = core.Leads(items, today)
+		all = all[:0]
+		for _, it := range items {
+			all = append(all, entry{it, by[it.ID]})
+		}
+	}
 	out := []Brief{}
 	for _, e := range all {
-		out = append(out, brief(e.st, e.it, today, nil))
+		b := brief(e.st, e.it, today, nil)
+		b.More = more[e.it.ID]
+		out = append(out, b)
 	}
 	slices.Sort(active.Contexts)
 	slices.Sort(active.Time)
 	slices.Sort(active.Energy)
-	return reply(w, map[string]any{"items": out, "contexts": contexts, "active": active})
+	return reply(w, map[string]any{"items": out, "contexts": contexts, "active": active, "unplaced": unplaced, "places": places})
 }
 
 func (s *Server) projects(w http.ResponseWriter, r *http.Request, a actor) error {

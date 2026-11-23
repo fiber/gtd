@@ -4,6 +4,7 @@ import { t, loadLanguage, fmtDay } from './i18n.js';
 import { View, html, nothing, row, select, toast } from './widgets.js';
 
 class Areas extends View {
+  static keep = ['space'];
   static properties = { list: { state: true }, space: { state: true } };
   constructor() {
     super();

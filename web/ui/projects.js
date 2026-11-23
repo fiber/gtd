@@ -2,7 +2,7 @@
 // (SPEC §6.4). Roll-ups, liveness and warnings come from the server.
 import { store } from './store.js';
 import { t, fmtTime } from './i18n.js';
-import { View, html, nothing, row, meta, go, toast, select } from './widgets.js';
+import { View, html, nothing, row, meta, go, back, toast, select } from './widgets.js';
 
 // tree orders briefs depth-first by parent and returns [brief, depth] pairs.
 function tree(list, rootParent = '') {
@@ -24,6 +24,7 @@ function tree(list, rootParent = '') {
 }
 
 class Projects extends View {
+  static keep = ['finished', 'space'];
   static properties = { list: { state: true }, finished: { state: true }, space: { state: true } };
 
   constructor() {
@@ -74,6 +75,7 @@ class Projects extends View {
 customElements.define('gtd-projects', Projects);
 
 class Plan extends View {
+  static keep = ['closed'];
   static properties = { project: {}, plan: { state: true }, comments: { state: true }, closed: { state: true }, over: { state: true } };
 
   constructor() {
@@ -213,7 +215,7 @@ class Plan extends View {
     if (!pl) return nothing;
     return html`
       <header class="bar">
-        <a class="back" href="projects">‹ ${t('nav.projects')}</a>
+        <button class="back" @click=${() => back('/projects')}>‹ ${t('action.back')}</button>
         <a class="button" href=${'i/' + this.root.id}>${t('plan.details')}</a>
       </header>
       ${pl.warnings.length ? html`<ul class="warnings">${pl.warnings.map((w) => html`

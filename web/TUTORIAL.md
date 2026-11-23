@@ -112,6 +112,15 @@ stays at the head of the inbox. There is no "skip": every capture gets a decisio
 at most seven actions that fit. Selecting a place shows only actions for that place
 plus those marked "Anywhere".
 
+Of each project only one action is listed, its first; "+2" next to it says that two
+more wait in that project. "Show all" under the list brings them all in. An action
+without a place disappears as soon as you pick where you are, so Engage tells you
+how many have none and offers **Give them a place**: one tap each for place, time
+and energy.
+
+Opening an action and pressing **Back** returns you to the list as you left it.
+Changes on an action's page are stored as you make them.
+
 - **Done** completes an action. If something was waiting for it, that becomes "next"
   and shows up in your inbox under "From others" as unblocked.
 - **Defer** hides it until a date. **Not now** hides it until you leave the page.

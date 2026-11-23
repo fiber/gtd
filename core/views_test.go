@@ -2,6 +2,7 @@ package core
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -315,5 +316,38 @@ func TestEngageActive(t *testing.T) {
 		if strings.Join(got.Contexts, " ") != c.contexts || strings.Join(got.Time, " ") != c.time || strings.Join(got.Energy, " ") != c.energy {
 			t.Errorf("%s: %+v", c.name, got)
 		}
+	}
+}
+
+// TestLeads: Engage shows one action per project, plus what the day asks for.
+func TestLeads(t *testing.T) {
+	today := "2026-11-23"
+	for _, c := range []struct {
+		name  string
+		items []*Item
+		want  string // kept IDs, with "+n" where others of the project were left out
+	}{
+		{"no projects", []*Item{{ID: "a"}, {ID: "b"}}, "a b"},
+		{"first of each project", []*Item{{ID: "a", Project: "p"}, {ID: "b", Project: "q"}, {ID: "c", Project: "p"}, {ID: "d", Project: "p"}, {ID: "e"}}, "a+2 b e"},
+		{"due today stays next to the first", []*Item{{ID: "a", Project: "p", Due: today}, {ID: "b", Project: "p", Due: "2026-11-20"}, {ID: "c", Project: "p"}}, "a+1 b"},
+		{"due later is not the day's", []*Item{{ID: "a", Project: "p"}, {ID: "b", Project: "p", Due: "2026-12-24"}}, "a+1"},
+		{"deferred until today came back", []*Item{{ID: "a", Project: "p"}, {ID: "b", Project: "p", State: StNext, DeferUntil: today}}, "a b"},
+		{"empty", nil, ""},
+	} {
+		leads, more := Leads(c.items, today)
+		var got []string
+		for _, it := range leads {
+			s := it.ID
+			if n := more[it.ID]; n > 0 {
+				s += fmt.Sprintf("+%d", n)
+			}
+			got = append(got, s)
+		}
+		if strings.Join(got, " ") != c.want {
+			t.Errorf("%s: got %q, want %q", c.name, strings.Join(got, " "), c.want)
+		}
+	}
+	if got := Unplaced([]*Item{{ID: "a", Context: "home"}, {ID: "b"}, {ID: "c", Context: "anywhere"}}); len(got) != 1 || got[0].ID != "b" {
+		t.Errorf("Unplaced: %v", got)
 	}
 }

@@ -536,3 +536,19 @@ code.token { display: block; overflow-wrap: anywhere; user-select: all; font-siz
   nav > a.nav-item[href="./"] { margin-left: 4px; padding: 0 12px 0 9px; }
 }
 .search-options { margin: 6px 4px 10px; font-size: .88rem; color: var(--muted); }
+
+/* Back, and the note that a change on an item's page was stored */
+button.back { border: 0; background: none; padding: 4px 6px 4px 0; color: var(--muted); font-weight: 650; box-shadow: none; }
+button.back:hover { color: var(--text); }
+.backline { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; min-height: 28px; }
+.save-state.flash { animation: saved 2.4s ease-out forwards; }
+@keyframes saved { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Engage: the note about actions without a place, and the pass that gives them one */
+.notice.unplaced { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
+.row.placing { flex-direction: column; align-items: stretch; gap: 8px; }
+.row.placing .questions { border: 0; padding: 0; margin: 0; background: none; }
+.row-actions .chip.more { align-self: center; }
+p.hint { color: var(--muted); font-size: .86rem; margin: 10px 2px; }
+.row.placing .row-main { flex: none; }
+.row.placing .questions { gap: 6px 18px; }

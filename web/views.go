@@ -54,6 +54,7 @@ type Brief struct {
 	Slipping     bool         `json:"slipping,omitempty"`
 	Unblocked    bool         `json:"unblocked,omitempty"`  // the dependency rule made it next, in the last 3 days
 	Resurfaced   bool         `json:"resurfaced,omitempty"` // the tickler brought it back, in the last 3 days
+	More         int          `json:"more,omitempty"`       // Engage: further next actions of its project, not listed
 	WaitsFor     []Named      `json:"waits_for,omitempty"`
 	Badges       []string     `json:"badges,omitempty"` // values of the template's enum fields
 	Attachments  int          `json:"attachments,omitempty"`

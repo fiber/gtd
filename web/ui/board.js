@@ -9,6 +9,7 @@ const KEY = 'gtd.board'; // the spaces the board showed last, on this device: id
 const ALL = '*';
 
 class Board extends View {
+  static keep = ['space', 'area', 'project', 'field'];
   static properties = {
     space: { state: true }, area: { state: true }, project: { state: true }, field: { state: true },
     data: { state: true }, over: { state: true }, ask: { state: true },

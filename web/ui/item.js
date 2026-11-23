@@ -5,7 +5,7 @@
 // ![[name.png]]) and maps them back to tokens on save.
 import { store } from './store.js';
 import { t, fmtTime } from './i18n.js';
-import { View, html, nothing, stateChip, chips, dateField, select, go, toast, icon } from './widgets.js';
+import { View, html, nothing, stateChip, chips, dateField, select, go, back, toast, icon } from './widgets.js';
 
 const ENERGIES = ['low', 'med', 'high'].map((v) => ({ value: v, label: 'energy.' + v }));
 const TIMES = ['5m', '15m', '30m', '1h', '2h+'].map((v) => ({ value: v, label: 'time.' + v }));
@@ -14,7 +14,7 @@ class Note extends View {
   static properties = {
     itemId: {}, item: { state: true }, comments: { state: true }, editing: { state: true },
     preview: { state: true }, picks: { state: true }, showOriginal: { state: true }, more: { state: true },
-    showPreview: { state: true }, saveState: { state: true }, moving: { state: true }, proposals: { state: true }, asking: { state: true },
+    showPreview: { state: true }, saveState: { state: true }, saved: { state: true }, moving: { state: true }, proposals: { state: true }, asking: { state: true },
   };
 
   willUpdate(changed) {
@@ -32,13 +32,23 @@ class Note extends View {
     this.item = item;
     this.comments = (await this.run(() => store.comments(id))) || [];
     if (!this.editing && new URLSearchParams(location.search).get('edit')) {
-      history.replaceState({}, '', location.pathname);
+      history.replaceState(history.state, '', location.pathname);
       this.startEdit();
     }
   }
 
-  set(field, value) {
-    return this.run(() => store.patch(this.item, { [field]: value }));
+  // Every change on this page is stored at once; "Saved" says so each time.
+  async set(field, value) {
+    const res = await this.run(() => store.patch(this.item, { [field]: value }));
+    if (res) this.saved = (this.saved || 0) + 1;
+    return res;
+  }
+
+  // Where Back goes when the page was opened directly.
+  home() {
+    const it = this.item;
+    if (it.project) return '/p/' + it.project;
+    return { capture: '/inbox', note: '/notes', project: '/projects' }[it.kind] || '/engage';
   }
 
   // AI, on request: ask for task lines in this text. What comes back is a
@@ -491,6 +501,8 @@ class Note extends View {
     const editable = it.kind !== 'capture';
     return html`
       <article class="item kind-${it.kind} ${this.editing ? 'editing' : ''}">
+        <div class="backline"><button class="back" @click=${() => back(this.home())}>‹ ${t('action.back')}</button>
+          ${this.saved ? html`<span class="save-state s-saved flash" data-n=${this.saved} @animationend=${() => { this.saved = 0; }}>${t('note.saved')}</span>` : nothing}</div>
         <header>
           <span class="meta">
             <span class="chip">${t('kind.' + it.kind)}</span>${it.state === 'waiting' && it.waiting_on

@@ -18,6 +18,7 @@ export async function newNote(space, project) {
 const STATES = ['', 'unsorted', 'filed', 'archived'];
 
 class Notes extends View {
+  static keep = ['tab', 'state', 'project', 'q', 'similar', 'meaning'];
   static properties = {
     tab: { state: true }, state: { state: true }, project: { state: true }, q: { state: true }, similar: { state: true }, meaning: { state: true },
     data: { state: true }, ideas: { state: true },
@@ -67,7 +68,7 @@ class Notes extends View {
           <button class=${this.state === s ? 'on' : ''} @click=${() => this.set('state', s)}>
             ${s ? t('state.' + s) : t('notes.all')} <span class="n">${s ? d.counts[s] || 0 : total}</span></button>`)}</div>
         ${d.counts.unsorted > 1 ? html`<a class="button" href="sweep">${t('notes.sweep', { n: d.counts.unsorted })}</a>` : nothing}
-        <input type="search" placeholder=${t('notes.filter')} @input=${(e) => this.search(e)} @keydown=${(e) => this.byMeaning(e)}>
+        <input type="search" .value=${this.q || ''} placeholder=${t('notes.filter')} @input=${(e) => this.search(e)} @keydown=${(e) => this.byMeaning(e)}>
         ${select(d.projects, this.project, (v) => this.set('project', v), t('board.all_projects'))}
       </div>
       ${d.similar ? html`<p class="notice similar-to">

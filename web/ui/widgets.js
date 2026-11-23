@@ -34,6 +34,7 @@ export const icon = {
   more: s1`<circle cx="6" cy="12" r="1.1"/><circle cx="12" cy="12" r="1.1"/><circle cx="18" cy="12" r="1.1"/>`,
   notes: s1`<path d="M7 3.5h7.5L19 8v12.5H7z"/><path d="M14 3.5V8h5M10 12.5h6M10 16h6"/>`,
   review: s1`<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 4.2v3.6h-3.6"/><path d="M9 12.2l2.2 2.2 3.8-4"/>`,
+  back: s1`<path d="M14.5 5.5L8 12l6.5 6.5"/>`,
   eye: s1`<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>`,
   eyeoff: s1`<path d="M4 4l16 16"/><path d="M9.4 5.9A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.6 3.4M14.6 17.9a9.3 9.3 0 0 1-2.6.6c-6 0-9.5-6.5-9.5-6.5a16 16 0 0 1 3.6-4.2"/>`,
   help: s1`<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.9"/><circle cx="12" cy="16.8" r=".6"/>`,
@@ -46,17 +47,31 @@ export const icon = {
 
 // View is the base of every screen: light DOM (one global stylesheet), and a
 // reload() that runs on entry and whenever data changed.
+//
+// A screen that names properties in `static keep` finds them as it left them
+// when the user comes back to it (Back): its tab, its filters, what was
+// folded. They are stored with the browser's history entry, so the browser's
+// own Back button restores them too. The scroll position is the app's job.
 export class View extends LitElement {
   createRenderRoot() { return this; }
   connectedCallback() {
     super.connectedCallback();
+    const keep = this.constructor.keep;
+    const kept = history.state?.view;
+    if (keep && kept) for (const k of keep) if (k in kept) this[k] = kept[k];
     this._changed = () => this.reload?.();
+    this._leave = () => {
+      if (!keep) return;
+      history.replaceState({ ...history.state, view: Object.fromEntries(keep.map((k) => [k, this[k]])) }, '');
+    };
     window.addEventListener('gtd-changed', this._changed);
+    window.addEventListener('gtd-leave', this._leave);
     this.reload?.();
   }
   disconnectedCallback() {
     super.disconnectedCallback();
     window.removeEventListener('gtd-changed', this._changed);
+    window.removeEventListener('gtd-leave', this._leave);
   }
   // run performs a user action and shows a failure as a toast.
   async run(action) {
@@ -70,9 +85,20 @@ export class View extends LitElement {
 }
 
 // go navigates to an app path such as "/inbox" or "/i/<id>".
+// The screen being left stores what it wants to find again (View.keep) and
+// where it was scrolled to, in its own history entry.
 export function go(path) {
-  history.pushState({}, '', BASE + path);
+  window.dispatchEvent(new Event('gtd-leave'));
+  history.replaceState({ ...history.state, scroll: window.scrollY }, '');
+  history.pushState({ inApp: true }, '', BASE + path);
   window.dispatchEvent(new PopStateEvent('popstate'));
+}
+
+// back returns to the screen the user came from, as they left it. Opened
+// directly (a bookmark, a link from outside), it goes to fallback.
+export function back(fallback) {
+  if (history.state?.inApp) history.back();
+  else go(fallback);
 }
 
 // toast shows a short message. action adds one button, e.g. Undo.
