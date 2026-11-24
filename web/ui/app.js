@@ -23,9 +23,16 @@ import './calendar.js';
 import './offlineui.js';
 import { newNote } from './notes.js';
 
+// The order follows use, not the method's five steps. Every day: collect,
+// decide, do, and look things up (Capture, Inbox, Engage, Notes, Search).
+// Then what is looked at to plan: Calendar, Projects, People. Then what is
+// visited now and then: Agents, Review, Board. Areas are reached from
+// Projects. On a phone the first five are the bar; the rest is under More.
+const BAR = 5;
 const NAV = [
-  ['/', 'nav.capture', 'capture'], ['/inbox', 'nav.inbox', 'inbox'], ['/engage', 'nav.engage', 'engage'], ['/calendar', 'nav.calendar', 'calendar'], ['/projects', 'nav.projects', 'projects'],
-  ['/notes', 'nav.notes', 'notes'], ['/agents', 'nav.agents', 'agents'], ['/review', 'nav.review', 'review'], ['/board', 'nav.board', 'board'], ['/search', 'nav.search', 'search'], ['/areas', 'nav.areas', 'areas'],
+  ['/', 'nav.capture', 'capture'], ['/inbox', 'nav.inbox', 'inbox'], ['/engage', 'nav.engage', 'engage'], ['/notes', 'nav.notes', 'notes'], ['/search', 'nav.search', 'search'],
+  ['/calendar', 'nav.calendar', 'calendar'], ['/projects', 'nav.projects', 'projects'], ['/people', 'nav.people', 'people'],
+  ['/agents', 'nav.agents', 'agents'], ['/review', 'nav.review', 'review'], ['/board', 'nav.board', 'board'],
   ['/settings', 'nav.settings', 'settings'],
 ];
 
@@ -317,9 +324,9 @@ class App extends LitElement {
     return html`
       <nav>
         <a class="brand" href="./"><img src="ui/logo.svg" alt="" width="26" height="26">gtd</a>
-        ${NAV.slice(0, 4).map(item)}
+        ${NAV.slice(0, BAR).map(item)}
         <div class="nav-more ${this.menu ? 'open' : ''}">
-          ${NAV.slice(4, -1).map(item)}
+          ${NAV.slice(BAR, -1).map(item)}
           <span class="nav-gap"></span>
           <a class="nav-item tool ${active('/help') ? 'on' : ''}" href="help" title=${t('nav.help')}>${icon.help}<span class="text">${t('nav.help')}</span></a>
           <button class="nav-item tool privacy ${this.private ? 'on' : ''}" title=${t('capture.private_hint')} aria-pressed=${this.private}
@@ -331,7 +338,7 @@ class App extends LitElement {
             ${icon.expand}<span class="text">${t('nav.fullscreen')}</span></button>
           <a class="nav-item tool ${active('/settings') ? 'on' : ''}" href="settings" title=${t('nav.settings')}>${icon.settings}<span class="text">${t('nav.settings')}</span></a>
         </div>
-        <button class="nav-item more ${NAV.slice(4).some(([h]) => active(h)) ? 'on' : ''}" aria-expanded=${!!this.menu}
+        <button class="nav-item more ${NAV.slice(BAR).some(([h]) => active(h)) ? 'on' : ''}" aria-expanded=${!!this.menu}
           @click=${() => { this.menu = !this.menu; }}>
           ${icon.more}<span class="text">${t('nav.more')}</span>
         </button>

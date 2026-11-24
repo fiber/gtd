@@ -54,6 +54,7 @@ class Projects extends View {
     return html`
       <header class="bar">
         <h1>${t('nav.projects')}</h1>
+        <a class="button" href="areas">${t('nav.areas')}</a>
         <label class="check"><input type="checkbox" .checked=${!!this.finished}
           @change=${(e) => { this.finished = e.target.checked; }}> ${t('projects.show_finished')}</label>
       </header>
