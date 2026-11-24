@@ -1,5 +1,6 @@
 // Projects: the project tree per space, and the plan view of one project
 // (SPEC §6.4). Roll-ups, liveness and warnings come from the server.
+import { svg } from 'lit';
 import { store } from './store.js';
 import { t, fmtTime } from './i18n.js';
 import { View, html, nothing, row, meta, go, back, toast, select, contextLabel, shown } from './widgets.js';
@@ -76,9 +77,59 @@ class Projects extends View {
 }
 customElements.define('gtd-projects', Projects);
 
+// lanes lays out the dependencies among the actions of one project, as they
+// are listed: every action that others wait for gets a vertical line beside
+// the list, from itself to the last of them. Lines that do not overlap
+// share a lane. Which action waits for which is the server's (waits_for).
+function lanes(rows) {
+  const at = new Map(rows.map((a, i) => [a.id, i]));
+  const by = new Map();
+  rows.forEach((a, i) => (a.waits_for || []).forEach((w) => {
+    if (!at.has(w.id)) return;
+    const src = at.get(w.id);
+    const l = by.get(w.id) || { id: w.id, title: w.title, src, min: src, max: src, targets: new Set() };
+    l.min = Math.min(l.min, i);
+    l.max = Math.max(l.max, i);
+    l.targets.add(a.id);
+    by.set(w.id, l);
+  }));
+  const list = [...by.values()].sort((a, b) => a.min - b.min || a.src - b.src);
+  const ends = [];
+  for (const l of list) {
+    let k = ends.findIndex((end) => end < l.min);
+    if (k < 0) k = ends.length;
+    ends[k] = l.max;
+    l.lane = k;
+  }
+  return { at, list, width: ends.length ? ends.length * LANE + 10 : 0 };
+}
+const LANE = 9;
+const OUT = '64%', IN = '36%'; // where a line leaves its action, and where one arrives
+
+// gutter draws what of those lines passes row i: a line leaves the action
+// others wait for, runs down, and ends with an arrow at each that waits.
+// Without an action (a heading between two rows) the lines only pass.
+function gutter(g, i, a, hot) {
+  const W = g.width;
+  return svg`<svg class="deps" width=${W} height="100%" aria-hidden="true">${g.list.map((l) => {
+    const pass = a ? l.min <= i && i <= l.max : l.min < i && i <= l.max;
+    if (!pass) return nothing;
+    const x = W - 6 - l.lane * LANE;
+    const src = a && l.src === i, tgt = a && l.targets.has(a.id);
+    const y = src ? OUT : tgt ? IN : null;
+    const top = !a || i > l.min ? '0' : y, bottom = !a || i < l.max ? '100%' : y;
+    return svg`<g class=${hot && (l.id === hot || l.targets.has(hot)) ? 'hot' : ''}>
+      <line x1=${x} y1=${top} x2=${x} y2=${bottom}/>
+      ${src ? svg`<line x1=${x} y1=${OUT} x2=${W} y2=${OUT}/>` : nothing}
+      ${tgt ? svg`<line x1=${x} y1=${IN} x2=${W - 4} y2=${IN}/>
+        <svg x=${W - 6} y=${IN} overflow="visible"><path d="M0 -3.5 L6 0 L0 3.5 Z"/><title>${t('item.waits_for', { title: l.title })}</title></svg>` : nothing}
+    </g>`;
+  })}</svg>`;
+}
+
 class Plan extends View {
   static keep = ['closed'];
-  static properties = { project: {}, plan: { state: true }, comments: { state: true }, closed: { state: true }, over: { state: true }, steps: { state: true }, asking: { state: true } };
+  static properties = { project: {}, plan: { state: true }, comments: { state: true }, closed: { state: true }, over: { state: true }, steps: { state: true }, asking: { state: true }, hot: { state: true } };
 
   constructor() {
     super();
@@ -230,10 +281,12 @@ class Plan extends View {
   node(p, depth) {
     const actions = this.plan.actions.filter((a) => a.project === p.id);
     const areas = [...new Set(actions.map((a) => a.area_title || ''))].sort();
+    // The dependencies among them, drawn beside the list as it is shown.
+    const g = lanes(areas.flatMap((area) => actions.filter((a) => (a.area_title || '') === area)));
     const closed = this.closed.includes(p.id);
     const dt = this.dropTarget('project', p);
     return html`
-      <section class="plan-node indent ${this.over === p.id ? 'over' : ''}" style=${`--depth:${depth}`}
+      <section class="plan-node indent ${this.over === p.id ? 'over' : ''} ${g.width ? 'deps' : ''}" style=${`--depth:${depth};--gutter:${g.width}px`}
         @dragover=${dt.over} @dragleave=${dt.leave} @drop=${dt.drop}>
         <div class="plan-head" draggable="true" @dragstart=${(e) => this.drag(e, 'project', p.id)}>
           <button class="toggle" aria-expanded=${!closed}
@@ -243,15 +296,20 @@ class Plan extends View {
         </div>
         ${closed ? nothing : html`
           ${areas.map((area) => html`
-            ${area ? html`<h3>${area}</h3>` : nothing}
+            ${area ? html`<h3 class="plan-area">${g.width ? gutter(g, g.at.get(actions.find((a) => (a.area_title || '') === area).id), null, this.hot) : nothing}${area}</h3>` : nothing}
             ${actions.filter((a) => (a.area_title || '') === area).map((a) => {
               const at = this.dropTarget('action', a);
+              // What it waits for in this list is drawn; the rest stays a chip.
+              const drawn = g.width ? { ...a, waits_for: (a.waits_for || []).filter((w) => !g.at.has(w.id)) } : a;
               return html`
                 <div class="plan-action ${this.over === a.id ? 'over' : ''} ${['done', 'dropped'].includes(a.state) ? 'finished' : ''}"
                   draggable="true" @dragstart=${(e) => { e.stopPropagation(); this.drag(e, 'action', a.id); }}
                   @dragover=${(e) => { e.stopPropagation(); at.over(e); }} @dragleave=${at.leave}
-                  @drop=${(e) => { e.stopPropagation(); at.drop(e); }}>
-                  ${row(a, { state: true, noProject: true })}
+                  @drop=${(e) => { e.stopPropagation(); at.drop(e); }}
+                  @mouseenter=${() => { if (g.width) this.hot = a.id; }} @mouseleave=${() => { if (this.hot === a.id) this.hot = null; }}
+                  @focusin=${() => { if (g.width) this.hot = a.id; }} @focusout=${() => { if (this.hot === a.id) this.hot = null; }}>
+                  ${g.width ? gutter(g, g.at.get(a.id), a, this.hot) : nothing}
+                  ${row(drawn, { state: true, noProject: true })}
                 </div>`;
             })}`)}
           ${(this.plan.shared || []).filter((a) => a.in === p.id).map((a) => html`

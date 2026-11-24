@@ -400,7 +400,11 @@ asked for a next action. Only direct foundations count.
 ### 6.4 Plan view and roll-ups
 Project tree, collapsible. Per node: done/total actions (incl. descendants), blocked
 count, waiting count, earliest open target, a slipping flag. Actions grouped by area,
-each showing owner, state, target and "waits for: X (owner)". Drag one action onto
+each showing owner, state and target. A project's actions are listed in the order
+they can be done (`core.Steps`: what waits for nothing in the project first, among
+equals the older first), and what waits for what among them is drawn as lines beside
+the list, from the blocker down to an arrow at each action that waits; a blocker
+outside the list stays a chip "waits for: X (owner)". Drag one action onto
 another sets `blocked_by`. Dragging a project onto another sets `parent`.
 
 ### 6.7 Relations beside the tree

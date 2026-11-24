@@ -317,6 +317,12 @@ Dependencies: drag action A onto action B and A waits for B. On a phone, open A 
 use "Waits for" in its details. A waiting action is "planned" and never appears in
 Engage until what it waits for is done.
 
+The plan shows this as lines beside the list: a line leaves an action that others
+wait for and ends with an arrow at each of them. Point at an action and its lines
+light up. The list is in the order things can be done: what waits for nothing on
+top, then what waits for that, and so on. To put a new step before another, drag
+that other one onto the new step; the list sorts itself.
+
 The **thread** is for the running commentary of a project. Type "The plumber says the pipe has to be replaced, two days of work" and press Add. Each entry has **Make this an action**.
 Use the thread instead of a new capture when you already know which project a thought
 belongs to.

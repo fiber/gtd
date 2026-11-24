@@ -390,6 +390,16 @@ details.fields summary::-webkit-details-marker { display: none; }
 .plan-head .title { font-weight: 800; font-size: 1.08rem; letter-spacing: -.02em; color: var(--text); }
 .toggle { min-height: 22px; width: 22px; padding: 0; border: 0; background: none; color: var(--faint); }
 .plan-action { cursor: grab; }
+/* Dependencies: lines beside the actions, from what is waited for to what waits. */
+.plan-node.deps .plan-action, .plan-node.deps .plan-area, .plan-node.deps form.inline { position: relative; padding-left: var(--gutter); }
+.plan-node.deps .plan-action { padding-top: 2px; padding-bottom: 2px; }
+.plan-node.deps .plan-action > .row { margin: 0; }
+.plan-node.deps .plan-area { margin: 0; padding-top: 8px; padding-bottom: 4px; }
+svg.deps { position: absolute; left: 0; top: 0; height: 100%; overflow: visible; pointer-events: none; }
+svg.deps line { stroke: var(--faint); stroke-width: 1.5; stroke-linecap: round; }
+svg.deps path { fill: var(--faint); pointer-events: auto; }
+svg.deps .hot line { stroke: var(--accent); stroke-width: 2; }
+svg.deps .hot path { fill: var(--accent); }
 .over > .row, .plan-node.over, .column.over { border-color: var(--accent); border-style: dashed; background: var(--accent-soft); }
 
 /* ---- Board ---- */

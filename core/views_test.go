@@ -352,3 +352,44 @@ func TestLeads(t *testing.T) {
 		t.Errorf("Unplaced: %v", got)
 	}
 }
+
+func TestSteps(t *testing.T) {
+	w := shared(t)
+	add := func(id, project string, blockedBy ...string) {
+		w.must(w.create("robin", Item{ID: id, Kind: KindAction, Owner: "robin", Project: project, BlockedBy: blockedBy}))
+	}
+	w.must(w.create("robin", Item{ID: "p", Kind: KindProject}))
+	w.must(w.create("robin", Item{ID: "q", Kind: KindProject}))
+	add("review", "p")
+	add("other", "p")
+	add("elsewhere", "q")
+	add("gone", "p")
+	add("migrate", "p", "review")
+	add("pipelines", "p", "review")
+	add("a", "p", "pipelines")
+	add("b", "p", "pipelines", "elsewhere")
+	add("cleanup", "p", "a", "b", "other")
+	add("afterdone", "p", "gone")
+	add("outside", "p", "elsewhere")
+	w.must(w.move("robin", "gone", StDone))
+	var all, some []*Item
+	for _, id := range []string{"review", "other", "elsewhere", "gone", "migrate", "pipelines", "a", "b", "cleanup", "afterdone", "outside"} {
+		all = append(all, w.st.Items[id])
+		if id != "pipelines" {
+			some = append(some, w.st.Items[id])
+		}
+	}
+	for name, c := range map[string]struct {
+		items []*Item
+		want  map[string]int
+	}{
+		"chains count, the longest way decides; done and other projects' blockers do not": {all, map[string]int{
+			"review": 0, "other": 0, "elsewhere": 0, "gone": 0, "migrate": 1, "pipelines": 1, "a": 2, "b": 2, "cleanup": 3, "afterdone": 0, "outside": 0}},
+		"a blocker that is not among them does not count": {some, map[string]int{
+			"review": 0, "other": 0, "elsewhere": 0, "gone": 0, "migrate": 1, "a": 0, "b": 0, "cleanup": 1, "afterdone": 0, "outside": 0}},
+	} {
+		if got := Steps(w.st, c.items); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s:\n got %v\nwant %v", name, got, c.want)
+		}
+	}
+}

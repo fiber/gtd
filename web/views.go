@@ -737,7 +737,16 @@ func plan(st *core.State, root *core.Item, today string) *Plan {
 			notes = append(notes, it)
 		}
 	})
-	sort.Slice(actions, func(i, j int) bool { return actions[i].ID < actions[j].ID })
+	// Actions in the order they can be done: what waits for nothing in its
+	// project first, then what waits for that, and so on; among equals the
+	// older first. The plan draws its lines downwards from that.
+	steps := core.Steps(st, actions)
+	sort.Slice(actions, func(i, j int) bool {
+		if a, b := steps[actions[i].ID], steps[actions[j].ID]; a != b {
+			return a < b
+		}
+		return actions[i].ID < actions[j].ID
+	})
 	sort.Slice(notes, func(i, j int) bool { return notes[i].ID < notes[j].ID })
 	p.Actions, p.Notes = briefs(st, actions, today, nil), briefs(st, notes, today, nil)
 	sort.Slice(shared, func(i, j int) bool { return shared[i].ID < shared[j].ID })

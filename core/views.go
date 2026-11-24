@@ -381,3 +381,34 @@ func Rollups(st *State, today string) map[string]Rollup {
 	}
 	return out
 }
+
+// Steps says, for each of the given actions, how many steps of its own
+// project have to be finished before it: 0 for what waits for nothing
+// there, otherwise one more than the latest of what it waits for. Only
+// open blockers among the given actions and in the same project count.
+func Steps(st *State, actions []*Item) map[string]int {
+	in := map[string]*Item{}
+	for _, a := range actions {
+		in[a.ID] = a
+	}
+	steps := map[string]int{}
+	var step func(a *Item) int
+	step = func(a *Item) int {
+		if n, ok := steps[a.ID]; ok {
+			return n
+		}
+		steps[a.ID] = 0 // a ring of blockers, should one exist, ends here
+		n := 0
+		for _, b := range OpenBlockers(st, a) {
+			if x := in[b.ID]; x != nil && x.Project == a.Project {
+				n = max(n, step(x)+1)
+			}
+		}
+		steps[a.ID] = n
+		return n
+	}
+	for _, a := range actions {
+		step(a)
+	}
+	return steps
+}
