@@ -393,3 +393,25 @@ func TestSteps(t *testing.T) {
 		}
 	}
 }
+
+func TestWhom(t *testing.T) {
+	w := shared(t)
+	add := func(it Item) {
+		it.Kind = KindAction
+		w.must(w.create("robin", it))
+	}
+	add(Item{ID: "handed", Owner: "dana", DelegatedBy: "robin"})
+	add(Item{ID: "named", Owner: "robin", State: StWaiting, WaitingOn: "The landlord"})
+	add(Item{ID: "unnamed", Owner: "robin", State: StWaiting})
+	add(Item{ID: "danas", Owner: "dana"})
+	add(Item{ID: "own", Owner: "robin"})
+	add(Item{ID: "blocked", Owner: "robin", BlockedBy: []string{"own", "danas"}})
+	for id, want := range map[string]string{"handed": "dana", "named": "The landlord", "unnamed": "", "blocked": "dana", "danas": "dana"} {
+		if got := Whom(w.st, w.st.Items[id], "robin"); got != want {
+			t.Errorf("%s: waits for %q, want %q", id, got, want)
+		}
+	}
+	if got := ids(WaitingFor(w.st, "robin")); len(got) != 5 { // "danas" too: robin made it for dana
+		t.Errorf("the list these belong to: %v", got)
+	}
+}

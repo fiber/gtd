@@ -188,7 +188,7 @@ export function meta(b, opts = {}) {
     ${b.owner && b.owner !== store.me.user.id ? html`<span class="chip owner">${b.owner}</span>` : nothing}
     ${b.from_link ? html`<span class="chip owner">${t('item.from_link', { name: b.from_link })}</span>` : nothing}
     ${b.confidential ? html`<span class="chip confidential">${t('note.confidential')}</span>` : nothing}
-    ${b.waiting_on ? html`<span class="chip waiting">${t('item.waiting_on', { name: b.waiting_on })}</span>` : nothing}
+    ${b.waiting_on && !opts.noWhom ? html`<span class="chip waiting">${t('item.waiting_on', { name: b.waiting_on })}</span>` : nothing}
     ${b.due ? html`<span class="chip due">${t('item.due', { date: fmtDate(b.due) })}</span>` : nothing}
     ${b.target ? html`<span class="chip ${b.slipping ? 'slipping' : 'target'}">${t('item.target', { date: fmtDate(b.target) })}</span>` : nothing}
     ${b.deferred ? html`<span class="chip deferred">${t('item.deferred', { date: fmtDate(b.defer_until) })}</span>` : nothing}

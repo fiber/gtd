@@ -182,6 +182,8 @@ target today (or is overdue), and what came back today because you deferred it o
 because it repeats. It ignores the three questions above.
 
 The tabs **Waiting for** and **Due and targets** are for a quick look, not for working.
+**Waiting for** is grouped by whom you wait for, the longest wait on top; a name opens
+that person's page.
 
 Keys: `Ctrl+N` (or `Alt+N`) quick capture from any page without leaving it, `c` capture, `e` Engage, `n` new note, `/` search, `j`/`k` move, `x` done,
 `f` full screen, and number keys to answer a wizard question.

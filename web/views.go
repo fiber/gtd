@@ -50,6 +50,7 @@ type Brief struct {
 	Owner        string  `json:"owner,omitempty"`
 	DelegatedBy  string  `json:"delegated_by,omitempty"`
 	WaitingOn    string  `json:"waiting_on,omitempty"`
+	Whom         string  `json:"whom,omitempty"`      // the Waiting for list: who it waits for, the list's groups
 	FromLink     string  `json:"from_link,omitempty"` // the linked server that handed it over
 	Confidential bool    `json:"confidential,omitempty"`
 	// What may leave (core/restrict.go): the tier that holds for the item

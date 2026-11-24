@@ -226,6 +226,25 @@ func WaitingFor(st *State, user string) []*Item {
 	return out
 }
 
+// Whom names who user waits for with one of WaitingFor's actions: its owner
+// if user handed it to someone, the name written on a waiting action, or
+// the owner of the first open step of someone else that blocks it. Empty
+// if nobody is named.
+func Whom(st *State, it *Item, user string) string {
+	switch {
+	case it.DelegatedBy == user && it.Owner != user:
+		return it.Owner
+	case it.State == StWaiting:
+		return it.WaitingOn
+	}
+	for _, b := range it.BlockedBy {
+		if x := st.Item(b); x != nil && !resolved(x.State) && x.Owner != it.Owner {
+			return x.Owner
+		}
+	}
+	return ""
+}
+
 func blockedByOthers(st *State, it *Item) bool {
 	for _, b := range it.BlockedBy {
 		if x := st.Item(b); x != nil && !resolved(x.State) && x.Owner != it.Owner {

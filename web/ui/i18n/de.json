@@ -323,6 +323,7 @@
  "engage.unplaced": "{n} Aktionen haben keinen Ort. Sie verschwinden, sobald du wählst, wo du bist.",
  "engage.unplaced_one": "1 Aktion hat keinen Ort. Sie verschwindet, sobald du wählst, wo du bist.",
  "engage.where": "Wo bist du?",
+ "engage.whom_none": "Niemand genannt",
  "err.appointment_people": "Zu viele Namen oder ein zu langer.",
  "err.appointment_project": "Verknüpfe den Termin zuerst mit einem Projekt oder einem Bereich.",
  "err.calendar_file": "Das ist keine Kalenderdatei. Es sollte die .ics-Datei sein, die dein Anbieter zum Herunterladen anbietet.",

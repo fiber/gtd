@@ -1078,12 +1078,42 @@ func (s *Server) engage(w http.ResponseWriter, r *http.Request, a actor) error {
 	for _, e := range all {
 		b := brief(e.st, e.it, today, nil)
 		b.More = more[e.it.ID]
+		if q.Get("tab") == "waiting" {
+			b.Whom = core.Whom(e.st, e.it, a.user)
+		}
 		out = append(out, b)
+	}
+	if q.Get("tab") == "waiting" {
+		out = byWhom(out)
 	}
 	slices.Sort(active.Contexts)
 	slices.Sort(active.Time)
 	slices.Sort(active.Energy)
 	return reply(w, map[string]any{"items": out, "contexts": contexts, "active": active, "unplaced": unplaced, "places": places})
+}
+
+// byWhom orders the Waiting for list by who is waited for: one group per
+// name (however it is capitalised, written as it was first), the group with
+// the longest wait first, in each group the longest wait first. What names
+// nobody comes last.
+func byWhom(list []Brief) []Brief {
+	sort.SliceStable(list, func(i, j int) bool { return list[i].Updated.Before(list[j].Updated) })
+	var order []string
+	groups := map[string][]Brief{}
+	for _, b := range list {
+		key := strings.ToLower(strings.TrimSpace(b.Whom))
+		if g := groups[key]; len(g) > 0 {
+			b.Whom = g[0].Whom
+		} else if key != "" {
+			order = append(order, key)
+		}
+		groups[key] = append(groups[key], b)
+	}
+	out := make([]Brief, 0, len(list))
+	for _, key := range append(order, "") {
+		out = append(out, groups[key]...)
+	}
+	return out
 }
 
 func (s *Server) projects(w http.ResponseWriter, r *http.Request, a actor) error {

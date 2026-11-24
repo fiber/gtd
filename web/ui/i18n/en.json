@@ -323,6 +323,7 @@
  "engage.unplaced": "{n} actions have no place. They are hidden as soon as you pick where you are.",
  "engage.unplaced_one": "1 action has no place. It is hidden as soon as you pick where you are.",
  "engage.where": "Where are you?",
+ "engage.whom_none": "Nobody named",
  "err.appointment_people": "Too many names, or one that is too long.",
  "err.appointment_project": "Link the appointment to a project or an area first.",
  "err.calendar_file": "That is not a calendar file. It should be the .ics file your provider offers for download.",

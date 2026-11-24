@@ -646,7 +646,9 @@ details.prep h3 small { font-weight: 500; color: var(--faint); }
 .bar.person .buttons { display: flex; gap: 8px; flex-wrap: wrap; }
 section.agenda { margin: 16px 0; }
 section.agenda h2 { font-size: 1rem; margin: 0 0 6px; }
-section.agenda h2 .n { color: var(--faint); font-weight: 600; margin-left: 4px; }
+h2.whom { margin: 1.1rem 0 .3rem; }
+h2.whom a { color: inherit; }
+h2.whom .n, section.agenda h2 .n { color: var(--faint); font-weight: 600; margin-left: 4px; }
 section.agenda.after { border-top: 1px solid var(--line); padding-top: 14px; }
 section.agenda.after textarea { width: 100%; margin: 6px 0; }
 .settle { margin: 10px 0; }

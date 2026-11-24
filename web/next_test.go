@@ -215,3 +215,24 @@ func TestInformationOnly(t *testing.T) {
 	nextIs(at(23, 8), "", "Dojo")
 	nextIs(at(24, 8), "", "Dojo") // the 25th's: the 24th's is for information
 }
+
+func TestByWhom(t *testing.T) {
+	at := func(d int) time.Time { return time.Date(2026, 11, d, 9, 0, 0, 0, time.UTC) }
+	list := []Brief{
+		{ID: "a", Whom: "Kim", Updated: at(5)},
+		{ID: "b", Whom: "", Updated: at(1)},
+		{ID: "c", Whom: "the landlord", Updated: at(3)},
+		{ID: "d", Whom: "kim", Updated: at(2)},
+		{ID: "e", Whom: "The Landlord ", Updated: at(4)},
+		{ID: "f", Whom: "Ada", Updated: at(6)},
+	}
+	got := ""
+	for _, b := range byWhom(list) {
+		got += b.ID + ":" + b.Whom + " "
+	}
+	// Kim's oldest is the oldest of all that name someone, so Kim comes
+	// first, written as first seen; nobody named comes last.
+	if want := "d:kim a:kim c:the landlord e:the landlord f:Ada b: "; got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+}

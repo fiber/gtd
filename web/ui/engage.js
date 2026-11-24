@@ -140,6 +140,15 @@ class Engage extends View {
       ${this.menu === b.id ? html`<div class="menu">${chips(store.me.presets, '', (d) => this.defer(b, d))}</div>` : nothing}`;
   }
 
+  // Waiting for: a heading where the next person begins. The server names
+  // whom each entry waits for and keeps a person's entries together.
+  whom(b, list, i) {
+    if (i && (list[i - 1].whom || '') === (b.whom || '')) return nothing;
+    const n = list.filter((x) => (x.whom || '') === (b.whom || '')).length;
+    return html`<h2 class="whom">${b.whom ? html`<a href=${'people/' + encodeURIComponent(b.whom)} title=${t('people.open', { name: b.whom })}>${b.whom}</a>` : t('engage.whom_none')}
+      <span class="n">${n}</span></h2>`;
+  }
+
   render() {
     if (this.focus) {
       return html`<gtd-focus .brief=${this.focus} @exit=${() => { this.focus = null; this.reload(); }}></gtd-focus>`;
@@ -164,7 +173,7 @@ class Engage extends View {
         ${d?.unplaced ? html`<p class="notice unplaced"><span>${t(d.unplaced === 1 ? 'engage.unplaced_one' : 'engage.unplaced', { n: d.unplaced })}</span>
           <button @click=${() => this.setTab('place')}>${t('engage.place_go')}</button></p>` : nothing}`}
       ${this.tab === 'today' ? html`<gtd-day></gtd-day>` : nothing}
-      ${!d ? nothing : shown.length ? shown.map((b) => row(b, { state: !!this.tab, actions: this.tab && this.tab !== 'today' ? null : this.actions(b) }))
+      ${!d ? nothing : shown.length ? shown.map((b, i) => html`${this.tab === 'waiting' ? this.whom(b, shown, i) : nothing}${row(b, { state: !!this.tab, noWhom: this.tab === 'waiting', actions: this.tab && this.tab !== 'today' ? null : this.actions(b) })}`)
         : html`<p class="empty">${t(this.tab === 'today' ? 'engage.empty_today' : this.tab ? 'engage.empty_tab' : 'engage.empty')}</p>`}
       ${shown.length < items.length ? html`
         <button class="show-more" @click=${() => { this.all = true; }}>${t('engage.more', { n: items.length - shown.length })}</button>` : nothing}
