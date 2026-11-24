@@ -9,29 +9,52 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
 // watch-gerrit: one pass over the Gerrit changes the user's actions wait
 // for. It asks gtd for the open signals of source "gerrit" (their names,
-// nothing else), asks Gerrit for the status of each change, and reports to
-// gtd the ones that are over. What it sends to gtd is the change's number,
-// "merged" or "abandoned", and the change's address: no subject, no text.
+// nothing else), asks Gerrit for the status of those changes, and reports
+// to gtd the ones that are over. What it sends to gtd is the change's
+// number, "merged" or "abandoned", and the change's address: no subject, no
+// text.
+//
+// Gerrit is asked over its SSH interface ("gerrit query"), by running the
+// machine's own ssh: the key, the agent, ~/.ssh/config and known_hosts are
+// the user's, and gtdtool holds no Gerrit credentials at all.
 
 type gerritWatch struct {
-	gerrit, authFile  string
+	gerrit            string // [user@]host
+	port              int
 	server, tokenFile string
 	dry               bool
 	http              *http.Client
 }
 
-var changeNumber = regexp.MustCompile(`^gerrit:([0-9]{1,12})$`)
+// sshCommand is the ssh that is run; a test puts a made-up one here.
+var sshCommand = "ssh"
+
+var (
+	changeNumber = regexp.MustCompile(`^gerrit:([0-9]{1,12})$`)
+	sshTarget    = regexp.MustCompile(`^([A-Za-z0-9._-]+@)?[A-Za-z0-9][A-Za-z0-9.-]*$`)
+)
+
+const queryBatch = 40 // changes per "gerrit query"
+
+type gerritChange struct {
+	Number json.Number `json:"number"`
+	Status string      `json:"status"`
+	URL    string      `json:"url"`
+	Type   string      `json:"type"` // "stats" on the last line, "error" on a refused query
+	Msg    string      `json:"message"`
+}
 
 func (w *gerritWatch) run(stdout io.Writer) error {
-	g, err := url.Parse(strings.TrimRight(w.gerrit, "/"))
-	if w.gerrit == "" || err != nil || g.Scheme != "https" && g.Scheme != "http" || g.Host == "" {
-		return fmt.Errorf("watch-gerrit: -gerrit %q: want the address of the Gerrit server, like https://gerrit.example.org", w.gerrit)
+	if !sshTarget.MatchString(w.gerrit) || w.port < 1 || w.port > 65535 {
+		return fmt.Errorf("watch-gerrit: -gerrit %q -port %d: want the Gerrit SSH server as [user@]host, like robin@gerrit.example.org, and its port (29418)", w.gerrit, w.port)
 	}
 	token := strings.TrimSpace(os.Getenv("GTD_TOKEN"))
 	if w.tokenFile != "" {
@@ -44,17 +67,6 @@ func (w *gerritWatch) run(stdout io.Writer) error {
 	if token == "" {
 		return errors.New("watch-gerrit: no gtd token: give -token-file or set GTD_TOKEN (Settings › Tokens, \"Only report signals\")")
 	}
-	user, pass := "", ""
-	if w.authFile != "" {
-		data, err := os.ReadFile(w.authFile)
-		if err != nil {
-			return fmt.Errorf("watch-gerrit: %w", err)
-		}
-		var ok bool
-		if user, pass, ok = strings.Cut(strings.TrimSpace(string(data)), ":"); !ok || user == "" || pass == "" {
-			return fmt.Errorf("watch-gerrit: %s: want one line \"user:http-password\"", w.authFile)
-		}
-	}
 	api := strings.TrimRight(w.server, "/") + "/gtd/api/v1/signals"
 
 	var open struct {
@@ -66,6 +78,20 @@ func (w *gerritWatch) run(stdout io.Writer) error {
 	if err := w.gtd("GET", api+"?source=gerrit", token, nil, &open); err != nil {
 		return err
 	}
+	var numbers []string
+	for _, s := range open.Signals {
+		if m := changeNumber.FindStringSubmatch(s.Key); m != nil {
+			numbers = append(numbers, m[1])
+		}
+	}
+	changes := map[string]gerritChange{}
+	for len(numbers) > 0 {
+		n := min(len(numbers), queryBatch)
+		if err := w.query(numbers[:n], changes); err != nil {
+			return err
+		}
+		numbers = numbers[n:]
+	}
 	failed := 0
 	for _, s := range open.Signals {
 		m := changeNumber.FindStringSubmatch(s.Key)
@@ -73,25 +99,28 @@ func (w *gerritWatch) run(stdout io.Writer) error {
 			fmt.Fprintf(stdout, "%s: skipped, want gerrit:<change number>\n", s.Key)
 			continue
 		}
-		status, err := w.status(g, m[1], user, pass)
-		if err != nil {
-			fmt.Fprintf(stdout, "%s: %v\n", s.Key, err)
+		c, ok := changes[m[1]]
+		if !ok {
+			fmt.Fprintf(stdout, "%s: gerrit does not know this change, or does not show it to this account\n", s.Key)
 			failed++
 			continue
 		}
-		said := map[string]string{"MERGED": "merged", "ABANDONED": "abandoned"}[status]
+		said := map[string]string{"MERGED": "merged", "ABANDONED": "abandoned"}[c.Status]
 		if said == "" {
-			fmt.Fprintf(stdout, "%s: open (%s), %d waiting\n", s.Key, strings.ToLower(status), s.Waiting)
+			fmt.Fprintf(stdout, "%s: open (%s), %d waiting\n", s.Key, strings.ToLower(c.Status), s.Waiting)
 			continue
 		}
 		if w.dry {
 			fmt.Fprintf(stdout, "%s: %s, would report (%d waiting)\n", s.Key, said, s.Waiting)
 			continue
 		}
+		report := map[string]string{"key": s.Key, "said": said}
+		if u, err := url.Parse(c.URL); err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" {
+			report["url"] = c.URL // where Gerrit says the change is to be read
+		}
 		var res struct {
 			Moved int `json:"moved"`
 		}
-		report := map[string]string{"key": s.Key, "said": said, "url": g.String() + "/c/" + m[1]}
 		if err := w.gtd("POST", api, token, report, &res); err != nil {
 			fmt.Fprintf(stdout, "%s: %s, but reporting failed: %v\n", s.Key, said, err)
 			failed++
@@ -105,44 +134,51 @@ func (w *gerritWatch) run(stdout io.Writer) error {
 	return nil
 }
 
-// status asks Gerrit for a change's status: NEW, MERGED or ABANDONED.
-// With credentials it uses the authenticated prefix /a/.
-func (w *gerritWatch) status(g *url.URL, number, user, pass string) (string, error) {
-	at := g.String() + "/changes/" + number
-	if user != "" {
-		at = g.String() + "/a/changes/" + number
+// query asks Gerrit for the given changes in one connection and adds what
+// it answers to changes, by number. Gerrit answers one JSON object per
+// line: a change each, then a line of statistics.
+func (w *gerritWatch) query(numbers []string, changes map[string]gerritChange) error {
+	terms := make([]string, len(numbers))
+	for i, n := range numbers {
+		terms[i] = "change:" + n
 	}
-	req, err := http.NewRequest("GET", at, nil)
+	// BatchMode: never ask for a password or passphrase; a job from cron
+	// has nobody to answer. The remote command is one argument for sshd's
+	// shell; it holds digits and fixed words only.
+	cmd := exec.Command(sshCommand, "-p", strconv.Itoa(w.port), "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", w.gerrit,
+		"gerrit query --format=JSON "+strings.Join(terms, " OR "))
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
 	if err != nil {
-		return "", err
+		said := strings.TrimSpace(stderr.String())
+		if len(said) > 300 {
+			said = said[:300]
+		}
+		return fmt.Errorf("watch-gerrit: ssh -p %d %s gerrit query: %v: %s (does `ssh -p %d %s gerrit version` work for this account, without a prompt?)",
+			w.port, w.gerrit, err, said, w.port, w.gerrit)
 	}
-	req.Header.Set("Accept", "application/json")
-	if user != "" {
-		req.SetBasicAuth(user, pass)
+	rows := 0
+	for _, line := range bytes.Split(out, []byte("\n")) {
+		if len(bytes.TrimSpace(line)) == 0 {
+			continue
+		}
+		var c gerritChange
+		if err := json.Unmarshal(line, &c); err != nil {
+			return fmt.Errorf("watch-gerrit: gerrit's answer is not JSON (%v): %.120s", err, line)
+		}
+		rows++
+		switch {
+		case c.Type == "error":
+			return fmt.Errorf("watch-gerrit: gerrit refused the query: %s", c.Msg)
+		case c.Type == "" && c.Number != "" && c.Status != "":
+			changes[c.Number.String()] = c
+		}
 	}
-	res, err := w.http.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("gerrit: %w", err)
+	if rows == 0 {
+		return errors.New("watch-gerrit: gerrit answered nothing (is -gerrit the Gerrit SSH server?)")
 	}
-	defer res.Body.Close()
-	data, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
-	switch {
-	case res.StatusCode == http.StatusNotFound:
-		return "", errors.New("gerrit does not know this change, or does not show it to this account")
-	case res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden:
-		return "", fmt.Errorf("gerrit refused (%s): check -gerrit-auth", res.Status)
-	case res.StatusCode != http.StatusOK:
-		return "", fmt.Errorf("gerrit answered %s", res.Status)
-	}
-	// Gerrit puts a line )]}' before its JSON, against cross-site inclusion.
-	data = bytes.TrimPrefix(bytes.TrimSpace(data), []byte(")]}'"))
-	var change struct {
-		Status string `json:"status"`
-	}
-	if err := json.Unmarshal(data, &change); err != nil || change.Status == "" {
-		return "", errors.New("gerrit's answer is not a change (is -gerrit the right address?)")
-	}
-	return change.Status, nil
+	return nil
 }
 
 func (w *gerritWatch) gtd(method, at, token string, in, out any) error {

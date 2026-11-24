@@ -608,15 +608,18 @@ On a machine that reaches both Gerrit and gtd:
 
 1. In gtd, Settings › Tokens, make a token "Only report signals" (or `gtd token add
    -signal`) and put it in a file, mode 600.
-2. If Gerrit wants a login for reading changes, put `user:http-password` in a second
-   file, mode 600 (the HTTP password from Gerrit › Settings › HTTP Credentials).
-3. Try it: `gtdtool watch-gerrit -gerrit https://gerrit.example.org -gerrit-auth
-   ~/.gerrit-auth -server https://example.org -token-file ~/.gtd-signal-token -dry-run`
-   lists every change your actions wait for and what it would report.
+2. Gerrit is asked over its SSH interface, with that machine's own `ssh`. Check that
+   `ssh -p 29418 you@gerrit.example.org gerrit version` answers without asking for
+   anything: your SSH key must be registered in Gerrit (Settings › SSH Keys), and for
+   cron it needs a key without a passphrase or a running agent. gtdtool holds no
+   Gerrit credentials.
+3. Try it: `gtdtool watch-gerrit -gerrit you@gerrit.example.org -server
+   https://example.org -token-file ~/.gtd-signal-token -dry-run` lists every change
+   your actions wait for and what it would report. `-port` if it is not 29418.
 4. Run it without `-dry-run` every few minutes, from cron:
 
 ```
-*/5 * * * * gtdtool watch-gerrit -gerrit https://gerrit.example.org -gerrit-auth ~/.gerrit-auth -server https://example.org -token-file ~/.gtd-signal-token
+*/5 * * * * gtdtool watch-gerrit -gerrit you@gerrit.example.org -server https://example.org -token-file ~/.gtd-signal-token
 ```
 
 It reports merged and abandoned changes; both bring the action back, and the thread

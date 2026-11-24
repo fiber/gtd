@@ -16,13 +16,14 @@ import (
 
 const usage = `usage: gtdtool <command>
 
-  watch-gerrit -gerrit url [-gerrit-auth file] [-server url] [-token-file file] [-dry-run]
+  watch-gerrit -gerrit [user@]host [-port 29418] [-server url] [-token-file file] [-dry-run]
         Look once at the changes your waiting actions name ("waiting for gerrit:5208")
         and report those that are merged or abandoned: the actions become next.
         Run it from cron every few minutes, on a machine that reaches both.
-          -gerrit       the Gerrit server, e.g. https://gerrit.example.org
-          -gerrit-auth  a file with "user:http-password" (Gerrit › Settings › HTTP Credentials);
-                        without it Gerrit is asked anonymously
+          -gerrit       the Gerrit SSH server, e.g. robin@gerrit.example.org. It is asked with
+                        this machine's ssh ("gerrit query"): your key, agent and ~/.ssh/config
+                        apply, and it must work without a prompt
+          -port         its SSH port (default 29418)
           -server       the gtd server (default http://127.0.0.1:8640)
           -token-file   a file with a gtd token of scope "signal" (Settings › Tokens); or $GTD_TOKEN
           -dry-run      say what would be reported, report nothing
@@ -46,12 +47,12 @@ func run(args []string, stdout io.Writer) error {
 		fs := flag.NewFlagSet("watch-gerrit", flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
 		fs.StringVar(&w.gerrit, "gerrit", "", "")
-		fs.StringVar(&w.authFile, "gerrit-auth", "", "")
+		fs.IntVar(&w.port, "port", 29418, "")
 		fs.StringVar(&w.server, "server", "http://127.0.0.1:8640", "")
 		fs.StringVar(&w.tokenFile, "token-file", "", "")
 		fs.BoolVar(&w.dry, "dry-run", false, "")
 		if err := fs.Parse(args[1:]); err != nil || fs.NArg() > 0 {
-			return errors.New("watch-gerrit: -gerrit url [-gerrit-auth file] [-server url] [-token-file file] [-dry-run]")
+			return errors.New("watch-gerrit: -gerrit [user@]host [-port 29418] [-server url] [-token-file file] [-dry-run]")
 		}
 		w.http = &http.Client{Timeout: 30 * time.Second}
 		return w.run(stdout)
