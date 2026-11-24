@@ -2,7 +2,7 @@
 // again, with a brief confirmation and nothing else (D-02).
 import { store } from './store.js';
 import { t } from './i18n.js';
-import { View, html, nothing, icon, stateChip, toast, go, chips, privacy } from './widgets.js';
+import { View, html, nothing, icon, stateChip, toast, go, chips, privacy, pastedFiles, fileChips } from './widgets.js';
 
 class Capture extends View {
   static properties = { files: { state: true }, split: { state: true }, done: { state: true }, busy: { state: true }, similar: { state: true }, private: { state: true }, to: { state: true } };
@@ -61,7 +61,14 @@ class Capture extends View {
   }
 
   // A paste of several lines asks once: one item or one per line?
+  // A pasted image (a screenshot from the clipboard) or file is attached.
   onPaste(e) {
+    const files = pastedFiles(e.clipboardData);
+    if (files.length) {
+      e.preventDefault();
+      this.files = [...this.files, ...files];
+      return;
+    }
     const text = e.clipboardData?.getData('text') || '';
     const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
     if (lines.length > 1 && !this.field.value.trim()) {
@@ -109,6 +116,13 @@ class Capture extends View {
     const f = this.field;
     f.style.height = 'auto';
     f.style.height = f.scrollHeight + 'px';
+  }
+
+  onDrop(e) {
+    const files = pastedFiles(e.dataTransfer);
+    if (!files.length) return;
+    e.preventDefault();
+    this.files = [...this.files, ...files];
   }
 
   addFiles(e) {
@@ -162,7 +176,7 @@ class Capture extends View {
         </div>` : nothing}
       <section class="capture">
         <textarea rows="1" placeholder=${t('capture.placeholder')} aria-label=${t('nav.capture')}
-          @keydown=${(e) => this.onKey(e)} @paste=${(e) => this.onPaste(e)} @input=${() => { this.grow(); this.lookup(); if (this.split) this.split = null; }}></textarea>
+          @keydown=${(e) => this.onKey(e)} @paste=${(e) => this.onPaste(e)} @drop=${(e) => this.onDrop(e)} @dragover=${(e) => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); }} @input=${() => { this.grow(); this.lookup(); if (this.split) this.split = null; }}></textarea>
         ${this.split ? html`
           <div class="buttons">
             <span>${t('capture.split_question')}</span>
@@ -174,9 +188,7 @@ class Capture extends View {
             <input type="file" accept="image/*" capture hidden @change=${(e) => this.addFiles(e)}></label>
           <label class="iconbtn" title=${t('capture.file')}>${icon.clip}
             <input type="file" multiple hidden @change=${(e) => this.addFiles(e)}></label>
-          ${this.files.map((f, i) => html`
-            <span class="chip">${f.name}
-              <button class="x" aria-label=${t('action.remove')} @click=${() => { this.files = this.files.filter((_, j) => j !== i); }}>×</button></span>`)}
+          ${fileChips(this.files, (i) => { this.files = this.files.filter((_, j) => j !== i); })}
           <span class="capture-go">
           <span class="captured ${this.done ? 'show' : ''}" role="status">${this.done ? (this.waits ? t('offline.captured') : this.sent ? t('capture.sent', { name: this.sent }) : t('capture.done')) : ''}</span>
           <button ?disabled=${this.busy || this.to.startsWith('link:')} title=${t('capture.clarify_hint')} @click=${() => this.submit(false, true)}>${t('capture.clarify')}</button>

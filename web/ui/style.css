@@ -926,3 +926,8 @@ button.find-similar { position: fixed; z-index: 30; transform: translateX(-50%);
 .day li.eve .when, .cal-day li.eve .when { color: var(--accent-strong); }
 .cal-day li.eve .when { display: inline; margin-right: 5px; }
 .calendar-feed .check { font-size: .86rem; white-space: nowrap; }
+
+/* Files that wait to be captured; an image shows what it is. */
+.chip.file { display: inline-flex; align-items: center; gap: 6px; }
+.chip.file img { width: 28px; height: 28px; object-fit: cover; border-radius: 5px; margin: 2px 0 2px -4px; }
+.quick-files { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }

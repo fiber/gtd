@@ -4,7 +4,7 @@
 import { LitElement, html, nothing } from 'lit';
 import { store, net } from './store.js';
 import { loadLanguage, t, fmtClock } from './i18n.js';
-import { go, toast, icon, rel, appPath, privacy } from './widgets.js';
+import { go, toast, icon, rel, appPath, privacy, pastedFiles, fileChips } from './widgets.js';
 import { BASE } from './store.js';
 import './capture.js';
 import './inbox.js';
@@ -128,7 +128,7 @@ class App extends LitElement {
   openQuick() {
     if (this.quick) return;
     this._before = document.activeElement;
-    this.quick = { text: '', busy: false };
+    this.quick = { text: '', busy: false, files: [] };
     this.updateComplete.then(() => this.querySelector('.quick textarea')?.focus());
   }
 
@@ -141,16 +141,25 @@ class App extends LitElement {
 
   async saveQuick() {
     const q = this.quick;
-    if (!q || q.busy || !q.text.trim()) return;
+    if (!q || q.busy || (!q.text.trim() && !q.files.length)) return;
     q.busy = true;
     try {
-      const made = await store.capture(q.text);
+      const made = await store.capture(q.text, q.files);
       this.closeQuick();
       toast(t(made.queued ? 'offline.captured' : 'capture.done'));
     } catch (e) {
       q.busy = false;
       toast(t(e.message), true);
     }
+  }
+
+  // A pasted or dropped image or file is attached to the quick capture.
+  quickFiles(e, data) {
+    const files = pastedFiles(data);
+    if (!files.length || !this.quick) return;
+    e.preventDefault();
+    this.quick.files = [...this.quick.files, ...files];
+    this.requestUpdate();
   }
 
   onQuickKey(e) {
@@ -408,7 +417,10 @@ class App extends LitElement {
           <form class="dialog quick" @submit=${(e) => { e.preventDefault(); this.saveQuick(); }}>
             <h2>${t('quick.title')}</h2>
             <textarea rows="3" placeholder=${t('capture.placeholder')} .value=${this.quick.text}
-              @input=${(e) => { this.quick.text = e.target.value; }} @keydown=${(e) => this.onQuickKey(e)}></textarea>
+              @input=${(e) => { this.quick.text = e.target.value; }} @keydown=${(e) => this.onQuickKey(e)}
+              @paste=${(e) => this.quickFiles(e, e.clipboardData)} @drop=${(e) => this.quickFiles(e, e.dataTransfer)}
+              @dragover=${(e) => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); }}></textarea>
+            ${this.quick.files.length ? html`<div class="quick-files">${fileChips(this.quick.files, (i) => { this.quick.files = this.quick.files.filter((_, j) => j !== i); this.requestUpdate(); })}</div>` : nothing}
             <div class="buttons">
               <button class="primary" type="submit">${t('quick.save')}</button>
               <button type="button" class="link" @click=${() => this.closeQuick()}>${t('action.cancel')}</button>

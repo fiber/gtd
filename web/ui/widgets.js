@@ -124,6 +124,25 @@ export const rel = (path) => path.replace(/^\//, '') || './';
 // appPath is the current location as an app path, without the base.
 export const appPath = () => location.pathname.slice(BASE.length) || '/';
 
+// pastedFiles returns the files of a paste or a drop. A screenshot from the
+// clipboard comes as "image.png": it gets a name with the time, so that
+// several of them can be told apart.
+export function pastedFiles(data) {
+  const pad = (n) => String(n).padStart(2, '0');
+  const d = new Date();
+  const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+  return [...(data?.files || [])].map((f, i) => (/^image\.\w+$/.test(f.name)
+    ? new File([f], `pasted-${stamp}${i ? '-' + (i + 1) : ''}.${f.name.split('.').pop()}`, { type: f.type }) : f));
+}
+
+// fileChips lists files that wait to be captured, an image with a small
+// preview, each with a button to take it out again.
+export function fileChips(files, remove) {
+  return files.map((f, i) => html`
+    <span class="chip file">${f.type.startsWith('image/') ? html`<img alt="" src=${URL.createObjectURL(f)} @load=${(e) => URL.revokeObjectURL(e.target.src)}>` : nothing}${f.name}
+      <button type="button" class="x" aria-label=${t('action.remove')} @click=${() => remove(i)}>×</button></span>`);
+}
+
 export function toast(message, isError, action) {
   window.dispatchEvent(new CustomEvent('gtd-toast', { detail: { message, isError, action } }));
 }
