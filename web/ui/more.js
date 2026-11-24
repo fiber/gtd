@@ -391,7 +391,8 @@ class Settings extends View {
       <header class="bar"><h1>${t('nav.settings')}</h1></header>
       <section class="settings">
         <p>${t('settings.signed_in', { name: me.user.name, server: me.server })}
-          <button @click=${() => store.logout()}>${t('settings.logout')}</button></p>
+          <button @click=${() => this.run(() => store.logout())}>${t('settings.logout')}</button></p>
+        <gtd-offline></gtd-offline>
         <form class="password" @submit=${(e) => this.changePassword(e)}>
           <div class="field ${this.pwError?.field === 'current' ? 'invalid' : ''}"><label>${t('settings.password_current')}</label>
             <input type="password" name="current" autocomplete="current-password" required></div>

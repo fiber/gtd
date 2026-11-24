@@ -1,6 +1,11 @@
 // store.js is the single data layer. Components never call fetch themselves.
-// Online it reads from the API. The offline source (IndexedDB) arrives with M3.
+// It reads from the API, keeps the answers of the user's lists and items on
+// the device (offline.js), and shows the kept answer, with its age, when the
+// server cannot be reached (OFFLINE.md). What the user does without a
+// connection and that may wait (a capture, done, add) goes into a queue and
+// is sent later; the server decides what becomes of it.
 // It holds no GTD rules: it asks the server and passes on what the user did.
+import { offline } from './offline.js';
 
 // BASE is the path the app is served under ("/gtd"), taken from the page's
 // <base href>. Everything the app addresses is below it, so the same build
@@ -15,7 +20,43 @@ export class ApiError extends Error {
   }
 }
 
-async function request(method, path, body, raw) {
+// net is what the app knows about the connection: whether the last request
+// got an answer, how old the oldest kept answer on screen is, and how much
+// is waiting to be sent. The title bar shows it (event "gtd-net").
+export const net = { offline: false, asOf: 0, told: false, queued: 0, syncing: false };
+function setNet(patch) {
+  const before = JSON.stringify(net);
+  Object.assign(net, patch);
+  if (JSON.stringify(net) !== before) window.dispatchEvent(new CustomEvent('gtd-net'));
+}
+
+// Which reads are kept on this device: the user's lists and the pages of
+// their items. Searches, settings, tokens, files and everything else is
+// asked anew each time and is not there without a connection. The server
+// can still say of any answer that it must not be kept (an item behind the
+// PIN): then it is not, and a copy from before is removed.
+const KEEP = [/^\/me$/, /^\/inbox$/, /^\/engage$/, /^\/projects$/, /^\/plan\/[^/]+$/, /^\/items\/[^/]+(\/comments)?$/, /^\/notes$/,
+  /^\/areas$/, /^\/day$/, /^\/weeks$/, /^\/people(\/[^/]+)?$/, /^\/agents$/];
+const MAX_ANSWER = 2 << 20; // one answer of more than 2 MB is not kept
+const MAX_KEPT = 40 << 20; // fetching ahead stops at 40 MB on the device
+const MAX_FILES = 20 << 20; // files of one capture made without a connection
+
+// keepKey is the name an answer is kept under: the request without the
+// time zone (it is the device's own), and null for what is not kept, such
+// as a list narrowed by words typed.
+function keepKey(path) {
+  const [p, q = ''] = path.split('?');
+  const params = new URLSearchParams(q);
+  params.delete('tz');
+  if (!KEEP.some((re) => re.test(p)) || ['q', 'similar', 'meaning'].some((k) => params.get(k))) return null;
+  params.sort();
+  let plain = p;
+  try { plain = decodeURIComponent(p); } catch { /* as it is */ }
+  const s = params.toString();
+  return plain + (s ? '?' + s : '');
+}
+
+async function request(method, path, body, raw, opts = {}) {
   const init = { method, headers: {}, credentials: 'same-origin' };
   if (raw) {
     init.body = body;
@@ -28,30 +69,88 @@ async function request(method, path, body, raw) {
   // connection. A read is tried once more; then the error says which request
   // it was, and the console has the details.
   let res;
+  let data = {};
   for (let attempt = 0; ; attempt++) {
+    let failed;
     try {
       res = await fetch(BASE + '/api/v1' + path, init);
-      break;
+      data = {};
+      try { data = await res.json(); } catch { /* no JSON body */ }
+      // A gateway in front that cannot reach the server answers 502 to 504
+      // with a page of its own: that is no answer of gtd's either.
+      if (res.status < 502 || res.status > 504 || data.error) break;
+      failed = new Error('HTTP ' + res.status + ' from a gateway');
     } catch (e) {
-      if (method === 'GET' && attempt === 0) {
-        await new Promise((r) => setTimeout(r, 400));
-        continue;
-      }
-      console.warn(`gtd: no answer to ${method} ${path} (${navigator.onLine ? 'online' : 'offline'}):`, e);
-      const err = new ApiError(0, { error: navigator.onLine ? 'net.no_answer' : 'net.offline' });
-      err.what = `${method} ${path.split('?')[0]}`;
-      throw err;
+      failed = e;
     }
+    if (method === 'GET' && attempt === 0 && !net.offline && navigator.onLine) {
+      await new Promise((r) => setTimeout(r, 400));
+      continue;
+    }
+    // No answer. A read that was kept is shown as it was, with its age.
+    const key = method === 'GET' ? keepKey(path) : null;
+    const user = store.me?.user?.id || (await offline.who())?.user;
+    const rec = key && user && !opts.fresh ? await offline.kept(user, key) : null;
+    if (rec) {
+      setNet({ offline: true, asOf: net.asOf ? Math.min(net.asOf, rec.at) : rec.at });
+      return rec.data;
+    }
+    setNet({ offline: true });
+    if (!opts.quiet) console.warn(`gtd: no answer to ${method} ${path} (${navigator.onLine ? 'online' : 'offline'}):`, failed);
+    // A read that is not on this device, or a change: it needs a connection.
+    const err = new ApiError(0, { error: method === 'GET' ? (key ? 'net.not_kept' : 'net.not_offline') : navigator.onLine ? 'net.no_answer' : 'net.offline' });
+    err.what = `${method} ${path.split('?')[0]}`;
+    throw err;
   }
-  let data = {};
-  try { data = await res.json(); } catch { /* no JSON body */ }
+  const back = net.offline;
+  setNet({ offline: false, asOf: 0, told: false });
+  if (back) window.dispatchEvent(new CustomEvent('gtd-back')); // send what waited, fetch what changed
   if (res.status === 401 && path !== '/login') {
+    // The session is gone (or the user was deactivated): what the device
+    // kept of their lists goes. What they still have to send stays for
+    // when they sign in again.
     store.me = null;
+    lastSync = 0;
+    await offline.clearKept();
     window.dispatchEvent(new CustomEvent('gtd-auth'));
   }
   if (!res.ok) throw new ApiError(res.status, data);
+  if (method === 'GET') {
+    const key = keepKey(path);
+    // The answer to "who am I" makes this device theirs: what another user
+    // left on it goes first.
+    if (key === '/me' && data.user?.id) await offline.own(data.user.id);
+    const user = key === '/me' ? data.user?.id : store.me?.user?.id;
+    if (key && user) {
+      if (res.headers.get('X-Gtd-Keep') === 'no' || JSON.stringify(data).length > MAX_ANSWER) await offline.forget(user, key);
+      else await offline.keep(user, key, data, opts.v);
+    }
+  }
   return data;
 }
+
+// opID makes an id for something done without a connection, so that sending
+// it twice changes nothing twice (the server knows ops by their id).
+function opID() {
+  const abc = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  let t = Date.now();
+  let out = '';
+  for (let i = 0; i < 10; i++) { out = abc[t % 32] + out; t = Math.floor(t / 32); }
+  for (const b of crypto.getRandomValues(new Uint8Array(16))) out += abc[b % 32];
+  return out;
+}
+
+// What may wait for a connection (OFFLINE.md §3): marking an action done,
+// and adding an action by its title to a project's plan. Everything else
+// needs the server at once.
+function mayWait(op) {
+  if (op.type === 'transition') return op.changes?.length === 1 && op.changes[0].field === 'state' && op.changes[0].new === 'done';
+  if (op.type !== 'create' || op.payload?.kind !== 'action') return false;
+  return !!op.payload.project && Object.keys(op.payload).every((k) => ['kind', 'title', 'project', 'area'].includes(k));
+}
+
+let flushing = false;
+let lastSync = 0;
 
 const get = (path) => request('GET', path);
 const post = (path, body) => request('POST', path, body ?? {});
@@ -77,16 +176,169 @@ export const store = {
     let tz = '';
     try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { /* then the server keeps what it knows */ }
     this.me = await get('/me' + query({ tz }));
+    await this.queued();
     return this.me;
   },
   async login(user, password) {
     await post('/login', { user, password });
     return this.loadMe();
   },
+  // Signing out removes what this device kept. If something is still
+  // waiting to be sent, it says so first: Settings › Offline can remove it.
   async logout() {
+    if (net.queued) throw new ApiError(0, { error: 'offline.unsent' });
     await post('/logout');
+    await offline.signedOut();
+    lastSync = 0; // whoever signs in next gets their own
     this.me = null;
     window.dispatchEvent(new CustomEvent('gtd-auth'));
+  },
+
+  // ---- offline: what waits to be sent, and what is fetched ahead ----
+
+  // pending is what the lists draw as not yet sent: the actions marked done
+  // and the actions added while there was no connection.
+  pending: { done: new Set(), adds: [] },
+  async queued() {
+    const user = this.me?.user?.id;
+    const q = user ? await offline.queue(user) : [];
+    this.pending = {
+      done: new Set(q.filter((e) => e.kind === 'op' && e.op.type === 'transition').map((e) => e.op.item)),
+      adds: q.filter((e) => e.kind === 'op' && e.op.type === 'create').map((e) => ({ n: e.n, ...e.op.payload })),
+    };
+    setNet({ queued: q.length });
+    return q;
+  },
+  // flush sends what waited, in order, each exactly once: the server knows
+  // every one by its id. What the server refuses is taken off the queue and
+  // told to the user; without a connection, or without a session, the rest
+  // stays for the next try.
+  async flush() {
+    if (flushing || !this.me) return;
+    flushing = true;
+    let sent = 0;
+    try {
+      for (const e of await this.queued()) {
+        if (e.failed) continue; // refused before: it waits for the user (Settings › Offline)
+        try {
+          if (e.kind === 'capture') {
+            const form = new FormData();
+            form.append('text', e.text || '');
+            form.append('op', e.op);
+            for (const [k, v] of Object.entries(e.to || {})) form.append(k, v);
+            for (const f of e.files || []) form.append('file', f, f.name);
+            await request('POST', '/capture', form, true);
+          } else {
+            await post('/ops', { space: e.space, ops: [e.op] });
+          }
+          sent++;
+        } catch (err) {
+          if (err.status === 0 || err.status === 401) break; // later
+          if (e.kind === 'capture') {
+            // What was captured is never dropped: it stays, with the reason.
+            await offline.note({ ...e, failed: err.message });
+            window.dispatchEvent(new CustomEvent('gtd-refused', { detail: { title: e.title || '', reason: err.message, stays: true } }));
+            continue;
+          }
+          // Marking done what is done already is no failure.
+          let fine = false;
+          if (e.kind === 'op' && e.op.type === 'transition') {
+            try { fine = (await get('/items/' + encodeURIComponent(e.op.item))).state === 'done'; } catch { /* then it is told */ }
+          }
+          if (!fine) window.dispatchEvent(new CustomEvent('gtd-refused', { detail: { title: e.title || '', reason: err.message } }));
+        }
+        await offline.dequeue(e.n);
+      }
+    } finally {
+      flushing = false;
+      await this.queued();
+      if (sent) changed();
+    }
+  },
+  // sync fetches ahead what the server says belongs on this device, so that
+  // the lists and notes are there without having been opened. What is there
+  // at the same version is not fetched again.
+  async sync(force) {
+    const user = this.me?.user?.id;
+    if (!user || net.syncing || net.offline || (!force && Date.now() - lastSync < 15 * 60 * 1000)) return;
+    setNet({ syncing: true });
+    try {
+      const plan = await get('/offline');
+      const have = new Map((await offline.index(user)).map((r) => [r.path, r]));
+      let bytes = [...have.values()].reduce((n, r) => n + (r.size || 0), 0);
+      // What is behind the PIN is never here, also not from before it was.
+      for (const id of plan.never || []) {
+        await offline.forget(user, '/items/' + id);
+        await offline.forget(user, '/items/' + id + '/comments');
+      }
+      const wanted = new Set(['/me']);
+      let full = 0;
+      const todo = [];
+      for (const e of plan.entries) {
+        const key = keepKey(e.path);
+        if (!key) continue;
+        wanted.add(key);
+        if (!(e.v && have.get(key)?.v === e.v)) todo.push(e);
+      }
+      const next = async () => {
+        for (let e = todo.shift(); e; e = todo.shift()) {
+          if (bytes > MAX_KEPT) { full++; continue; }
+          try {
+            bytes += JSON.stringify(await request('GET', e.path, undefined, false, { v: e.v, quiet: true })).length;
+          } catch (err) {
+            if (err.status === 0) return; // the connection went: the rest another time
+          }
+          if (net.offline) return;
+        }
+      };
+      await Promise.all([next(), next(), next(), next()]);
+      // What is no longer part of the working set and was not looked at for
+      // two weeks leaves the device.
+      const old = Date.now() - 14 * 24 * 3600 * 1000;
+      for (const r of have.values()) if (!wanted.has(r.path) && r.at < old) await offline.forget(user, r.path);
+      if (!net.offline) {
+        lastSync = Date.now();
+        await offline.setMeta('sync', { at: lastSync, notes: plan.notes, actions: plan.actions, days: plan.days, max_notes: plan.max_notes, full });
+      }
+    } catch { /* no plan without a connection */ } finally {
+      setNet({ syncing: false });
+    }
+  },
+  // offlineInfo is what Settings shows: how much is on this device, since
+  // when, what the bound left out, and what waits to be sent.
+  async offlineInfo() {
+    const user = this.me?.user?.id;
+    const kept = user ? await offline.index(user) : [];
+    return {
+      count: kept.length, bytes: kept.reduce((n, r) => n + (r.size || 0), 0),
+      sync: await offline.meta('sync'),
+      queue: (await this.queued()).map((e) => ({ n: e.n, kind: e.kind === 'capture' ? 'capture' : e.op.type === 'create' ? 'add' : 'done', title: e.title, at: e.at, files: e.files?.length || 0, failed: e.failed || '' })),
+    };
+  },
+  // forgetDevice removes everything this device keeps, also what waits.
+  async forgetDevice() {
+    await offline.clear();
+    if (this.me) await offline.own(this.me.user.id);
+    lastSync = 0;
+    await this.queued();
+  },
+  // view is told by the app when another screen is shown: the age on the
+  // title bar is that of what is on screen.
+  view() { setNet({ asOf: 0, told: false }); },
+  // ping asks the server whether it is there again.
+  async ping() {
+    try { await this.loadMe(); } catch { /* not yet */ }
+  },
+  // sendNow tries again what the server refused before (a capture is never
+  // dropped by itself), and dropQueued takes one thing off the queue.
+  async sendNow() {
+    for (const e of await this.queued()) if (e.failed) await offline.note({ ...e, failed: '' });
+    await this.flush();
+  },
+  async dropQueued(n) {
+    await offline.dequeue(n);
+    await this.queued();
+    window.dispatchEvent(new CustomEvent('gtd-pending'));
   },
   async setMe(patch) {
     this.me = await put('/me', patch);
@@ -203,8 +455,21 @@ export const store = {
   aiStatus: () => get('/ai/status'),
 
   // Writes. Every change to an item is an op; the server validates it.
-  async ops(space, ops) {
-    const res = await post('/ops', { space, ops });
+  // Without a connection, what may wait (done, add) is queued and drawn as
+  // not yet sent; anything else says that it needs a connection.
+  async ops(space, ops, title) {
+    let res;
+    try {
+      res = await post('/ops', { space, ops });
+    } catch (e) {
+      if (e.status !== 0 || !this.me || !ops.every(mayWait)) throw e;
+      for (const op of ops) {
+        await offline.enqueue({ user: this.me.user.id, kind: 'op', space, op: { ...op, id: opID(), via: 'offline' }, title: title || op.payload?.title || '' });
+      }
+      await this.queued();
+      window.dispatchEvent(new CustomEvent('gtd-pending'));
+      return { ops: [], queued: true };
+    }
     changed(res);
     return res;
   },
@@ -220,7 +485,7 @@ export const store = {
   transition(item, state) {
     return this.ops(item.space, [{
       type: 'transition', item: item.id, base_rev: item.rev, changes: [{ field: 'state', new: state }],
-    }]);
+    }], item.title);
   },
   create(space, fields) {
     return this.ops(space, [{ type: 'create', payload: fields }]);
@@ -230,16 +495,28 @@ export const store = {
   },
   // to says where it belongs, if not simply here: { link } sends it on to a
   // linked server, { space } is what Clarify will propose.
+  // Without a connection the capture is kept on this device and sent later
+  // (OFFLINE.md §2), with its files if they are not too large.
   async capture(text, files, to = {}) {
     let res;
-    if (files && files.length) {
-      const form = new FormData();
-      form.append('text', text);
-      for (const [k, v] of Object.entries(to)) form.append(k, v);
-      for (const f of files) form.append('file', f, f.name);
-      res = await request('POST', '/capture', form, true);
-    } else {
-      res = await post('/capture', { text, ...to });
+    try {
+      if (files && files.length) {
+        const form = new FormData();
+        form.append('text', text);
+        for (const [k, v] of Object.entries(to)) form.append(k, v);
+        for (const f of files) form.append('file', f, f.name);
+        res = await request('POST', '/capture', form, true);
+      } else {
+        res = await post('/capture', { text, ...to });
+      }
+    } catch (e) {
+      if (e.status !== 0 || !this.me) throw e;
+      const list = [...(files || [])];
+      if (list.reduce((n, f) => n + f.size, 0) > MAX_FILES) throw new ApiError(0, { error: 'offline.files_big' });
+      const first = (text || '').split('\n')[0].trim();
+      await offline.enqueue({ user: this.me.user.id, kind: 'capture', op: 'off-' + opID(), text, to, files: list, title: first || list[0]?.name || '' });
+      await this.queued();
+      return { queued: true };
     }
     changed();
     return res;

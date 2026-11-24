@@ -89,6 +89,10 @@ device until you untick it.
 Do not sort, title or judge while capturing. A bad capture that exists beats a good
 one you were going to write later.
 
+**No connection?** Capture anyway. gtd says "Kept on this device", the title bar
+counts what waits to be sent, and it goes to your inbox once the server can be
+reached again, also if you closed the app in between.
+
 ### 2. Clarify, once or twice a day
 
 **Inbox → Process inbox.** You get one capture at a time, oldest first. The capture is
@@ -493,6 +497,32 @@ With a model set up, **Propose a structure** on a note asks it for headings and
 lists. You see the note as it is and the proposal side by side. gtd checks that every
 sentence is still there and nothing was added; a proposal that fails is discarded.
 **Use this structure** replaces the text; the original capture stays as it was.
+
+## Without a connection
+
+On a phone, add gtd to the home screen (the browser's menu offers it). The app then
+opens without a connection too, and the title bar says **Offline** and how old what
+you see is ("as of 14:02").
+
+- **Read**: your inbox, Engage, projects and plans, the notes list, the calendar,
+  people, and the pages of your open actions, your projects and your recent notes
+  (changed in the last 90 days, or belonging to an active project). A note you
+  opened while connected is there as well. An older one says "Not kept on this
+  device".
+- **Capture**, with photos and files. It waits on the device and is sent later.
+- **Done** on an action and **Add** on a project's plan. They show as "not sent
+  yet" until the server has them. If the server refuses one (someone dropped the
+  action meanwhile), gtd tells you once.
+- Everything else (editing, comments, Clarify, the review, search, AI) says that it
+  needs a connection.
+
+Confidential notes and anything marked "No sharing" are never stored on a device:
+without a connection you see their titles, not their text.
+
+**Settings › Offline** shows how much this device holds and what is waiting, and has
+**Refresh now** and **Remove offline data from this device**. Signing out removes it
+as well; if something is still waiting to be sent, gtd asks you to send or remove it
+first.
 
 ## Settings
 

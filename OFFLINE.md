@@ -1,114 +1,180 @@
-# OFFLINE.md — PWA offline (capture first)
+# OFFLINE.md — the app without a connection
 
-Rewritten 2026-11-19 (D-23, Q-7). The earlier design ("level 2": a synced copy of
-pinned spaces, every change possible offline, three-way merge, a conflict resolver)
-is dropped. The owner: "I do want to take offline notes (in IN) and be able to
-retrieve my shopping list (and also add to it) on the go. I don't need all the
-planning features while offline."
+Rewritten 2026-11-19 (D-23, Q-7): capture first, lists as last seen, done and add.
+Built and widened 2026-11-23, after the owner's direction to replace Obsidian for
+his documents ("YES, gogogo" to: search first, then offline reading): the phone also
+holds the pages of the user's working set, so that notes can be **read** on the go.
+This file describes what exists. Where it differs from the text of 2026-11-19, the
+difference is recorded in DECISIONS.md › "Offline".
 
-Goal: on the go, without a connection, with the phone:
+Without a connection, on any device the app was opened on while signed in:
 
-1. **Capture** anything into the inbox: a line, a long note, photos, files.
-2. **See your lists** as they were when the phone last had a connection: next
-   actions (also per place, such as errands), Today, waiting for, the inbox, the
-   projects and each project's plan.
-3. **Tick off** an action, and **add** an action to the list you are looking at.
+1. **The app opens.** Every screen's code, style and texts are on the device.
+2. **Read** the working set as it was when the device last reached the server: the
+   inbox, Engage with its tabs and places, the projects and their plans, the notes
+   list, the calendar and Today, people, and the pages and threads of the items in
+   the working set. The title bar says "Offline · as of 14:02".
+3. **Capture** anything into the inbox: a line, a long note, photos, files.
+4. **Tick off** an action, and **add** an action to a project's plan.
 
-Everything else waits until you are online: Clarify, planning, editing notes and
-fields, comments, the weekly review, search. Those screens say so offline.
+Everything else needs a connection and says so: Clarify, planning, editing titles,
+texts and fields, comments, the weekly review, search, AI, calendars' refresh,
+hand-over, settings.
 
-No local server, no install beyond the PWA, and no GTD rules in the client.
+No local server, no install beyond the PWA, and no GTD rules in the client: the
+server decides what the working set is, the client fetches and shows it.
 
-## 1. What the phone keeps
-- **The app itself** (service worker, §5).
-- **The last answer to every list request**, in IndexedDB, keyed by request: the
-  client asks the server as always, keeps each successful answer, and shows the kept
-  one when the server cannot be reached. A kept answer is shown with its age ("as of
-  14:05").
-- So that the lists are there without having been opened: after the app starts, and
-  when the connection comes back, the client fetches in the background the inbox,
-  Engage (unfiltered, each tab, and once per context the user has), the projects, and
-  the plan of every open project.
-- **The queue** (§2, §3) of things done offline.
-- Items are not kept one by one, and attachments are not kept. An item page that was
-  opened online can be read offline like any other kept answer.
+## 1. What the device keeps
 
-The kept answers and the queue belong to the signed-in user. Signing out deletes
-both. (A queue that is not empty asks first.)
+- **The app**: the service worker's cache (§5).
+- **Kept answers** (IndexedDB `gtd-offline`, store `kept`): the last answer to a
+  read request, by user and request, with the time it was fetched. Only these
+  requests are kept: `/me`, `/inbox`, `/engage` (any tab and filter), `/projects`,
+  `/plan/{id}`, `/items/{id}`, `/items/{id}/comments`, `/notes` (not when narrowed by
+  words or by similarity), `/areas`, `/day`, `/weeks`, `/people`, `/people/{name}`,
+  `/agents`. Item pages carry the server-rendered `body_html`, so a note reads
+  offline as it does online. Anything else (search, settings, tokens, the map, AI)
+  is asked anew each time and is not there offline.
+- **Fetched ahead.** After the app starts, after signing in, when the connection
+  returns (at most every 15 minutes by itself) and on "Refresh now", the client asks
+  `GET /api/v1/offline` and fetches what it names, four requests at a time:
+  - the lists: inbox, Engage unfiltered, its tabs Today, Waiting for and Due and
+    targets, Engage once per place that has a next action, projects, the plan of
+    every active project, notes, areas, Today, the calendar weeks, people (the pages
+    of the first 30 by name), agents;
+  - the page and thread of: every capture in the inbox; every active or someday
+    project; the user's open actions (next, waiting, planned), the 400 changed most
+    recently; and the notes that are not archived and were changed in the last 90
+    days or belong to an active project, the 300 changed most recently.
+  Each item entry has a version (revision and number of comments): what the device
+  already has at that version is not fetched again. Lists have none and are always
+  fetched.
+- **Opened by hand.** Any kept kind of request the user makes online is kept too:
+  an old note opened once can be read offline until it leaves the device.
+- **Bounds.** 300 notes, 400 actions, 30 people (server side, `web/offline.go`). One
+  answer over 2 MB is not kept. Fetching ahead stops when the kept answers reach
+  40 MB. What is no longer in the working set and was not fetched for 14 days is
+  removed at the next fetch. A request that is not on the device says "Not kept on
+  this device".
+- **Never kept: what is behind the PIN.** The page and the thread of a confidential
+  note and of anything "No sharing" (`core.Locked`) are answered with the header
+  `X-Gtd-Keep: no`, whether or not the session has unlocked them; the client does
+  not keep such an answer and removes a copy from before. The plan leaves these
+  items out and names them (`never`), so that a copy kept before an item was locked
+  goes at the next fetch. Their titles appear in lists, as they do online.
+  Attachments are not kept either: no file is ever fetched ahead.
+  Restricted items that are not locked (cloud AI only, local AI only, no AI) are
+  kept: those tiers are about what may go to a model or another server, not about
+  the owner's own device.
+- **Privacy.** The Privacy switch works offline as online: it is the device's own
+  setting, and the kept rows carry the server's `veil` flag.
+- **The queue** (store `queue`, §2 and §3), and who is signed in (store `meta`).
+- **Whose it is.** Kept answers are stored per user and are removed when the user
+  signs out, when the server answers that the session is gone (expired, or the user
+  deactivated: the next contact), when another user signs in on the same browser,
+  and on "Remove offline data from this device". Signing out with something still
+  in the queue is refused with a message; Settings › Offline can send or remove it.
+- **Settings › Offline** shows the number and size of the kept answers, the time of
+  the last fetch, how many notes and actions the bound left out, what the browser
+  counts for the app in all, and the queue; with "Send now", "Refresh now" and
+  "Remove offline data from this device".
 
 ## 2. Offline capture
-The capture box works without a connection and without anything kept. Text, photos
-and files go into the queue (files as Blobs in IndexedDB). When the connection is
-back, each is sent as an ordinary capture (`POST /capture`, multipart), in order,
-with a client-generated op ID so that a retry cannot create it twice. The
-navigation shows how many are waiting ("3 queued").
 
-The same queue takes what the phone shares into gtd (§6).
+The capture page, quick capture (Ctrl+N) and the share target work without a
+connection. A capture goes into the queue with its text, its destination (here, a
+space, a linked server) and its files as Blobs; the files of one capture may be
+20 MB together, more is refused with that reason and nothing is queued. The title bar counts
+("2 waiting to be sent"), Settings › Offline lists them.
 
-## 3. Offline ticks and additions
-On a kept list, offline:
+Sending: as ordinary `POST /capture` multipart, in order, each with a client-made
+`op` id, so that a capture sent twice arrives once (`CaptureOnce`). Tried at app
+start, when the server answers again, on the browser's `online` event, when the app
+comes to the front, and every 60 s while something waits.
 
-- **Done** on an action queues a transition op (`state: done`).
-- **Add** (one line, on Engage and on a project's plan) queues a create op for an
-  action: on a plan with that project, on Engage with the context that is selected
-  when exactly one is. Nothing else can be set offline.
+- No answer, or the session is gone: it stays. After signing in again the app says
+  that things from before are still there, and sends them.
+- Refused by the server for another reason (a file too large for it, a destination
+  that no longer exists): it stays in the queue marked "refused", with the reason,
+  and is not retried by itself. A capture is never dropped except by the user
+  ("Remove" in Settings › Offline).
 
-Each queued op has a **client-generated op ID**, `via: offline`, and for a transition
-the `base_rev` and old state of the kept item. The kept list is not rewritten: the
-client draws queued ticks as done-pending and queued additions as pending rows at the
-end of the list they were added to. It computes nothing else: what completing an
-action unblocks, where a new action sorts, all of that arrives with the next answer
-from the server.
+## 3. Offline done and add
 
-On reconnect the queue is sent in order, one op per request (`POST /ops`). The
-server deduplicates by op ID (`opid/` index), so sending twice is harmless. For each:
+- **Done** on a list queues a transition op (`state: done`, with `base_rev`).
+- **Add** on a project's plan queues a create op for an action in that project.
 
-- **Applied:** removed from the queue.
-- **Rejected** (the action was changed or completed by someone else meanwhile, or no
-  longer exists): removed from the queue and shown once: "Your offline change to
-  <title> was not applied: <reason>". A completion of an action that is already done
-  is not an error.
-- **No connection after all:** it stays, and sending stops until the next try.
+Each has a client-made op id and `via: offline`. The kept list is not rewritten: a
+queued tick is drawn struck through with "done, not sent yet", an addition as a
+pending row at the end of its project. Sent one op per request to `POST /ops`; the
+server knows ops by id (`opid/`), so sending twice applies once.
 
-Sending is tried when the app starts, on `online`, and every 60 s while the app is
-open and the queue is not empty.
+- Applied: removed from the queue, the lists are fetched again.
+- Refused: removed, and told once: "Your offline change to <title> was not
+  applied: <reason>". Completing what is done already is not told.
+- No answer: it stays.
+
+There is no "Add" on Engage (the screen has no add field), so adding to a place's
+list offline is not built.
 
 ## 4. What is not offline
-No offline editing of titles, bodies or fields; no comments; no Clarify; no defer;
-no merge and no conflict view. `conflict` (SPEC §3) and the three-way text merge
-(STORAGE §5) are not needed for offline any more.
 
-## 5. Service worker
-Hand-written (`web/ui/sw.js`), scope `/gtd/`. It caches the app: the shell HTML, the
-vendored Lit bundle, the JS modules, the CSS file, the i18n catalogs, the manifest
-and the icons, under a cache name that carries the server's build version; an old
-cache is deleted when a new version is active. Shell and files: network first,
-cache when the network fails, and every UI route falls back to the cached shell.
-The service worker does not cache API data: components read through `store.js`,
-which asks the API and falls back to what it kept (§1). One data layer.
+Editing titles, bodies or fields; comments; Clarify; defer; moving; the review;
+search; everything AI. Offline these controls answer "This needs a connection.
+Nothing was changed". No merge view exists and none is needed: nothing edits text
+offline.
+
+## 5. Service worker and versions
+
+`web/ui/sw.js`, hand-written, scope `/gtd/`.
+
+- **The build.** The server names the set of embedded UI files by a hash of their
+  paths and contents. The shell it serves asks for its scripts, styles and the Lit
+  bundle under `ui/<build>/…`; the modules load each other and the text catalogs
+  relative to themselves, so everything a page runs is of one build. Under that path
+  a file is served as immutable; a path of another build is 404.
+- **The worker** is served with the build and the list of files written into it,
+  so its text changes with every build. On install it fetches the shell (and checks
+  that it is of its own build) and every file into the cache `gtd-<build>`, all or
+  nothing; on activate it deletes the other `gtd-` caches and takes over.
+- **Requests.** A file of the worker's own build: from the cache. The shell (every
+  UI route): from the network, and from the cache when there is no answer (or a
+  gateway answers 502 to 504). Other `ui/` paths (manifest, icons, a file of another
+  build): network, then this build's copy. `/api/` is never touched or cached.
+- **Updating.** A new server is picked up at the next load with a connection: the
+  shell comes from the network and names the new build, so every module of that
+  page is the new one, also while the old worker still controls it. The new worker
+  installs in the background. Without a connection the old shell and the old files
+  are served together. A page that stays open keeps the modules it loaded. At no
+  point does a page get files of two builds.
+- The worker does not keep API answers. Those are in IndexedDB, written and read
+  by `store.js` only.
 
 ## 6. Getting things in from other apps
-- **Share target** (installed PWA, Android): text, a URL and files shared to gtd are
-  posted to `/gtd/share`. The service worker takes that request, puts it into the
-  capture queue (§2) and opens the app, online or offline.
-- **Bookmarklet:** opens `/gtd/capture?title=…&url=…&text=…` in a small window with
-  the capture box filled in.
-- **`POST /gtd/api/v1/capture` with a token** of scope `capture` (COLLAB §6): for an
-  Apple Shortcut and scripts. Such a token can do nothing else.
 
-## 7. Acceptance (automated in a browser where possible)
-1. Offline, with the app opened once before: capture two things (one with a photo).
-   Online again: both are in the inbox exactly once, the photo attached.
-2. Offline: the Engage list for one context and a project's plan show what they showed
-   online, marked with their age.
-3. Offline: complete two actions and add one to the context list and one to a plan.
-   Online again: all four applied exactly once; an action that was blocked by a
-   completed one is next (the server's rule).
-4. The queue sent twice (simulated retry) creates nothing twice.
-5. Offline completion of an action that was dropped online meanwhile: reported as not
-   applied, the queue is empty afterwards, nothing else is lost.
-6. A reload while offline shows the app, not the browser's error page.
-7. A token of scope `capture` can capture and can read nothing.
-8. Sharing text and a file to the installed app creates a capture with the attachment
-   (verified on a real Android phone by the owner; in the browser the share request is
-   simulated).
+- **Share target** (Android): the manifest declares it; the worker takes
+  `POST /gtd/share`. With a connection the server captures as always; without one
+  the worker puts the shared title, text, address and files into the queue and
+  opens the inbox.
+- **Bookmarklet**, **token capture** (`POST /capture` with a capture token): online.
+
+## 7. Acceptance
+
+Automated: `web/offline_test.go` (the plan, its bounds and versions, what is never
+in it, tokens, another user, a deactivated user; the build and the worker; ops and
+captures sent twice), and a scripted headless Chrome run against a throwaway
+server (recorded in DECISIONS.md › "Offline"):
+
+1. Offline, capture three things, one with a photo → each in the inbox exactly once.
+2. Engage, a plan, the notes list and a note show offline what they showed, with age.
+3. Offline, complete an action and add one to a plan → both applied exactly once.
+4. The queue sent twice creates nothing twice.
+5. Completing offline what was dropped meanwhile → told as not applied, queue empty.
+6. Reload offline shows the app; so does a reload after the server was upgraded.
+7. A locked item is in no kept answer and no cache, also after it was opened unlocked.
+8. Sign-out, a lost session and another user leave nothing of the first user's lists.
+9. Share target: simulated in the browser (the form the manifest declares).
+
+Not verified: a real phone, iOS Safari (which limits service workers and may evict
+storage of an app not used for some weeks), storage eviction under pressure, the
+Android share sheet itself.

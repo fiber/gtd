@@ -120,8 +120,8 @@ class Engage extends View {
 
   async done(b) {
     await this.run(async () => {
-      await store.transition(b, 'done');
-      toast(t('engage.done_toast'));
+      const res = await store.transition(b, 'done');
+      toast(t(res.queued ? 'offline.done_kept' : 'engage.done_toast'));
     });
   }
 

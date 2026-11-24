@@ -5,7 +5,8 @@ let fallback = {};
 let locale = 'en';
 
 export async function loadLanguage(lang) {
-  const load = async (l) => (await fetch(`ui/i18n/${l}.json`)).json();
+  // Beside this module, so that the texts are of the same build as the code.
+  const load = async (l) => (await fetch(new URL(`./i18n/${l}.json`, import.meta.url))).json();
   fallback = await load('en');
   catalog = lang === 'en' ? fallback : await load(lang);
   locale = lang;

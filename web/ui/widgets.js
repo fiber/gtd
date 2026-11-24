@@ -2,7 +2,7 @@
 // date field and the toast. Presentation only.
 import { LitElement, html, svg, nothing } from 'lit';
 import { t, label, fmtDate, fmtTime, fmtAgo, fmtDay } from './i18n.js';
-import { store, BASE } from './store.js';
+import { store, net, BASE } from './store.js';
 
 export { html, nothing };
 
@@ -65,6 +65,8 @@ export class View extends LitElement {
     const kept = history.state?.view;
     if (keep && kept) for (const k of keep) if (k in kept) this[k] = kept[k];
     this._changed = () => this.reload?.();
+    this._pending = () => this.requestUpdate(); // something done offline waits to be sent
+    window.addEventListener('gtd-pending', this._pending);
     this._veil = () => this.requestUpdate(); // the Privacy switch: what is veiled changes its face
     window.addEventListener('gtd-privacy', this._veil);
     this._leave = () => {
@@ -78,6 +80,7 @@ export class View extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     window.removeEventListener('gtd-changed', this._changed);
+    window.removeEventListener('gtd-pending', this._pending);
     window.removeEventListener('gtd-privacy', this._veil);
     window.removeEventListener('gtd-leave', this._leave);
   }
@@ -86,7 +89,12 @@ export class View extends LitElement {
     try {
       return await action();
     } catch (e) {
-      toast(t(e.message) + (e.what ? ` [${e.what}]` : ''), true); // what: the request that got no answer
+      // Without a connection a screen may ask for several things that are
+      // not on this device: it says so once, not once for each.
+      const missing = e.message === 'net.not_kept' || e.message === 'net.not_offline';
+      if (missing && net.told) return undefined;
+      if (missing) net.told = true;
+      toast(t(e.message) + (e.what && !missing ? ` [${e.what}]` : ''), true); // what: the request that got no answer
       return undefined;
     }
   }
@@ -200,11 +208,11 @@ export function ages(b) {
 // row is an item in a list. It links to the item's page.
 export function row(b, opts = {}) {
   return html`
-    <div class="row kind-${b.kind}" data-id=${b.id} tabindex="0">
+    <div class="row kind-${b.kind} ${store.pending.done.has(b.id) ? 'done-pending' : ''}" data-id=${b.id} tabindex="0">
       <span class="mark" data-kind=${b.kind} data-state=${b.state}></span>
       <a class="row-main" href=${rel(opts.href || '/i/' + b.id)}>
         <span class="title">${shown(b)}</span>
-        <span class="meta">${meta(b, opts)}${opts.ages ? ages(b) : nothing}</span>
+        <span class="meta">${store.pending.done.has(b.id) ? html`<span class="chip unsent">${t('offline.done_unsent')}</span>` : nothing}${meta(b, opts)}${opts.ages ? ages(b) : nothing}</span>
       </a>
       ${opts.actions ? html`<span class="row-actions">${opts.actions}</span>` : nothing}
     </div>`;

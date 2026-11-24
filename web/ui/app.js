@@ -2,7 +2,7 @@
 // and the "next action?" prompt. The server returns the same shell for every
 // UI route.
 import { LitElement, html, nothing } from 'lit';
-import { store } from './store.js';
+import { store, net } from './store.js';
 import { loadLanguage, t } from './i18n.js';
 import { go, toast, icon, rel, appPath, privacy } from './widgets.js';
 import { BASE } from './store.js';
@@ -20,6 +20,7 @@ import './ask.js';
 import './notestruct.js';
 import './agents.js';
 import './calendar.js';
+import './offlineui.js';
 import { newNote } from './notes.js';
 
 // The order follows use, not the method's five steps. Every day: collect,
@@ -65,17 +66,28 @@ class App extends LitElement {
     window.addEventListener('gtd-toast', (e) => this.showToast(e.detail));
     document.addEventListener('click', (e) => this.onClick(e));
     document.addEventListener('keydown', (e) => this.onKey(e));
+    // Offline (OFFLINE.md): the title bar says when there is no connection
+    // and how much waits to be sent; when the server is back, what waited is
+    // sent and the lists are fetched again.
+    window.addEventListener('gtd-net', () => this.requestUpdate());
+    window.addEventListener('gtd-back', () => this.catchUp());
+    window.addEventListener('online', () => store.ping());
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && store.me && net.offline) store.ping(); });
+    window.addEventListener('gtd-refused', (e) => toast(t(e.detail.stays ? 'offline.refused_kept' : 'offline.refused', { title: e.detail.title, reason: t(e.detail.reason) }), true));
+    setInterval(() => { if (store.me && (net.offline || net.queued)) store.ping().then(() => store.flush()); }, 60000);
     try {
       await store.loadMe();
     } catch { /* not logged in */ }
     await loadLanguage(store.me ? store.me.lang : (navigator.language || 'en').startsWith('de') ? 'de' : 'en');
     this.ready = true;
     if (store.me) this.count();
+    if (store.me && !net.offline) this.catchUp(true);
     // Arriving from the phone's share sheet: say what became of it.
     const shared = new URLSearchParams(location.search).get('shared');
     if (shared) {
       history.replaceState(history.state, '', location.pathname);
-      toast(t(shared === '1' ? 'share.done' : 'share.failed'), shared !== '1');
+      if (shared === 'queued') toast(t('offline.captured'));
+      else toast(t(shared === '1' ? 'share.done' : 'share.failed'), shared !== '1');
     }
   }
 
@@ -128,9 +140,9 @@ class App extends LitElement {
     if (!q || q.busy || !q.text.trim()) return;
     q.busy = true;
     try {
-      await store.capture(q.text);
+      const made = await store.capture(q.text);
       this.closeQuick();
-      toast(t('capture.done'));
+      toast(t(made.queued ? 'offline.captured' : 'capture.done'));
     } catch (e) {
       q.busy = false;
       toast(t(e.message), true);
@@ -223,6 +235,34 @@ class App extends LitElement {
     await loadLanguage(store.me.lang);
     this.count();
     this.requestUpdate();
+    // What was captured before the session ended is still here: say so, and send it.
+    if (net.queued) toast(t('offline.sending', { n: net.queued }));
+    this.catchUp(true);
+  }
+
+  // catchUp sends what waited and fetches what belongs on this device. first:
+  // at app start and after signing in, where the screen has just loaded.
+  async catchUp(first) {
+    await store.flush();
+    if (!first) window.dispatchEvent(new CustomEvent('gtd-changed', { detail: {} })); // the screen shows what is now
+    store.sync(!first);
+  }
+
+  willUpdate(changed) {
+    if (changed.has('path') && changed.get('path') !== undefined) store.view(); // the age shown is that of this screen
+  }
+
+  // netBar is the quiet line that says that there is no connection, how old
+  // what is shown is, and how much waits to be sent.
+  netBar() {
+    if (!net.offline && !net.queued) return nothing;
+    const at = net.asOf ? new Date(net.asOf) : null;
+    const today = at && at.toDateString() === new Date().toDateString();
+    const time = at ? (today ? '' : at.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ' ') + at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '';
+    return html`<a class="netbar ${net.offline ? 'off' : ''}" href="settings" role="status">
+      ${net.offline ? html`<span class="net-off">${t('offline.bar')}</span>` : nothing}
+      ${net.offline && at ? html`<span>${t('offline.as_of', { time })}</span>` : nothing}
+      ${net.queued ? html`<span class="net-queue">${t(net.queued === 1 ? 'offline.waiting_one' : 'offline.waiting', { n: net.queued })}</span>` : nothing}</a>`;
   }
 
   view() {
@@ -306,7 +346,7 @@ class App extends LitElement {
       ${this.menu ? html`<div class="scrim" @click=${() => { this.menu = false; }}></div>` : nothing}
       ${(store.me.review?.due || store.me.review?.started) && this.path !== '/review' ? html`
         <a class="banner" href="review">${t(store.me.review.started ? 'review.banner_continue' : 'review.banner')}</a>` : nothing}
-      <main>${this.view()}</main>
+      <main>${this.netBar()}${this.view()}</main>
       ${this.toastMsg ? html`<div class="toast ${this.toastMsg.isError ? 'error' : ''}" role="status">${this.toastMsg.message}
         ${this.toastMsg.action ? html`<button @click=${() => this.toastAction()}>${this.toastMsg.action.label}</button>` : nothing}</div>` : nothing}
       ${this.quick ? html`
