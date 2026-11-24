@@ -431,6 +431,7 @@
  "item.handed_over": "An {name} übergeben. Es wartet jetzt darauf.",
  "item.in_trash": "Das liegt im Papierkorb und erscheint in keiner Liste.",
  "item.links_to": "Verweist auf",
+ "item.open_project": "Das Projekt {title} öffnen",
  "item.original": "Ursprünglich erfasst",
  "item.prepare_for": "Vorbereiten: {title}",
  "item.redacted": "Vertraulich [GESCHWÄRZT]",

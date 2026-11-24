@@ -64,6 +64,17 @@ class Note extends View {
     return res;
   }
 
+  // The way up: the project an action or note is in, or the project a
+  // project is part of, as a chip that opens its plan.
+  upLink() {
+    const it = this.item;
+    const id = it.kind === 'project' ? it.parent : it.project;
+    const up = id && (it.options?.projects || []).find((x) => x.id === id);
+    const title = up?.title || (it.kind === 'project' ? '' : it.project_title);
+    if (!title) return nothing;
+    return html`<a class="chip project" href=${'p/' + id} title=${t('item.open_project', { title })}>${title}</a>`;
+  }
+
   // Where Back goes when the page was opened directly.
   home() {
     const it = this.item;
@@ -673,6 +684,7 @@ class Note extends View {
             <span class="chip">${t('kind.' + it.kind)}</span>${it.state === 'waiting' && it.waiting_on
               ? html`<a class="chip state s-waiting" href=${'people/' + encodeURIComponent(it.waiting_on)} title=${t('people.open', { name: it.waiting_on })}>${t('item.waiting_for', { name: it.waiting_on })}</a>` : stateChip(it.state)}
             <span class="chip">${it.space_name}</span>
+            ${this.upLink()}
             ${it.confidential ? html`<span class="chip confidential">${t('note.confidential')}</span>` : nothing}
             ${it.restriction.tier ? html`<span class="chip tier t-${it.restriction.tier}" title=${it.restriction.reason || ''}>${it.restriction.label}</span>` : nothing}
             ${it.pin ? html`<button class="link" @click=${() => this.lock()}>${t('note.lock_now')}</button>` : nothing}
