@@ -355,9 +355,18 @@ Drag applies the same validated ops. It's an overview and quick-fix tool; the pr
 runs in the wizards.
 
 ### 5.9 Search
-One box: exact token search over title, body, fields and extracted PDF text
-(in-memory scan), then semantic hits (embedding). Restricted to the user's spaces,
-deduplicated, exact hits first. `gtd grep` does the same on the CLI.
+One box, one list, while typing. Hits by words (in-memory scan over title, body,
+fields and extracted PDF text) come at once; hits by meaning (embedding) are blended
+in when they arrive, and the list never waits for them. Ranking (`web/find`, pure):
+reciprocal-rank fusion of the two lists; a title that is, or contains, what was typed
+comes first; a hit that has none of the words is kept only among the first twenty of
+its kind and within 0.15 of the best score by meaning, and is marked "close in
+meaning". A hit shows the passage that matched, with the words marked, and opens the
+item at that passage. A series of appointments is one hit. At most 100 hits are
+listed, with the total. In a note, selecting text offers "Find similar": the passages
+of other notes closest to the selection, each with Link. The Notes list is paged
+(50, "Show more"). Restricted to the user's spaces; what is locked or veiled shows
+no passage. `gtd grep` searches by words on the CLI.
 
 ## 6. Rules (`core/`)
 

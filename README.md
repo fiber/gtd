@@ -179,6 +179,23 @@ before a note was marked stay in its history. Keep passwords and the like in a
 password manager. Each user has their own PIN; in a shared space a confidential
 note opens for every member with theirs.
 
+### Search
+
+Search looks by words and by meaning at once, while you type. What contains the
+words is there immediately; what says the same in other words follows a moment later
+and is marked "close in meaning". A title that is what you typed comes first. Each
+hit shows the passage that matched and opens the note there, also in a long note.
+In a note, select a few sentences and choose **Find similar** to see the passages of
+other notes that say something close, each with **Link**. The Notes page lists 50
+notes at a time (**Show more**).
+
+The first start after an upgrade from before 0.21 builds the index again by itself
+(long notes are now indexed up to 180,000 characters, before it was 24,000). Until it
+is done, search finds by words and says that the index is being built.
+How close "close" is depends on the embedding model: `similarity.search_threshold`
+(default 0.30) is the floor for search and Find similar, `suggest_threshold`
+(default 0.60) the one for what gtd suggests unasked.
+
 ### Structure for notes
 
 Four things on the Notes page and on a note help with a large pile of notes, none of

@@ -698,7 +698,8 @@ func (s *Service) Passage(it *core.Item, n int) string {
 
 // Like embeds a text of the user's (a selection in a note) as a document
 // and returns the items with the nearest passages. The excluded item is the
-// one the text was taken from.
+// one the text was taken from. The floor is the one of a search, not the
+// one of an unasked suggestion: the user asked.
 func (s *Service) Like(ctx context.Context, v *store.View, text string, k int, excludeSpace, excludeID string) Result {
 	if s == nil {
 		return Result{State: StateOff, Hits: []Hit{}}
@@ -714,7 +715,7 @@ func (s *Service) Like(ctx context.Context, v *store.View, text string, k int, e
 	}
 	res := s.similar(v, vecs[0], k, key{excludeSpace, excludeID}, nil, true)
 	for i, h := range res.Hits {
-		if h.Score < s.SuggestThreshold {
+		if h.Score < s.SearchThreshold {
 			res.Hits = res.Hits[:i]
 			break
 		}
@@ -735,8 +736,9 @@ func (s *Service) Search(ctx context.Context, v *store.View, query string, k int
 	vecs, err := s.emb.Embed(ctx, []string{query}, Query)
 	if err != nil || len(vecs) != 1 {
 		// A model that is busy embedding the notes does not answer in time
-		// either: that is "building", not "offline".
-		if st := s.Status(); st.State == StateBuilding || st.Queued > 0 {
+		// either: that is "building", not "offline". An embedder known to be
+		// down is offline, whatever waits in the queue.
+		if st := s.Status(); st.State != StateOffline && (st.State == StateBuilding || st.Queued > 0) {
 			return Result{State: StateBuilding, Hits: []Hit{}}
 		}
 		return Result{State: StateOffline, Hits: []Hit{}}
