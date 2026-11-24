@@ -63,13 +63,18 @@ though collaboration features arrive in M6. Goal: Sven can use the tool daily
   clock).
 
 ## M3 — PWA and offline (OFFLINE.md)
-**Deferred by the owner (2026-11-19), not built.** Other milestones come first.
-- Manifest, share target (text, URL, files), service worker, offline capture queue,
-  lists kept as last seen, offline done and add with a queue that is sent on
-  reconnect. Bookmarklet. `POST /capture` with a token (plus README steps for an Apple
-  Shortcut).
-- **Accept:** OFFLINE.md §7 scenarios. Share a PDF from the Android Files app → it
-  arrives as a capture with the attachment.
+Deferred by the owner on 2026-11-19; **built on 2026-11-23** after his direction to
+read documents on the go (DECISIONS › "Offline"), wider than first planned.
+- Built: manifest and share target; the service worker with one cache per build;
+  kept answers of the lists and of the working set's item pages, with age, bounds
+  and Settings › Offline; nothing behind the PIN on a device; offline capture queue
+  with files; offline done, and add on a plan; `POST /capture` with a token.
+- Not built: add on Engage offline (the screen has no add field), the bookmarklet,
+  word search over what the device keeps, keeping attachments.
+- **Accept:** OFFLINE.md §7 scenarios, automated in `web/offline_test.go` and a
+  scripted browser run. Open: on a real phone, share a PDF from the Android Files
+  app with and without a connection → it arrives as a capture with the attachment;
+  the same checks in iOS Safari.
 
 ## M4 — Embeddings and similarity
 - Q-2 and Q-3 are answered (DECISIONS): in-process `fiber/ai` on both servers, its

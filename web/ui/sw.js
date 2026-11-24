@@ -72,8 +72,12 @@ self.addEventListener('fetch', (e) => {
   }
   if (req.mode === 'navigate') {
     // Every page of the app is the same shell. Fresh when there is a
-    // connection; this build's when there is none.
-    e.respondWith(fetch(req).catch(() => kept(SHELL).then((hit) => hit || Response.error())));
+    // connection; this build's when there is none, or when a gateway in
+    // front answers that it cannot reach the server (502 to 504).
+    e.respondWith(fetch(req).then(
+      (res) => (res.status >= 502 && res.status <= 504 ? kept(SHELL).then((hit) => hit || res) : res),
+      () => kept(SHELL).then((hit) => hit || Response.error()),
+    ));
   }
 });
 

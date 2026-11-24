@@ -10,7 +10,7 @@ The agent brief for a self-hosted, multi-user GTD tool:
 - AI suggestions (local or, at home, a cloud model) and `@ai` in item threads
 - shared spaces with mentions and delegation
 - service users and MCP
-- PWA with offline operation queue
+- PWA that opens, reads the working set and captures without a connection
 - Pebble v2 storage with lossless export and snapshots
 
 To use the tool, read `web/TUTORIAL.md` (the app shows it under Help). To build it, start with `CLAUDE.md`. Answer the open questions in `DECISIONS.md` (Q-1 to Q-5)
@@ -24,7 +24,7 @@ when the milestone that needs them comes up. The agent is instructed to ask.
 | STORAGE.md | Daemon/CLI, Pebble keyspace, ops, index, blobs, SSH-key auth, export, snapshots |
 | COLLAB.md | Spaces, threads, notifications, delegation, service users, scopes, MCP |
 | AI_CONTRACT.md | Embedding backends, similarity uses, clustering, AI tasks and schemas |
-| OFFLINE.md | PWA pinned spaces, sync protocol, offline ops, conflicts |
+| OFFLINE.md | The app without a connection: what a device keeps, the queue, the service worker |
 | IMPORT.md | Obsidian importer |
 | MILESTONES.md | M0–M9 with acceptance criteria |
 | NON_GOALS.md | Binding exclusions |
@@ -119,7 +119,49 @@ gtd snapshot create && gtd snapshot verify
 gtd export /backup/gtd-$(date +%F)      # a full, lossless export; `gtd import -restore` reads it
 ```
 
-To upgrade, replace the binary and restart the service.
+To upgrade, replace the binary and restart the service. Browsers and installed
+apps pick the new version up at their next load with a connection; a device that is
+offline keeps running the version it has, whole (OFFLINE.md §5).
+
+### On a phone, and without a connection
+
+**Installing.** Open gtd in the phone's browser and sign in. Android (Chrome): menu ›
+"Add to home screen" or "Install app"; gtd then also appears in the share sheet of
+other apps. iPhone (Safari): Share › "Add to Home Screen". The app needs `https`
+(or `localhost`): browsers allow a service worker nowhere else.
+
+**What works without a connection**, on any device where you opened gtd while
+signed in:
+
+- the app opens, and the title bar says "Offline · as of 14:02";
+- reading: inbox, Engage with its tabs and places, projects and plans, the notes
+  list, calendar and Today as last fetched, people, and the pages and threads of
+  your inbox, your open actions (up to 400), your projects, and the notes you
+  changed in the last 90 days or that belong to an active project (up to 300).
+  Anything else you opened while connected is there too;
+- capturing, also with photos and files (up to 20 MB per capture), from the capture
+  page, quick capture and the share sheet. The title bar counts what waits
+  ("2 waiting to be sent"); it is sent once when the server is reachable again,
+  also after the app was closed, and after signing in again if the session ended;
+- marking an action done, and adding an action to a project's plan.
+
+**What does not:** editing, comments, Clarify, the review, search, AI, files and
+images in notes, and older notes you never opened ("Not kept on this device").
+These say that they need a connection, and nothing is changed.
+
+**What is never on a device:** the text, thread and files of anything behind the
+PIN (confidential notes, everything "No sharing"). Their titles appear in lists as
+they do online.
+
+**Removing it.** Settings › Offline shows how much the device holds and what waits,
+with "Refresh now" and "Remove offline data from this device". Signing out removes
+it too, and so does the server at the next contact once a session has ended or a
+user was deactivated. Until that contact a lost phone shows what it kept: the
+phone's own lock is the protection. Nothing of one user is shown to another who
+signs in on the same browser.
+
+Not tried on a real phone yet. iOS may clear the stored data of a web app that was
+not used for some weeks; the app then fetches it again when opened with a connection.
 
 ### Confidential notes
 
