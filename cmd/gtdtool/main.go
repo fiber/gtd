@@ -16,7 +16,7 @@ import (
 
 const usage = `usage: gtdtool <command>
 
-  watch-gerrit -gerrit [user@]host [-port 29418] [-server url] [-token-file file] [-dry-run]
+  watch-gerrit -gerrit [user@]host [-port 29418] [-key file] [-server url] [-token-file file] [-dry-run]
         Look once at the changes your waiting actions name ("waiting for gerrit:5208")
         and report those that are merged or abandoned: the actions become next.
         Run it from cron every few minutes, on a machine that reaches both.
@@ -24,6 +24,8 @@ const usage = `usage: gtdtool <command>
                         this machine's ssh ("gerrit query"): your key, agent and ~/.ssh/config
                         apply, and it must work without a prompt
           -port         its SSH port (default 29418)
+          -key          a private key file to use for Gerrit, and no other key: one made for
+                        this job, without a passphrase, registered in Gerrit
           -server       the gtd server (default http://127.0.0.1:8640)
           -token-file   a file with a gtd token of scope "signal" (Settings › Tokens); or $GTD_TOKEN
           -dry-run      say what would be reported, report nothing
@@ -48,11 +50,12 @@ func run(args []string, stdout io.Writer) error {
 		fs.SetOutput(io.Discard)
 		fs.StringVar(&w.gerrit, "gerrit", "", "")
 		fs.IntVar(&w.port, "port", 29418, "")
+		fs.StringVar(&w.key, "key", "", "")
 		fs.StringVar(&w.server, "server", "http://127.0.0.1:8640", "")
 		fs.StringVar(&w.tokenFile, "token-file", "", "")
 		fs.BoolVar(&w.dry, "dry-run", false, "")
 		if err := fs.Parse(args[1:]); err != nil || fs.NArg() > 0 {
-			return errors.New("watch-gerrit: -gerrit [user@]host [-port 29418] [-server url] [-token-file file] [-dry-run]")
+			return errors.New("watch-gerrit: -gerrit [user@]host [-port 29418] [-key file] [-server url] [-token-file file] [-dry-run]")
 		}
 		w.http = &http.Client{Timeout: 30 * time.Second}
 		return w.run(stdout)

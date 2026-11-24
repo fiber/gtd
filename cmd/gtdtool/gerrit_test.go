@@ -108,6 +108,18 @@ func TestWatchGerrit(t *testing.T) {
 		t.Errorf("port: %s", called)
 	}
 
+	// A key of its own: that one and no other.
+	key := filepath.Join(t.TempDir(), "watch-key")
+	os.WriteFile(key, []byte("not a real key\n"), 0o600)
+	os.Remove(calls)
+	run(append(args, "-key", key, "-dry-run"), &out)
+	if called, _ := os.ReadFile(calls); !strings.Contains(string(called), " -i "+key+" -o IdentitiesOnly=yes -o IdentityAgent=none robin@gerrit.example.org gerrit query") {
+		t.Errorf("key: %s", called)
+	}
+	if err := run(append(args, "-key", key+"-missing"), &out); err == nil || !strings.Contains(err.Error(), "-key") {
+		t.Errorf("a key file that is not there: %v", err)
+	}
+
 	// ssh fails (no key, host unknown): nothing is reported, and it says how to check.
 	fakeSSH(t, "", 255)
 	reports = nil

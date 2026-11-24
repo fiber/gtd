@@ -29,6 +29,7 @@ import (
 type gerritWatch struct {
 	gerrit            string // [user@]host
 	port              int
+	key               string // a private key file for Gerrit, and then only that one
 	server, tokenFile string
 	dry               bool
 	http              *http.Client
@@ -55,6 +56,11 @@ type gerritChange struct {
 func (w *gerritWatch) run(stdout io.Writer) error {
 	if !sshTarget.MatchString(w.gerrit) || w.port < 1 || w.port > 65535 {
 		return fmt.Errorf("watch-gerrit: -gerrit %q -port %d: want the Gerrit SSH server as [user@]host, like robin@gerrit.example.org, and its port (29418)", w.gerrit, w.port)
+	}
+	if w.key != "" {
+		if _, err := os.Stat(w.key); err != nil {
+			return fmt.Errorf("watch-gerrit: -key: %w", err)
+		}
 	}
 	token := strings.TrimSpace(os.Getenv("GTD_TOKEN"))
 	if w.tokenFile != "" {
@@ -145,8 +151,12 @@ func (w *gerritWatch) query(numbers []string, changes map[string]gerritChange) e
 	// BatchMode: never ask for a password or passphrase; a job from cron
 	// has nobody to answer. The remote command is one argument for sshd's
 	// shell; it holds digits and fixed words only.
-	cmd := exec.Command(sshCommand, "-p", strconv.Itoa(w.port), "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", w.gerrit,
-		"gerrit query --format=JSON "+strings.Join(terms, " OR "))
+	args := []string{"-p", strconv.Itoa(w.port), "-o", "BatchMode=yes", "-o", "ConnectTimeout=20"}
+	if w.key != "" {
+		// This key and no other: not the agent's, not the account's default ones.
+		args = append(args, "-i", w.key, "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none")
+	}
+	cmd := exec.Command(sshCommand, append(args, w.gerrit, "gerrit query --format=JSON "+strings.Join(terms, " OR "))...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
