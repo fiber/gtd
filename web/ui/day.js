@@ -89,14 +89,14 @@ class Day extends View {
     const now = Date.now();
     const state = e.all_day ? '' : new Date(e.end) <= now ? 'past' : new Date(e.start) <= now ? 'now' : '';
     return html`
-      <li class=${state}>
+      <li class="${state} ${e.free ? 'free' : ''}">
         <span class="when">${this.when(e, d)}</span>
         <span class="what">${this.hidden_ ? html`<span class="veiled">${t('day.private')}</span>` : html`
           <span class="title">${e.title || t('day.untitled')}</span>
           ${e.location ? html`<span class="place">${e.location}</span>` : nothing}
           ${whoChips(e)}
           ${e.join ? html`<a class="chip link join" href=${e.join} target="_blank" rel="noopener">${t('day.join')}</a>` : nothing}`}
-          ${e.free ? html`<span class="chip">${t('day.free')}</span>` : nothing}
+          ${e.free ? html`<span class="chip">${t(e.info ? 'day.info' : 'day.free')}</span>` : nothing}
         </span>
         <span class="tail"><span class="chip calendar">${e.calendar}</span>${this.hidden_ ? nothing : editButton(e, (x) => { this.editing = x; })}</span>
       </li>`;

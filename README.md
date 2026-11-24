@@ -183,7 +183,10 @@ note opens for every member with theirs.
 
 On a wide window the title bar says how much time your calendar leaves: "1 h 12 min
 free" and the next appointment, or until when the current one runs, with its Join
-link. All-day entries and what the calendar marks as free do not count.
+link. All-day entries and what the calendar marks as free do not count. Neither does
+an appointment you mark **For information only** (the … on its row): a child's
+training that someone else takes them to stays on your calendar and takes none of
+your time, this once or every time it repeats.
 
 A calendar can be marked **Evening before** (Settings › Calendars). What it holds
 tomorrow then also shows today as "this evening": a bin that is collected at six in

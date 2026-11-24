@@ -83,7 +83,7 @@ class Appointment extends View {
     this.busy = true;
     const res = await this.run(() => store.tagAppointment({
       ...ref(this.event), scope: f.scope ? f.scope.value : 'one',
-      people, project: f.project.value,
+      people, project: f.project.value, info: f.info.checked,
     }));
     this.busy = false;
     if (res) this.close(true);
@@ -122,6 +122,9 @@ class Appointment extends View {
                 ${this.areas.map((a) => html`<option value=${a.id} ?selected=${a.id === e.project}>${a.title}</option>`)}</optgroup>` : nothing}
             </select>
             <small>${t('appoint.project_hint')}</small></div>
+          <div class="field">
+            <label class="check"><input type="checkbox" name="info" ?checked=${e.info}> <span>${t('appoint.info')}</span></label>
+            <small>${t('appoint.info_hint')}</small></div>
           ${e.repeats ? html`<div class="field"><label>${t('appoint.scope')}</label>
             <label class="check"><input type="radio" name="scope" value="series" ?checked=${e.tagged !== 'one'}> <span>${t('appoint.scope_series')}</span></label>
             <label class="check"><input type="radio" name="scope" value="one" ?checked=${e.tagged === 'one'}> <span>${t('appoint.scope_one')}</span></label></div>` : nothing}

@@ -64,7 +64,7 @@ class Calendar extends View {
     const now = Date.now();
     const state = e.all_day ? 'allday' : new Date(e.end) <= now ? 'past' : new Date(e.start) <= now ? 'now' : '';
     return html`
-      <li class=${state} title=${this.hidden_ ? '' : [e.title, e.location, e.calendar].filter(Boolean).join(' · ')}>
+      <li class="${state} ${e.free ? 'free' : ''}" title=${this.hidden_ ? '' : [e.title, e.location, e.calendar, e.info ? t('day.info') : ''].filter(Boolean).join(' · ')}>
         <span class="when">${this.when(e, day)}</span>
         ${this.hidden_ ? html`<span class="veiled">${t('day.private')}</span>` : html`
           <span class="title">${e.title || t('day.untitled')}</span>

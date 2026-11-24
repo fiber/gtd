@@ -172,6 +172,11 @@ lets you say whom it is with and which project it belongs to; a project's plan p
 then lists it, with **Prepare** and **Notes**. To let a calendar know your people,
 open the person and pin their mail address under "How calendars know them".
 
+Some entries are on your calendar only so that you know: a child's training that
+someone else takes them to. Tick **For information only** behind the same "…", for
+this once or for every time it repeats. It stays where it is, set back a little,
+and the time until your next appointment in the title bar looks past it.
+
 **Today** is the short list to look at first in the morning: what is due or has its
 target today (or is overdue), and what came back today because you deferred it or
 because it repeats. It ignores the three questions above.

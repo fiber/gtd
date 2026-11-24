@@ -519,8 +519,10 @@ type dayEvent struct {
 	Title    string    `json:"title"`
 	Location string    `json:"location,omitempty"`
 	Calendar string    `json:"calendar"` // the feed's name
-	// Free: the calendar marks it as not blocking time.
+	// Free: it takes none of the user's time. The calendar marks it so, or
+	// the user said it is there for information only (Info, appoint.go).
 	Free bool `json:"free,omitempty"`
+	Info bool `json:"info,omitempty"`
 	// Person is someone gtd knows whose name is in the title: the client
 	// links to what there is to talk about with them.
 	Person string `json:"person,omitempty"`
@@ -628,7 +630,8 @@ func (s *Server) eves(user string, from, to time.Time, loc *time.Location) []day
 // upNext picks, of a user's appointments, the one that runs at now (the one
 // that ends last, if several do) and the first that begins after now. What
 // takes no time of the day is left out: all-day entries, birthdays, what the
-// calendar marks as free, and reminders for the evening before.
+// calendar marks as free or the user said is for information only, and
+// reminders for the evening before.
 func upNext(events []dayEvent, now time.Time) (busy, next *dayEvent) {
 	for i := range events {
 		e := &events[i]
@@ -668,6 +671,13 @@ func (s *Server) nextUp(w http.ResponseWriter, r *http.Request, a actor) error {
 		Join  string    `json:"join,omitempty"`
 	}
 	out := map[string]any{"now": now, "feeds": feeds}
+	tags := s.calTags(a.user)
+	for i := range events {
+		if e := &events[i]; !e.Birthday {
+			tag, _ := tags.of(e.Cal, e.UID, e.Start.Unix())
+			e.Free = e.Free || tag.Info
+		}
+	}
 	busy, next := upNext(events, now)
 	if busy != nil {
 		out["busy"] = short{busy.Title, busy.Start, busy.End, busy.Join}

@@ -81,6 +81,10 @@ type calTag struct {
 	Named   bool     `json:"named,omitempty"`
 	People  []string `json:"people,omitempty"`
 	Project string   `json:"project,omitempty"`
+	// Info: the appointment is on the calendar for information only (a
+	// child's training someone else takes them to). It takes none of the
+	// user's time, like one the calendar itself marks as free.
+	Info bool `json:"info,omitempty"`
 }
 
 // calMade remembers what the user made for one occurrence, so that it is
@@ -113,6 +117,18 @@ func (s *Server) calTags(user string) calTagState {
 		t.Made = map[string]calMade{}
 	}
 	return t
+}
+
+// of returns what the user said about an occurrence, and whether for this
+// one ("one") or for all of its series ("series"). The one wins.
+func (t calTagState) of(cal, uid string, at int64) (calTag, string) {
+	if tag, ok := t.Tags[occKey(cal, uid, at)]; ok {
+		return tag, "one"
+	}
+	if tag, ok := t.Tags[seriesKey(cal, uid)]; ok {
+		return tag, "series"
+	}
+	return calTag{}, ""
 }
 
 // whoChip is a known person on an appointment: initials to show, the name
@@ -192,13 +208,10 @@ func (d *dresser) dress(events []dayEvent) {
 			continue
 		}
 		e.At = e.Start.Unix()
-		tag, scope := calTag{}, ""
-		if t, ok := d.tags.Tags[occKey(e.Cal, e.UID, e.At)]; ok {
-			tag, scope = t, "one"
-		} else if t, ok := d.tags.Tags[seriesKey(e.Cal, e.UID)]; ok {
-			tag, scope = t, "series"
-		}
+		tag, scope := d.tags.of(e.Cal, e.UID, e.At)
 		e.Tagged, e.Named = scope, tag.Named
+		e.Info = tag.Info
+		e.Free = e.Free || tag.Info
 		a := attend(e.people, e.Title, d.who, tag.People, tag.Named)
 		marks := initials(a.Known)
 		e.Who = nil
@@ -434,15 +447,18 @@ func (s *Server) occurrence(v *store.View, user string, ref apptRef) (dayEvent, 
 // tagAppointment sets whom an appointment is with and which project it
 // belongs to: for this one occurrence, or for every occurrence of a
 // repeating one. What is said by hand wins over what the calendar and the
-// title say. Saying nothing (people null, no project) takes the tag away.
+// title say. info says that it is on the calendar for information only and
+// takes none of the user's time. Saying nothing (people null, no project,
+// no info) takes the tag away.
 //
-//	PUT /appointments/tag {cal, uid, at, scope: "one"|"series", people: [names]|null, project: "<id>"|""}
+//	PUT /appointments/tag {cal, uid, at, scope: "one"|"series", people: [names]|null, project: "<id>"|"", info: bool}
 func (s *Server) tagAppointment(w http.ResponseWriter, r *http.Request, a actor) error {
 	var in struct {
 		apptRef
 		Scope   string    `json:"scope"`
 		People  *[]string `json:"people"`
 		Project string    `json:"project"`
+		Info    bool      `json:"info"`
 	}
 	if err := body(r, &in); err != nil {
 		return err
@@ -458,7 +474,7 @@ func (s *Server) tagAppointment(w http.ResponseWriter, r *http.Request, a actor)
 	if in.Scope != "one" && in.Scope != "series" {
 		return fmt.Errorf("%w: scope is \"one\" or \"series\"", core.ErrInvalid)
 	}
-	tag := calTag{}
+	tag := calTag{Info: in.Info}
 	if in.People != nil {
 		tag.Named = true
 		for _, n := range *in.People {
@@ -492,7 +508,7 @@ func (s *Server) tagAppointment(w http.ResponseWriter, r *http.Request, a actor)
 	}
 	s.linkMu.Lock() // one writer of the tags at a time
 	tags := s.calTags(a.user)
-	if !tag.Named && tag.Project == "" {
+	if !tag.Named && tag.Project == "" && !tag.Info {
 		delete(tags.Tags, key)
 	} else {
 		tags.Tags[key] = tag

@@ -687,6 +687,7 @@ h2.agent-group.s-needs_you .count, h2.agent-group.s-failed .count { background: 
 .day .what .title { font-weight: 620; overflow-wrap: anywhere; }
 .day .place, .day .veiled { color: var(--muted); font-size: .9rem; }
 .day li.past { opacity: .5; }
+.day li.free .title, .cal-day li.free .title { font-style: italic; color: var(--muted); }
 .day li.now .when { color: var(--accent-strong); }
 .day .tomorrow, .day .none, .day .stale { margin: 6px 0 0; color: var(--muted); font-size: .88rem; }
 .day .tomorrow label { display: inline; margin-right: 6px; font-weight: 700; }

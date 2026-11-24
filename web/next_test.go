@@ -140,3 +140,78 @@ func TestEveningBeforeAndNext(t *testing.T) {
 		t.Errorf("another user: %+v", other)
 	}
 }
+
+// An appointment the user says is for information only stays on the day but
+// takes none of their time: the title bar looks past it. Said for a series,
+// it holds for every occurrence; said for one, only for that one.
+func TestInformationOnly(t *testing.T) {
+	s := newSite(t)
+	now := time.Date(2026, 11, 23, 8, 0, 0, 0, time.UTC)
+	s.st.Now = func() time.Time { return now }
+	robin := s.login("robin")
+	cal := "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:dojo\r\nSUMMARY:Dojo\r\nDTSTART:20261123T090000Z\r\nDTEND:20261123T100000Z\r\nRRULE:FREQ=DAILY;COUNT=3\r\nEND:VEVENT\r\n" +
+		"BEGIN:VEVENT\r\nUID:lunch\r\nSUMMARY:Lunch\r\nDTSTART:20261123T120000Z\r\nDTEND:20261123T130000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+	var f feedsRes
+	if code, body := sendFile(t, robin, "/api/v1/me/calendars", "home.ics", cal, map[string]string{"name": "Home"}, &f); code != 200 {
+		t.Fatalf("upload: %d %s", code, body)
+	}
+	type event struct {
+		Title      string
+		Cal, UID   string
+		At         int64
+		Free, Info bool
+		Tagged     string
+	}
+	day := func(date string) []event {
+		var d struct{ Events []event }
+		robin.ok("GET", "/api/v1/day?tz=UTC&date="+date, nil, &d)
+		return d.Events
+	}
+	nextIs := func(when time.Time, busy, next string) {
+		t.Helper()
+		now = when
+		var res struct{ Busy, Next *struct{ Title string } }
+		robin.ok("GET", "/api/v1/next?tz=UTC", nil, &res)
+		title := func(e *struct{ Title string }) string {
+			if e == nil {
+				return ""
+			}
+			return e.Title
+		}
+		if title(res.Busy) != busy || title(res.Next) != next {
+			t.Errorf("at %s: busy %q next %q, want %q and %q", when.Format("02 15:04"), title(res.Busy), title(res.Next), busy, next)
+		}
+	}
+	at := func(d, h int) time.Time { return time.Date(2026, 11, d, h, 0, 0, 0, time.UTC) }
+	nextIs(at(23, 8), "", "Dojo")
+
+	dojo := day("2026-11-23")[0]
+	tag := func(e event, scope string, info bool) {
+		robin.ok("PUT", "/api/v1/appointments/tag", map[string]any{"cal": e.Cal, "uid": e.UID, "at": e.At, "scope": scope, "info": info}, nil)
+	}
+	tag(dojo, "series", true)
+	for _, date := range []string{"2026-11-23", "2026-11-24"} {
+		if e := day(date)[0]; e.Title != "Dojo" || !e.Free || !e.Info || e.Tagged != "series" {
+			t.Errorf("%s, said for the series: %+v", date, e)
+		}
+	}
+	if e := day("2026-11-23")[1]; e.Title != "Lunch" || e.Free || e.Info {
+		t.Errorf("the other appointment: %+v", e)
+	}
+	nextIs(at(23, 8), "", "Lunch")
+	nextIs(at(23, 9), "", "Lunch") // while it runs, the user is not in it
+	nextIs(at(24, 8), "", "")      // tomorrow's and the day after's are looked past too
+
+	// This one time the user goes along.
+	second := day("2026-11-24")[0]
+	tag(second, "series", false) // nothing said: the tag is gone
+	if e := day("2026-11-24")[0]; e.Free || e.Info || e.Tagged != "" {
+		t.Errorf("taken back: %+v", e)
+	}
+	tag(second, "one", true)
+	if e := day("2026-11-23")[0]; e.Free || e.Info {
+		t.Errorf("said for one, the others stay: %+v", e)
+	}
+	nextIs(at(23, 8), "", "Dojo")
+	nextIs(at(24, 8), "", "Dojo") // the 25th's: the 24th's is for information
+}
