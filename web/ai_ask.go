@@ -97,7 +97,7 @@ func (s *Server) ask(w http.ResponseWriter, r *http.Request, a actor) error {
 	if p == nil {
 		return &keyError{http.StatusBadRequest, "ai.off", ""}
 	}
-	sem := s.Embed.Search(r.Context(), v, q, 60)
+	sem := s.Embed.Search(r.Context(), v, q, 60, nil)
 	res := map[string]any{"state": sem.State, "html": "", "sources": []askSource{}, "skipped": 0}
 	if sem.State != embed.StateOK {
 		return reply(w, res)

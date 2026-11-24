@@ -57,6 +57,7 @@ type Service struct {
 	npass    map[key]int
 	hashes   map[key][32]byte
 	building map[string]bool // spaces whose first build after start or reset is not finished
+	loading  bool            // the stored vectors are being read: "building" for now
 	identity string
 	state    string
 	lastErr  string
@@ -102,13 +103,26 @@ func (s *Service) prepare(ctx context.Context) error {
 	}
 	id := s.emb.Identity()
 	stored := id + vectorLayout
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.identity == id {
+	s.mu.RLock()
+	same := s.identity == id
+	s.mu.RUnlock()
+	if same {
 		return nil // reconnected to the same model
 	}
-	s.spaces, s.hashes, s.building = map[string]*index{}, map[key][32]byte{}, map[string]bool{}
-	s.passages, s.npass = map[string]*index{}, map[key]int{}
+	s.mu.Lock()
+	s.loading = true
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		s.loading = false
+		s.mu.Unlock()
+	}()
+	// The stored vectors are read, and every item's text compared with what
+	// was embedded, without the lock: with many notes that takes seconds,
+	// and nobody who asks for the status or searches may wait for it. Only
+	// the worker calls prepare, so nothing else writes meanwhile.
+	load := &Service{st: s.st, spaces: map[string]*index{}, passages: map[string]*index{}, npass: map[key]int{}, hashes: map[key][32]byte{}}
+	building := map[string]bool{}
 	if s.st.VectorIdentity() != stored {
 		// Another model, another prompt set, or the first run: the old vectors
 		// are not comparable with new ones. Drop them all.
@@ -117,41 +131,52 @@ func (s *Service) prepare(ctx context.Context) error {
 		}
 	} else {
 		err := s.st.EachVector(func(space, itemID string, hash [32]byte, vec []float32, passages [][]float32) {
-			s.setVectors(key{space, itemID}, hash, vec, passages)
+			load.setVectors(key{space, itemID}, hash, vec, passages)
 		})
 		if err != nil {
 			return err
 		}
 	}
-	s.identity = id
 	// Reconcile with the items as they are now.
 	var items []*core.Item
 	s.st.EachItem(func(it *core.Item) { items = append(items, it) })
 	wanted := map[key]bool{}
+	var stale []key
 	for _, it := range items {
 		k := key{it.Space, it.ID}
 		if it.State == core.StTrashed {
 			continue
 		}
 		wanted[k] = true
-		if hash, ok := s.hashes[k]; !ok || hash != Hash(s.text(it)) {
+		text := s.text(it)
+		if hash, ok := load.hashes[k]; !ok || hash != Hash(text) {
 			if !ok {
-				s.building[it.Space] = true
+				building[it.Space] = true
 			}
-			s.enqueue(k)
+			stale = append(stale, k)
 		}
 	}
-	for k := range s.hashes {
+	for k := range load.hashes {
 		if !wanted[k] {
-			s.enqueue(k) // trashed or gone: the worker removes the vector
+			stale = append(stale, k) // trashed or gone: the worker removes the vector
 		}
+	}
+	s.mu.Lock()
+	s.spaces, s.passages, s.npass, s.hashes, s.building = load.spaces, load.passages, load.npass, load.hashes, building
+	s.identity = id
+	s.mu.Unlock()
+	for _, k := range stale {
+		s.enqueue(k)
 	}
 	return nil
 }
 
 // vectorLayout is part of the stored vectors' identity: it changes when the
 // way texts are split or vectors are stored changes, so old ones are rebuilt.
-const vectorLayout = "|passages-1"
+//
+// passages-2: a heading begins a new passage, and an item has up to 120
+// passages instead of 16.
+const vectorLayout = "|passages-2"
 
 // setVectors replaces an item's rows in the indexes. vec == nil removes them.
 // The caller holds s.mu.
@@ -421,7 +446,7 @@ func (s *Service) Status() Status {
 	for _, x := range s.spaces {
 		st.Vectors += len(x.ids)
 	}
-	if st.State == StateOK && len(s.building) > 0 {
+	if st.State == StateOK && len(s.building) > 0 || s.loading {
 		st.State = StateBuilding
 	}
 	return st
@@ -461,6 +486,9 @@ func (s *Service) usable() string {
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	if s.loading {
+		return StateBuilding
+	}
 	if s.identity == "" {
 		return StateOffline
 	}
@@ -474,7 +502,10 @@ func (s *Service) usable() string {
 //
 // With passages set, an item scores as its best passage if that is higher
 // than the score of the item as a whole.
-func (s *Service) similar(v *store.View, vec []float32, k int, exclude key, keep func(*core.Item) bool, passages bool) Result {
+//
+// more are further vectors of the same question (passages of the item asked
+// about): an item then scores as the best of all of them.
+func (s *Service) similar(v *store.View, vec []float32, k int, exclude key, keep func(*core.Item) bool, passages bool, more ...[]float32) Result {
 	res := Result{State: s.usable(), Hits: []Hit{}}
 	if res.State != StateOK || vec == nil {
 		return res
@@ -491,16 +522,41 @@ func (s *Service) similar(v *store.View, vec []float32, k int, exclude key, keep
 			continue
 		}
 		scores := x.scores(vec)
-		if px := s.passages[sp.ID]; passages && px != nil {
-			for i, score := range px.scores(vec) {
-				id, _, _ := strings.Cut(px.ids[i], "#")
-				if at, ok := x.pos[id]; ok && score > scores[at] {
-					scores[at] = score
+		// nearest[i] is the passage of row i that scored best, and how well:
+		// it is what the reader is shown, also where the item as a whole
+		// scored higher still.
+		nearest, nearScore := make([]int, len(scores)), make([]float32, len(scores))
+		for i := range nearScore {
+			nearScore[i] = -2
+		}
+		px := s.passages[sp.ID]
+		for qi, q := range append([][]float32{vec}, more...) {
+			if q == nil {
+				continue
+			}
+			if qi > 0 {
+				for i, score := range x.scores(q) {
+					scores[i] = max(scores[i], score)
 				}
+			}
+			if !passages || px == nil {
+				continue
+			}
+			for i, score := range px.scores(q) {
+				id, n, _ := strings.Cut(px.ids[i], "#")
+				at, ok := x.pos[id]
+				if !ok {
+					continue
+				}
+				if score > nearScore[at] {
+					nearScore[at] = score
+					nearest[at], _ = strconv.Atoi(n)
+				}
+				scores[at] = max(scores[at], score)
 			}
 		}
 		for i, score := range scores {
-			all = append(all, Hit{sp.ID, x.ids[i], score})
+			all = append(all, Hit{Space: sp.ID, ID: x.ids[i], Score: score, Passage: nearest[i]})
 		}
 	}
 	s.mu.RUnlock()
@@ -581,9 +637,97 @@ func (s *Service) SimilarTo(v *store.View, it *core.Item, k int, keep func(*core
 	return s.similar(v, s.vector(it.Space, it.ID), k, key{it.Space, it.ID}, keep, false)
 }
 
+// LikeItem returns the items with a passage most like the item or one of
+// its passages: the best pair decides, and the hit names the other item's
+// passage. The item as a whole and up to likePassages of its passages are
+// each compared with every item and every passage of the view.
+func (s *Service) LikeItem(v *store.View, it *core.Item, k int, keep func(*core.Item) bool) Result {
+	if s == nil {
+		return Result{State: StateOff, Hits: []Hit{}}
+	}
+	if _, err := v.Item(it.Space, it.ID); err != nil {
+		return Result{State: StateOK, Hits: []Hit{}}
+	}
+	return s.similar(v, s.vector(it.Space, it.ID), k, key{it.Space, it.ID}, keep, true, s.somePassages(it.Space, it.ID)...)
+}
+
+// InProcess says whether texts are embedded inside this process: nothing
+// leaves it then. Any other embedder is a service somewhere else.
+func (s *Service) InProcess() bool {
+	if s == nil {
+		return true
+	}
+	_, ok := s.emb.(*Internal)
+	return ok
+}
+
+// likePassages is how many of a long item's own passages are asked about
+// when looking for what is like it, spread evenly over the item. Every one
+// is a scan of all passages, so the number is small.
+const likePassages = 4
+
+func (s *Service) somePassages(space, id string) [][]float32 {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	n, px := s.npass[key{space, id}], s.passages[space]
+	if n == 0 || px == nil {
+		return nil
+	}
+	var out [][]float32
+	take := min(n, likePassages)
+	for i := range take {
+		if vec := px.vector(id + "#" + strconv.Itoa(i*n/take)); vec != nil {
+			out = append(out, append([]float32(nil), vec...))
+		}
+	}
+	return out
+}
+
+// Passage returns passage n of an item as it was embedded: plain text,
+// markup removed. "" if the item has no such passage (it changed since).
+func (s *Service) Passage(it *core.Item, n int) string {
+	if s == nil || it == nil {
+		return ""
+	}
+	chunks := Chunks(s.text(it))
+	if n < 0 || n >= len(chunks) {
+		return ""
+	}
+	return chunks[n]
+}
+
+// Like embeds a text of the user's (a selection in a note) as a document
+// and returns the items with the nearest passages. The excluded item is the
+// one the text was taken from. The floor is the one of a search, not the
+// one of an unasked suggestion: the user asked.
+func (s *Service) Like(ctx context.Context, v *store.View, text string, k int, excludeSpace, excludeID string) Result {
+	if s == nil {
+		return Result{State: StateOff, Hits: []Hit{}}
+	}
+	if state := s.usable(); state != StateOK {
+		return Result{State: state, Hits: []Hit{}}
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	vecs, err := s.emb.Embed(ctx, []string{text}, Document)
+	if err != nil || len(vecs) != 1 {
+		return Result{State: StateOffline, Hits: []Hit{}}
+	}
+	res := s.similar(v, vecs[0], k, key{excludeSpace, excludeID}, nil, true)
+	for i, h := range res.Hits {
+		if h.Score < s.SearchThreshold {
+			res.Hits = res.Hits[:i]
+			break
+		}
+	}
+	return res
+}
+
 // Search embeds a query and returns the nearest items. It gives the embedder
 // two seconds: search must not wait for a slow model.
-func (s *Service) Search(ctx context.Context, v *store.View, query string, k int) Result {
+//
+// keep, if given, says which items are wanted.
+func (s *Service) Search(ctx context.Context, v *store.View, query string, k int, keep func(*core.Item) bool) Result {
 	if state := s.usable(); state != StateOK {
 		return Result{State: state, Hits: []Hit{}}
 	}
@@ -591,11 +735,17 @@ func (s *Service) Search(ctx context.Context, v *store.View, query string, k int
 	defer cancel()
 	vecs, err := s.emb.Embed(ctx, []string{query}, Query)
 	if err != nil || len(vecs) != 1 {
+		// A model that is busy embedding the notes does not answer in time
+		// either: that is "building", not "offline". An embedder known to be
+		// down is offline, whatever waits in the queue.
+		if st := s.Status(); st.State != StateOffline && (st.State == StateBuilding || st.Queued > 0) {
+			return Result{State: StateBuilding, Hits: []Hit{}}
+		}
 		return Result{State: StateOffline, Hits: []Hit{}}
 	}
 	// Every kind is searched, captures in the inbox included: search is for
 	// finding things, wherever they are.
-	res := s.similar(v, vecs[0], k, key{}, nil, true)
+	res := s.similar(v, vecs[0], k, key{}, keep, true)
 	for i, h := range res.Hits { // best first: cut at the floor
 		if h.Score < s.SearchThreshold {
 			res.Hits = res.Hits[:i]
@@ -655,7 +805,7 @@ func (s *Service) Projects(v *store.View, it *core.Item, k int) []Hit {
 	var hits []Hit
 	for id, pv := range s.projectVectors(v, it.Space) {
 		if id != it.ID {
-			hits = append(hits, Hit{it.Space, id, cluster.Cosine(vec, pv)})
+			hits = append(hits, Hit{Space: it.Space, ID: id, Score: cluster.Cosine(vec, pv)})
 		}
 	}
 	return topK(hits, k)
@@ -681,7 +831,7 @@ func (s *Service) BelongHere(v *store.View, project *core.Item, k int) []Hit {
 	for _, n := range notes {
 		if vec := s.vector(n.Space, n.ID); vec != nil {
 			if score := cluster.Cosine(pv, vec); score >= s.SuggestThreshold {
-				hits = append(hits, Hit{n.Space, n.ID, score})
+				hits = append(hits, Hit{Space: n.Space, ID: n.ID, Score: score})
 			}
 		}
 	}

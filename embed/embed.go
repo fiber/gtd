@@ -49,7 +49,13 @@ func withPrompt(task Task, text string) string {
 const (
 	chunkSize    = 1500 // characters per passage
 	chunkOverlap = 200
-	maxChunks    = 16 // per item: 24,000 characters, the rest is not embedded
+	// sectionMin is how long a passage must be before a heading may begin
+	// the next one.
+	sectionMin = 300
+	// maxChunks bounds an item: 120 passages are 180,000 characters, which
+	// covers the longest notes met so far (168 kB). What lies beyond is not
+	// embedded. It was 16 until passages were shown to the reader.
+	maxChunks = 120
 )
 
 var (
@@ -76,25 +82,31 @@ func Text(it *core.Item, r Resolver) string {
 	if it.Confidential || r.Locked != nil && r.Locked(it) {
 		return it.Title // its text stays out of the index
 	}
-	body := reAttToken.ReplaceAllStringFunc(it.Body, func(tok string) string {
-		sha := reAttToken.FindStringSubmatch(tok)[1]
-		for _, a := range it.Attachments {
-			if a.SHA256 == sha {
-				return a.Name
+	// Most texts have no tokens: the patterns are only run where one can be.
+	body := it.Body
+	if strings.Contains(body, "[[") {
+		body = reAttToken.ReplaceAllStringFunc(body, func(tok string) string {
+			sha := reAttToken.FindStringSubmatch(tok)[1]
+			for _, a := range it.Attachments {
+				if a.SHA256 == sha {
+					return a.Name
+				}
 			}
-		}
-		return ""
-	})
-	body = reLinkToken.ReplaceAllStringFunc(body, func(tok string) string {
-		m := reLinkToken.FindStringSubmatch(tok)
-		if m[2] != "" {
-			return m[2]
-		}
-		return r.Title(m[1])
-	})
-	body = reUserToken.ReplaceAllStringFunc(body, func(tok string) string {
-		return r.UserName(reUserToken.FindStringSubmatch(tok)[1])
-	})
+			return ""
+		})
+		body = reLinkToken.ReplaceAllStringFunc(body, func(tok string) string {
+			m := reLinkToken.FindStringSubmatch(tok)
+			if m[2] != "" {
+				return m[2]
+			}
+			return r.Title(m[1])
+		})
+	}
+	if strings.Contains(body, "@[user:") {
+		body = reUserToken.ReplaceAllStringFunc(body, func(tok string) string {
+			return r.UserName(reUserToken.FindStringSubmatch(tok)[1])
+		})
+	}
 	body = reMarkup.ReplaceAllString(body, "")
 	var b strings.Builder
 	b.WriteString(it.Title)
@@ -121,8 +133,9 @@ func Text(it *core.Item, r Resolver) string {
 }
 
 // Chunks splits a text into passages of at most chunkSize characters. It
-// cuts between paragraphs (blank lines), and keeps a heading with the
-// paragraph that follows it. Only a paragraph longer than chunkSize is
+// cuts between paragraphs (blank lines), begins a new passage at a heading
+// (a short line of its own) once the passage before has sectionMin
+// characters, and keeps a heading with the paragraph that follows it. Only a paragraph longer than chunkSize is
 // cut inside, into overlapping pieces. At most maxChunks are returned.
 func Chunks(text string) []string {
 	if len([]rune(text)) <= chunkSize {
@@ -141,6 +154,12 @@ func Chunks(text string) []string {
 			continue
 		}
 		runes := []rune(para)
+		// A section is a passage of its own: a heading begins a new one,
+		// unless what came before is too little to stand alone. A passage
+		// that mixes two subjects is found by neither.
+		if size >= sectionMin && isHeading(para) {
+			flush()
+		}
 		if size > 0 && size+2+len(runes) > chunkSize {
 			// A heading goes with its section: a short single line at the
 			// end of the passage moves to the next one.

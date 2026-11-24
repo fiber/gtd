@@ -27,11 +27,29 @@ class Note extends View {
     }
   }
 
+  // A hit of the search opens the item at the passage that matched: the
+  // address says where in the text it is, the server says which block of
+  // the page that is. It is brought into view and marked for a moment, once.
+  async showPlace() {
+    const at = new URLSearchParams(location.search).get('at');
+    if (at === null) return;
+    history.replaceState(history.state, '', location.pathname);
+    let res;
+    try { res = await store.blockAt(this.itemId, at); } catch { return; } // the page is there without it
+    await this.updateComplete;
+    const el = this.querySelector('.item-body [id=b' + Number(res.block) + ']');
+    if (!el) return;
+    el.scrollIntoView({ block: 'center' });
+    el.classList.add('found');
+    setTimeout(() => el.classList.remove('found'), 3000);
+  }
+
   async reload() {
     const id = this.itemId;
     const item = await this.run(() => store.item(id));
     if (!item || id !== this.itemId) return;
     this.item = item;
+    this.showPlace();
     this.comments = (await this.run(() => store.comments(id))) || [];
     if (!this.editing && new URLSearchParams(location.search).get('edit')) {
       history.replaceState(history.state, '', location.pathname);
@@ -526,7 +544,7 @@ class Note extends View {
       const tr = it.tracked;
       const follows = tr && !tr.gone;
       return html`
-        <div class="body" .innerHTML=${it.body_html}></div>
+        <div class="body item-body" .innerHTML=${it.body_html}></div>
         ${tr ? html`<p class="notice follows">
           ${follows ? t('docs.follows', { source: tr.source, path: tr.path }) : t('docs.followed', { source: tr.source, path: tr.path, date: fmtDate(tr.gone) })}
           <small>${[tr.commit ? t('docs.commit', { commit: tr.commit.slice(0, 8) }) : '', tr.remote || '',

@@ -154,35 +154,55 @@ func (v *View) Items(spaceID string, match func(*core.Item) bool) ([]*core.Item,
 	return out, nil
 }
 
+// Match is an item found by Grep. Phrase says that its text has the words
+// next to each other, as they were typed.
+type Match struct {
+	*core.Item
+	Phrase bool
+}
+
 // Grep returns the items in the user's spaces whose title, body or field values
 // contain every word of the query, ignoring case. Sorted by space, then ID.
 //
 // open says whether the text of confidential notes may be matched: only
 // for a reader who has unlocked them. Otherwise such a note is found by its
 // title alone, so that searching cannot be used to guess what it says.
-func (v *View) Grep(query string, open bool) []*core.Item {
+func (v *View) Grep(query string, open bool) []Match {
 	words := strings.Fields(strings.ToLower(query))
 	if len(words) == 0 {
 		return nil
 	}
+	phrase := strings.Join(words, " ")
+	has := func(text string) bool {
+		for _, w := range words {
+			if !strings.Contains(text, w) {
+				return false
+			}
+		}
+		return true
+	}
 	v.s.mu.RLock()
 	defer v.s.mu.RUnlock()
-	var out []*core.Item
+	var out []Match
 	for _, sp := range v.s.spaces {
 		if !sp.rec.HasMember(v.user) {
 			continue
 		}
-	next:
+		st := &core.State{Space: sp.rec, Items: sp.items}
 		for id, text := range sp.text {
-			if it := sp.items[id]; it != nil && !open && core.Locked(&core.State{Space: sp.rec, Items: sp.items}, it) {
-				text = strings.ToLower(it.Title)
+			if !has(text) {
+				continue // the title is part of the text: no match there either
 			}
-			for _, w := range words {
-				if !strings.Contains(text, w) {
-					continue next
+			it := sp.items[id]
+			if it == nil {
+				continue
+			}
+			if !open && core.Locked(st, it) {
+				if text = strings.ToLower(it.Title); !has(text) {
+					continue
 				}
 			}
-			out = append(out, sp.items[id])
+			out = append(out, Match{it, strings.Contains(text, phrase)})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool {

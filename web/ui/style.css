@@ -866,6 +866,33 @@ svg.map text.off { opacity: .15; }
 .thin-row .when { color: var(--faint); font-size: .76rem; }
 .thin-actions { position: sticky; top: var(--top); z-index: 2; background: var(--bg); padding: 6px 0; }
 
+/* Search: one list of hits, each with the place that matched */
+.search-filters { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 0 0 10px; font-size: .88rem; color: var(--muted); }
+.search-filters .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.search-filters button.chip.pick:not(.on) { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); }
+.search-filters select { width: auto; min-height: 30px; }
+.hit .row-main { min-width: 0; }
+.hit .snippet { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); font-size: .9rem; line-height: 1.4; margin: 1px 0 4px; white-space: normal; overflow-wrap: anywhere; }
+.snippet mark, .passage mark { background: var(--accent-soft); color: var(--text); font-weight: 700; padding: 0 2px; border-radius: 3px; }
+.hit .meta .when { color: var(--faint); font-size: .74rem; margin-left: 4px; }
+.hit .chip.kind { --c: var(--muted); }
+.hit .row-actions { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+.search-options.looking { font-style: italic; }
+.notice.similar-to { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+/* The passage a hit pointed to, on the item's page */
+.item-body .found { animation: found 3s ease-out; border-radius: 4px; scroll-margin: 90px; }
+@keyframes found { 0%, 55% { background: var(--accent-soft); box-shadow: 0 0 0 6px var(--accent-soft); } 100% { background: transparent; box-shadow: 0 0 0 6px transparent; } }
+/* Find similar: for what is selected in a note */
+button.find-similar { position: fixed; z-index: 30; transform: translateX(-50%); min-height: 32px; padding: 0 12px; font-size: .84rem; box-shadow: 0 4px 14px rgb(0 0 0 / .22); white-space: nowrap; }
+.like-passages .like-text { margin: 4px 0 8px; padding: 4px 10px; border-left: 3px solid var(--accent); color: var(--muted); font-size: .88rem; }
+.like-passages .rel-note .mark { grid-row: 1 / span 3; align-self: start; margin-top: 4px; }
+.like-passages .rel-note .chip { grid-column: 3; grid-row: 1 / span 3; }
+.rel-note .excerpt.passage { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.more-notes { text-align: center; margin: 12px 0 30px; }
+@media (max-width: 560px) {
+  .hit { flex-wrap: wrap; }
+  .hit .row-actions { flex-direction: row; margin-left: 26px; }
+}
 /* ---- Offline: the quiet line that says so, and what waits to be sent ---- */
 .netbar { display: flex; width: fit-content; margin: 0 0 8px auto; gap: 8px; align-items: center; padding: 3px 10px; border-radius: 999px;
   box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--muted); font-size: .76rem; font-weight: 600; text-decoration: none; }

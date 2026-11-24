@@ -14,6 +14,7 @@ import (
 	"github.com/fiber/gtd/core"
 	"github.com/fiber/gtd/embed"
 	"github.com/fiber/gtd/store"
+	"github.com/fiber/gtd/web/find"
 	"github.com/fiber/gtd/web/structure"
 	"github.com/fiber/gtd/wizard"
 )
@@ -144,6 +145,10 @@ type relatedNote struct {
 	Written string `json:"written"` // the day it was written
 	// Close: how close, in three steps (3 = says nearly the same).
 	Close int `json:"close"`
+	// Snippet is the passage of it that is closest, and At where that
+	// passage is in its text (search.go).
+	Snippet []find.Seg `json:"snippet,omitempty"`
+	At      *int       `json:"at,omitempty"`
 }
 
 // closeness turns a similarity into three steps: 3 from the threshold at
@@ -173,6 +178,7 @@ func (s *Server) relatedNotes(v *store.View, it *core.Item, hits []embed.Hit, li
 	for _, sp := range v.Spaces() {
 		names[sp.ID] = sp.Name
 	}
+	state := stateCache(v)
 	for _, h := range hits {
 		if len(related) == relatedNotesMax {
 			break
@@ -181,13 +187,15 @@ func (s *Server) relatedNotes(v *store.View, it *core.Item, hits []embed.Hit, li
 		if err != nil || x.Kind != core.KindNote || linked[x.ID] {
 			continue
 		}
-		st, err := v.State(x.Space)
-		if err != nil {
+		st := state(x.Space)
+		if st == nil {
 			continue
 		}
 		b := brief(st, x, today, nil)
 		b.SpaceName, b.Excerpt = names[x.Space], excerpt(openBody(st, x), 140)
-		related = append(related, relatedNote{Brief: b, Written: x.Created.Format(time.DateOnly), Close: closeness(h.Score, s.Embed.SuggestThreshold, s.Embed.DupThreshold)})
+		rn := relatedNote{Brief: b, Written: x.Created.Format(time.DateOnly), Close: closeness(h.Score, s.Embed.SuggestThreshold, s.Embed.DupThreshold)}
+		rn.Snippet, rn.At = s.passageSnippet(st, x, h.Passage, nil)
+		related = append(related, rn)
 	}
 	return related, linksTo
 }

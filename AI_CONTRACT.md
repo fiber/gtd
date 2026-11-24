@@ -56,10 +56,15 @@ item's title (if visible in the same space), image tokens by the attachment name
 mention tokens by the display name. Then template field values as `key: value`
 lines, `imported.folder` and `imported.tags` (if any), and extracted PDF text. The text
 is split into passages of at most 1,500 characters, between paragraphs, a heading
-staying with its section; only a longer paragraph is cut inside (200 overlap); at most
-16 passages. The passage vectors of an item with more than one passage are stored
+staying with its section (a heading begins a new passage once the one before has 300
+characters); only a longer paragraph is cut inside (200 overlap); at most 120 passages
+(180,000 characters; it was 16 until 2026-11-24. The passage rule is part of the stored
+vectors' identity, `vectorLayout`: when it changes, all vectors are dropped and built
+again at the next start). The passage vectors of an item with more than one passage are stored
 with it. Search by meaning scores an item as the better of its item vector and its
-best passage; item-to-item similarity, duplicates and project vectors use the item
+best passage, and names that passage so the hit can show and open it; "Find similar"
+embeds a selected text as a document and compares it with passages the same way, with
+the search floor (`search_threshold`), since the user asked; item-to-item similarity, duplicates and project vectors use the item
 vector only. **Item vector = L2-normalized mean of its chunk
 vectors.** Comments are not embedded in v1.
 

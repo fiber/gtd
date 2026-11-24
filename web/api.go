@@ -121,6 +121,8 @@ func New(st *store.Store) *Server {
 	s.mux.HandleFunc("DELETE /api/v1/me/tokens/{id}", s.user(s.tokens))
 	s.mux.HandleFunc("PUT /api/v1/me/tokens/{id}", s.user(s.tokens))
 	s.mux.HandleFunc("GET /api/v1/search", s.user(s.search))
+	s.mux.HandleFunc("POST /api/v1/like", s.user(s.like))
+	s.mux.HandleFunc("GET /api/v1/items/{id}/block", s.user(s.blockAt))
 	s.mux.HandleFunc("GET /api/v1/ops", s.user(s.ops))
 	s.mux.HandleFunc("GET /api/v1/export", s.any(s.export))
 	s.mux.HandleFunc("GET /api/v1/ai/status", s.user(s.aiStatus))
@@ -656,74 +658,6 @@ func sendNote(link string) json.RawMessage {
 }
 
 // Hit is one search result.
-type Hit struct {
-	ID    string `json:"id"`
-	Space string `json:"space"`
-	Kind  string `json:"kind"`
-	State string `json:"state"`
-	Title string `json:"title"`
-	Rev   uint64 `json:"rev"` // for acting on a hit from the list
-	// Created is when it was written: for an imported note the date it had
-	// in the vault, not the day of the import. Old text should look old.
-	Created time.Time `json:"created"`
-	// Similar marks a hit found by meaning, not by the words typed.
-	Similar bool `json:"similar,omitempty"`
-	// Veil: not for other eyes; the Privacy switch shows a placeholder.
-	Veil  bool    `json:"veil,omitempty"`
-	Score float32 `json:"score,omitempty"`
-}
-
-// SearchResult is the answer of /search: exact hits first, then hits by
-// meaning that the exact search did not find (SPEC §5.9). Semantic says
-// whether the second part could be computed: when it is not "ok", the result
-// is a text match only, and the client says so.
-type SearchResult struct {
-	Hits     []Hit  `json:"hits"`
-	Semantic string `json:"semantic"` // ok | off | offline | building
-	// People and Events are found by the words typed, among what is the
-	// user's own: the people gtd knows and their contacts, and the
-	// appointments of their calendars (search_more.go).
-	People []PersonHit `json:"people"`
-	Events []dayEvent  `json:"events"`
-	// Locked: the user has a PIN and has not unlocked: confidential notes
-	// were searched by title only.
-	Locked bool `json:"locked,omitempty"`
-}
-
-func (s *Server) search(w http.ResponseWriter, r *http.Request, a actor) error {
-	v, err := s.st.View(a.user)
-	if err != nil {
-		return err
-	}
-	q := r.URL.Query().Get("q")
-	// archived=0 leaves out what was put away: archived notes.
-	skip := func(it *core.Item) bool { return r.URL.Query().Get("archived") == "0" && it.State == core.StArchived }
-	res := SearchResult{Hits: []Hit{}}
-	seen := map[string]bool{}
-	// Someone who has unlocked their confidential notes searches in their
-	// text too; everyone and everything else finds them by title only.
-	open := s.notesOpen(r)
-	for _, it := range v.Grep(q, open) {
-		if skip(it) {
-			continue
-		}
-		seen[it.ID] = true
-		res.Hits = append(res.Hits, Hit{ID: it.ID, Space: it.Space, Kind: it.Kind, State: it.State, Title: it.Title, Rev: it.Rev, Created: it.Created, Veil: veilOf(v, it)})
-	}
-	sem := s.Embed.Search(r.Context(), v, q, 40)
-	res.Semantic = sem.State
-	shown := 0
-	for _, h := range sem.Hits {
-		if it, err := v.Item(h.Space, h.ID); err == nil && !seen[h.ID] && !skip(it) && shown < 20 {
-			shown++
-			res.Hits = append(res.Hits, Hit{ID: it.ID, Space: it.Space, Kind: it.Kind, State: it.State, Title: it.Title, Rev: it.Rev, Created: it.Created, Similar: true, Score: h.Score, Veil: veilOf(v, it)})
-		}
-	}
-	res.People, res.Events = s.searchMore(v, a.user, q)
-	res.Locked = !open && a.cookie && s.hasPIN(a.user)
-	return reply(w, res)
-}
-
 func (s *Server) aiStatus(w http.ResponseWriter, r *http.Request, a actor) error {
 	return reply(w, s.Embed.Status())
 }

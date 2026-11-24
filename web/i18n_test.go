@@ -81,7 +81,7 @@ func TestCatalogs(t *testing.T) {
 		"note.":                {"saving", "saved", "unsaved"},
 		"ai.state.":            {"off", "ok", "offline", "building"},
 		"ai.policy.":           {"off", "local", "any"},
-		"ai.note.":             {"offline", "building"},
+		"ai.note.":             {"off", "offline", "building"},
 		"prep.reason.":         {"waiting", "stuck", "stale", "someday"},
 		"prep.decision.":       {"nudge", "drop", "keep", "next_step", "someday", "done", "do", "defer", "activate"},
 		"wizard.title.":        {"clarify", "note", "review", "sweep"},

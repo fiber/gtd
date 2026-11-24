@@ -12,6 +12,10 @@ import { View, html, nothing, go, back, toast, veiled, shown } from './widgets.j
 import { svg } from 'lit';
 
 const where = (n) => [n.project_title || n.area_title || t('state.' + n.state), store.me.spaces.length > 1 ? n.space_name : ''].filter(Boolean).join(' · ');
+// A hit that names a passage links to it, and shows it.
+const passageLink = (n) => 'i/' + n.id + (n.at === undefined ? '' : '?at=' + n.at);
+const passageText = (n) => (n.snippet ? html`<span class="excerpt passage">${n.snippet.map((x) => (x.m ? html`<mark>${x.t}</mark>` : x.t))}</span>`
+  : n.excerpt ? html`<span class="excerpt">${n.excerpt}</span>` : nothing);
 const backline = () => html`<div class="backline"><button class="back" @click=${() => back('/notes')}>‹ ${t('nav.notes')}</button></div>`;
 
 // tickList renders suggested links as a list of tick boxes.
@@ -27,13 +31,54 @@ function tickList(list, picked, toggle) {
 class NoteExtras extends View {
   static properties = {
     item: {}, links: { state: true }, picked: { state: true }, proposal: { state: true }, reading: { state: true }, summary: { state: true },
+    sel: { state: true }, like: { state: true }, finding: { state: true },
   };
+
+  // What is selected in the note's text can be looked for elsewhere.
+  connectedCallback() {
+    super.connectedCallback();
+    this._sel = () => this.selected();
+    document.addEventListener('selectionchange', this._sel);
+    window.addEventListener('scroll', this._sel, { passive: true });
+  }
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    document.removeEventListener('selectionchange', this._sel);
+    window.removeEventListener('scroll', this._sel);
+  }
+  selected() {
+    const sel = document.getSelection();
+    const body = this.closest('gtd-note')?.querySelector('.item-body');
+    let next = null;
+    if (sel && !sel.isCollapsed && sel.rangeCount && body?.contains(sel.anchorNode) && body.contains(sel.focusNode)) {
+      const text = sel.toString().trim().slice(0, 2000);
+      const box = sel.getRangeAt(0).getBoundingClientRect();
+      if (text.length >= 3) next = { text, x: Math.round(Math.min(Math.max(box.left + box.width / 2, 90), window.innerWidth - 90)), y: Math.round(box.bottom + 8) };
+    }
+    if (next?.text !== this.sel?.text || next?.x !== this.sel?.x || next?.y !== this.sel?.y) this.sel = next;
+  }
+  async findLike() {
+    const text = this.sel?.text;
+    if (!text) return;
+    this.finding = true;
+    const id = this.item.id;
+    const res = await this.run(() => store.like(text, id));
+    this.finding = false;
+    if (res && this.item?.id === id) this.like = { text, ...res };
+  }
+  async linkLike(h) {
+    if (await this.run(() => store.seeAlso(this.item.id, h.id))) {
+      h.linked = true;
+      toast(t('related.linked', { title: shown(h) }));
+      this.requestUpdate();
+    }
+  }
 
   willUpdate(changed) {
     if (!changed.has('item') || !this.item) return;
     const key = this.item.id + ':' + this.item.rev;
     if (key === this._key) return;
-    if (this._key?.split(':')[0] !== this.item.id) this.proposal = null;
+    if (this._key?.split(':')[0] !== this.item.id) this.proposal = this.like = null;
     this._key = key;
     this.loadLinks();
   }
@@ -95,11 +140,41 @@ class NoteExtras extends View {
       ${state !== 'ok' ? html`<p class="notice">${t('related.not_ready')} · ${t('ai.state.' + state)}</p>` : nothing}
       ${list.map((n) => html`<div class="rel-note">
         <span class="closeness c${n.close}" title=${t('related.close.' + n.close)} aria-label=${t('related.close.' + n.close)}><i></i><i></i><i></i></span>
-        <a class="title" href=${'i/' + n.id}>${shown(n)}</a>
+        <a class="title" href=${passageLink(n)}>${shown(n)}</a>
         <span class="when">${fmtDate(n.written)} · ${where(n)}</span>
-        ${n.excerpt && !veiled(n) ? html`<span class="excerpt">${n.excerpt}</span>` : nothing}
+        ${veiled(n) ? nothing : passageText(n)}
         ${it.state === 'trashed' ? nothing : html`<button class="small" title=${t('related.link_hint')} @click=${() => this.link(n)}>${t('related.link')}</button>`}
       </div>`)}
+    </section>`;
+  }
+
+  // "Find similar": the passages of other notes and items closest to what
+  // is selected in this note's text.
+  similarTo() {
+    const it = this.item;
+    const l = this.like;
+    const prevent = (e) => e.preventDefault(); // a click must not drop the selection
+    return html`<section class="like-passages">
+      ${this.sel && !this.finding ? html`<button class="primary find-similar" style=${`left:${this.sel.x}px;top:${this.sel.y}px`}
+        @mousedown=${prevent} @click=${() => this.findLike()}>≈ ${t('like.find')}</button>` : nothing}
+      <div class="buttons">
+        <button ?disabled=${!this.sel || this.finding} title=${t('like.hint')} @mousedown=${prevent} @click=${() => this.findLike()}>≈ ${t(this.finding ? 'like.finding' : 'like.find_selection')}</button>
+        ${l ? html`<button class="link" @click=${() => { this.like = null; }}>${t('action.close')}</button>` : nothing}
+      </div>
+      ${l ? html`
+        <h2>${t('like.title')}</h2>
+        <blockquote class="like-text">${l.text.length > 160 ? l.text.slice(0, 160) + '…' : l.text}</blockquote>
+        ${l.state !== 'ok' ? html`<p class="notice">${t('related.not_ready')} · ${t('ai.state.' + l.state)}</p>` : nothing}
+        ${l.hits.map((h) => html`<div class="rel-note">
+          <span class="mark" data-kind=${h.kind} data-state=${h.state}></span>
+          <a class="title" href=${passageLink(h)}>${shown(h)}</a>
+          <span class="when">${fmtDate(h.written)} · ${where(h)}</span>
+          ${veiled(h) ? nothing : passageText(h)}
+          ${it.state === 'trashed' || it.tracked && !it.tracked.gone ? nothing : h.linked
+            ? html`<span class="chip link">${t('like.linked')}</span>`
+            : html`<button class="small" title=${t('related.link_hint')} @click=${() => this.linkLike(h)}>${t('related.link')}</button>`}
+        </div>`)}
+        ${l.state === 'ok' && !l.hits.length ? html`<p class="empty">${t('like.none')}</p>` : nothing}` : nothing}
     </section>`;
   }
 
@@ -139,7 +214,7 @@ class NoteExtras extends View {
   render() {
     const it = this.item;
     if (!it || it.kind !== 'note' || it.locked) return nothing;
-    return html`${this.related()}${this.suggested()}${this.structure()}`;
+    return html`${this.similarTo()}${this.related()}${this.suggested()}${this.structure()}`;
   }
 }
 customElements.define('gtd-note-extras', NoteExtras);

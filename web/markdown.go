@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"html"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/yuin/goldmark"
@@ -51,10 +52,63 @@ var markdown = goldmark.New(
 	),
 )
 
-// renderMarkdown returns sanitized HTML for a Markdown body.
-func renderMarkdown(src string, tk tokens) string {
+// anchorsKey asks for an id on every top-level block ("b0", "b1", …), so
+// that a search hit can open a note at the passage that matched (blockOf).
+// Only an item's own body gets them: a page shows one body, and ids must be
+// unique on it.
+var anchorsKey = parser.NewContextKey()
+
+// renderBody renders an item's body with an anchor on every block.
+func renderBody(src string, tk tokens) string { return render(src, tk, true) }
+
+// renderMarkdown returns sanitized HTML for a Markdown text.
+func renderMarkdown(src string, tk tokens) string { return render(src, tk, false) }
+
+// blockOf says in which top-level block of a Markdown text a byte offset
+// lies: the number renderBody gave that block. A block that is rendered
+// without an id (code, raw HTML) counts as part of the one before.
+func blockOf(src string, offset int) int {
+	ctx := parser.NewContext()
+	ctx.Set(tokensKey, tokens{})
+	doc := markdown.Parser().Parse(text.NewReader([]byte(src)), parser.WithContext(ctx))
+	block, i := 0, 0
+	for n := doc.FirstChild(); n != nil; n = n.NextSibling() {
+		if at, ok := firstLine(n); ok && at <= offset && anchored(n) {
+			block = i
+		}
+		i++
+	}
+	return block
+}
+
+// anchored says whether goldmark writes a block's attributes.
+func anchored(n ast.Node) bool {
+	switch n.Kind() {
+	case ast.KindFencedCodeBlock, ast.KindCodeBlock, ast.KindHTMLBlock:
+		return false
+	}
+	return true
+}
+
+// firstLine is where the first line of text inside a block begins.
+func firstLine(n ast.Node) (int, bool) {
+	if n.Type() == ast.TypeBlock && n.Lines() != nil && n.Lines().Len() > 0 {
+		return n.Lines().At(0).Start, true
+	}
+	for c := n.FirstChild(); c != nil; c = c.NextSibling() {
+		if at, ok := firstLine(c); ok {
+			return at, true
+		}
+	}
+	return 0, false
+}
+
+func render(src string, tk tokens, anchors bool) string {
 	ctx := parser.NewContext()
 	ctx.Set(tokensKey, tk)
+	if anchors {
+		ctx.Set(anchorsKey, true)
+	}
 	var buf bytes.Buffer
 	if err := markdown.Convert([]byte(src), &buf, parser.WithContext(ctx)); err != nil {
 		return "<pre>" + html.EscapeString(src) + "</pre>\n"
@@ -150,7 +204,14 @@ func (tokenRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 // turns images into links to them.
 type linkTransformer struct{}
 
-func (linkTransformer) Transform(doc *ast.Document, _ text.Reader, _ parser.Context) {
+func (linkTransformer) Transform(doc *ast.Document, _ text.Reader, pc parser.Context) {
+	if on, _ := pc.Get(anchorsKey).(bool); on {
+		i := 0
+		for n := doc.FirstChild(); n != nil; n = n.NextSibling() {
+			n.SetAttributeString("id", []byte("b"+strconv.Itoa(i)))
+			i++
+		}
+	}
 	var images []*ast.Image
 	ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {

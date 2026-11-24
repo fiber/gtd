@@ -469,6 +469,18 @@ German and English alike, and only ever within the spaces you are a member of.
 A new capture is compared a second or two after you made it. If you clarify it
 faster than that, you get no suggestions for it.
 
+## Finding things again
+
+Type into **Search**: a word you remember, or what the note was about in your own
+words. Notes, actions and projects that contain your words appear at once; those
+that say the same differently follow and carry the mark "close in meaning". Under
+each hit you see the passage that matched. Open it and you land at that passage, not
+at the top of a long note.
+
+When a paragraph in a note reminds you of something you wrote elsewhere, select it
+and choose **Find similar**. You get the passages of other notes closest to it, and
+**Link** puts a link to that note under "See also".
+
 ## Bringing order into many notes
 
 Three pages open from the top of the **Notes** list. None of them changes a note
