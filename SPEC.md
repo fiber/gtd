@@ -550,6 +550,12 @@ reachable through a gateway").
 - `GET /docs` (the user's document sources) · `GET /docs/{source}` → `{user, space,
   entries}` · `POST /docs/{source}/sync` · `DELETE /docs/{source}[?trash=1]`
   (IMPORT.md §8; also open to a token of scope `docs`)
+- `GET /signals?source=` → `{signals: [{key, source, waiting}]}` · `POST /signals`
+  `{key, said?, url?}` → `{key, moved}` (`core/signal.go`: an action whose "waiting for"
+  is `source:name`, like `gerrit:5208`, waits for a signal; reporting it over makes
+  the owner's actions that wait for it `next` by the system actor, via `signal`, with
+  a line in their thread. Also open to a token of scope `signal`, and to nothing
+  else of that token)
 - `GET /inbox` · `GET /projects` · `GET /plan/{project}` · `GET /board?space=&area=&project=&field=`
   · `GET /areas` · `GET /pick?q=` (link picker) · `POST /render` (Markdown preview)
 - `GET|PUT /spaces/{id}/templates` (YAML) · `GET /spaces/{id}/options`

@@ -483,6 +483,7 @@ class Settings extends View {
           <div class="row"><span class="row-main"><span class="title">${k.label || k.id}</span>
             <span class="meta"><span class="chip">${k.id}</span>
               ${k.scopes.includes('docs') ? html`<span class="chip">${t('tokens.scope_docs_chip')}</span>` : nothing}
+              ${k.scopes.includes('signal') ? html`<span class="chip">${t('tokens.scope_signal_chip')}</span>` : nothing}
               ${k.scopes.includes('mcp') ? html`<span class="chip owner">${t('tokens.scope_mcp_chip')}</span>
                 <span class="chip">${t(k.local ? 'restrict.runs_local' : 'restrict.runs_cloud')}</span>` : nothing}
               <span class="chip">${k.last_used ? t('tokens.used', { date: fmtDay(k.last_used) }) : t('tokens.never_used')}</span></span></span>
@@ -496,7 +497,7 @@ class Settings extends View {
         <form class="password" @submit=${(e) => this.addToken(e)}>
           <div class="field"><label>${t('tokens.label')}</label><input type="text" name="label" required maxlength="40"></div>
           <div class="field"><label>${t('tokens.scope')}</label>
-            <select name="scope"><option value="capture">${t('tokens.scope_capture')}</option><option value="mcp">${t('tokens.scope_mcp')}</option><option value="docs">${t('tokens.scope_docs')}</option></select>
+            <select name="scope"><option value="capture">${t('tokens.scope_capture')}</option><option value="mcp">${t('tokens.scope_mcp')}</option><option value="docs">${t('tokens.scope_docs')}</option><option value="signal">${t('tokens.scope_signal')}</option></select>
             <small>${t('tokens.scope_hint')}</small></div>
           <div class="field" title=${t('restrict.runs_hint')}><label>${t('restrict.runs')}</label>
             <div class="tick"><label class="check"><input type="checkbox" name="local"><span>${t('restrict.runs_local_tick')}</span></label></div></div>

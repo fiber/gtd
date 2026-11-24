@@ -142,7 +142,9 @@ func People(st *State, user string) []string {
 			return
 		}
 		if it.Owner == user || it.Owner == "" {
-			add(it.WaitingOn)
+			if _, signal := SignalKey(it.WaitingOn); !signal { // "gerrit:5208" is nobody
+				add(it.WaitingOn)
+			}
 			add(agendaName(it.Context))
 		}
 	})

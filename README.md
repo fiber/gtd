@@ -588,6 +588,46 @@ And for an agent that writes documents, one line in its instructions:
 Settings › Document sources lists your sources with the command for each, and can
 remove one. Notes has a filter by source once there is one.
 
+### Waiting for something outside: signals
+
+An action can wait for something instead of someone: write `gerrit:5208` as what it
+waits for (a source, a colon, a name without spaces). When a watcher reports that
+signal as over, the action becomes a next action again by itself, shows "back today"
+on Engage, and its thread says what happened, with a link. Waiting for groups these
+by source. gtd asks nobody: a watcher runs outside, where the source is reachable,
+and talks to gtd with a token that can do nothing but this.
+
+For Gerrit the watcher is `gtdtool`, a second small binary that needs no data
+directory:
+
+```
+go build -o gtdtool ./cmd/gtdtool        # or GOOS=linux GOARCH=amd64 … for another machine
+```
+
+On a machine that reaches both Gerrit and gtd:
+
+1. In gtd, Settings › Tokens, make a token "Only report signals" (or `gtd token add
+   -signal`) and put it in a file, mode 600.
+2. If Gerrit wants a login for reading changes, put `user:http-password` in a second
+   file, mode 600 (the HTTP password from Gerrit › Settings › HTTP Credentials).
+3. Try it: `gtdtool watch-gerrit -gerrit https://gerrit.example.org -gerrit-auth
+   ~/.gerrit-auth -server https://example.org -token-file ~/.gtd-signal-token -dry-run`
+   lists every change your actions wait for and what it would report.
+4. Run it without `-dry-run` every few minutes, from cron:
+
+```
+*/5 * * * * gtdtool watch-gerrit -gerrit https://gerrit.example.org -gerrit-auth ~/.gerrit-auth -server https://example.org -token-file ~/.gtd-signal-token
+```
+
+It reports merged and abandoned changes; both bring the action back, and the thread
+says which. What it sends to gtd is the change's number, that word, and the change's
+address; never its subject or text. What gtd tells it is the names of the signals and
+how many actions wait for each.
+
+Another source is another small script: `GET /gtd/api/v1/signals?source=ci` lists
+what is waited for, `POST /gtd/api/v1/signals {"key": "ci:main", "said": "green",
+"url": "…"}` reports one, both with `Authorization: Bearer <token>`.
+
 ### Assistants and agents (MCP)
 
 An assistant such as Claude can work with your gtd through the Model Context

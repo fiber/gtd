@@ -32,6 +32,9 @@ const (
 	// ScopeDocs allows `gtd docs`: to sync the owner's document sources
 	// (tracked notes) and to store the files they show. Nothing else.
 	ScopeDocs = "docs"
+	// ScopeSignal allows a watcher to ask which signals the owner's actions
+	// wait for and to report one as over (core/signal.go), nothing else.
+	ScopeSignal = "signal"
 )
 
 // Token is a stored API token. The secret is not in it.
@@ -60,8 +63,8 @@ func (s *Store) AddToken(user, label, link string, scopes []string) (plain strin
 		return "", tok, fmt.Errorf("%w: a token needs a scope", core.ErrInvalid)
 	}
 	for _, sc := range scopes {
-		if sc != ScopeCapture && sc != ScopeOutbox && sc != ScopeMCP && sc != ScopeDocs {
-			return "", tok, fmt.Errorf("%w: scope %q (want %q, %q, %q or %q)", core.ErrInvalid, sc, ScopeCapture, ScopeOutbox, ScopeMCP, ScopeDocs)
+		if sc != ScopeCapture && sc != ScopeOutbox && sc != ScopeMCP && sc != ScopeDocs && sc != ScopeSignal {
+			return "", tok, fmt.Errorf("%w: scope %q (want %q, %q, %q, %q or %q)", core.ErrInvalid, sc, ScopeCapture, ScopeOutbox, ScopeMCP, ScopeDocs, ScopeSignal)
 		}
 	}
 	raw := make([]byte, 6+24)

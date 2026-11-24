@@ -98,6 +98,13 @@ server's token; and `mcp` for the MCP endpoint, which is `read` plus capture and
 comment as the token's owner, in all of the owner's spaces. The split into `read`,
 `propose`, `append` and `ops`, and tokens restricted to listed spaces, are not built.
 
+Added 2026-11-24: `docs` (IMPORT.md §8) and `signal`. A `signal` token may list the
+signals its owner's waiting actions name (`GET /signals`: names and counts, no titles)
+and report one as over (`POST /signals`); the owner's actions that wait for it then
+become `next` (`core/signal.go`). It is the one case where a machine changes state,
+decided by the owner: the user sets the rule per action by writing `gerrit:5208` as
+what it waits for, and the token says only that it happened.
+
 Tokens list allowed spaces explicitly. A capture-only token for a cloud AI is the
 recommended way for external assistants to drop follow-ups without reading anything.
 

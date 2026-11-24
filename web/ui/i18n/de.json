@@ -1044,6 +1044,8 @@
  "tokens.scope_hint": "Das Token eines Assistenten liest alles, was du lesen kannst. Es kann erfassen, kommentieren und Notizen anlegen, um die du es bittest, aber nichts ändern, erledigen oder löschen.",
  "tokens.scope_mcp": "Ein Assistent oder Agent (MCP): lesen, erfassen, kommentieren und Notizen anlegen",
  "tokens.scope_mcp_chip": "Assistent",
+ "tokens.scope_signal": "Nur Signale melden, auf die meine Schritte warten (gtdtool watch-gerrit)",
+ "tokens.scope_signal_chip": "Signale",
  "tokens.title": "Token",
  "tokens.used": "zuletzt benutzt {date}",
  "transition.active": "Aktivieren",

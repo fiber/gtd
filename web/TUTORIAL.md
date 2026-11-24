@@ -185,6 +185,14 @@ The tabs **Waiting for** and **Due and targets** are for a quick look, not for w
 **Waiting for** is grouped by whom you wait for, the longest wait on top; a name opens
 that person's page.
 
+**Waiting for something, not someone.** Write `gerrit:5208` as what an action waits
+for: a source, a colon, a number or name, no spaces. That is a *signal*. A small
+watcher outside gtd reports when it is over (the change is merged or abandoned), and
+the action is among your next actions again, marked "back today", with a line in its
+thread that says what happened. For Gerrit the watcher is `gtdtool watch-gerrit`;
+the README says how to set it up. Without a watcher nothing happens by itself, and you
+move the action on by hand as before.
+
 Keys: `Ctrl+N` (or `Alt+N`) quick capture from any page without leaving it, `c` capture, `e` Engage, `n` new note, `/` search, `j`/`k` move, `x` done,
 `f` full screen, and number keys to answer a wizard question.
 

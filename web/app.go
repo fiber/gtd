@@ -230,6 +230,8 @@ func (s *Server) initApp() {
 	m.HandleFunc("PUT /api/v1/me/calendars/{id}", s.user(s.calendarFeeds))
 	m.HandleFunc("DELETE /api/v1/me/calendars/{id}", s.user(s.calendarFeeds))
 	m.HandleFunc("GET /api/v1/next", s.user(s.nextUp))
+	m.HandleFunc("GET /api/v1/signals", s.user(s.signals))
+	m.HandleFunc("POST /api/v1/signals", s.user(s.signalOver))
 	for _, method := range []string{"POST", "GET", "DELETE"} {
 		m.HandleFunc(method+" /mcp", s.mcpServe) // its own door for tokens (mcp.go)
 	}
@@ -1080,6 +1082,8 @@ func (s *Server) engage(w http.ResponseWriter, r *http.Request, a actor) error {
 		b.More = more[e.it.ID]
 		if q.Get("tab") == "waiting" {
 			b.Whom = core.Whom(e.st, e.it, a.user)
+			_, b.Signal = core.SignalKey(e.it.WaitingOn)
+			b.Signal = b.Signal && e.it.State == core.StWaiting
 		}
 		out = append(out, b)
 	}

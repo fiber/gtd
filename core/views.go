@@ -227,7 +227,8 @@ func WaitingFor(st *State, user string) []*Item {
 }
 
 // Whom names who user waits for with one of WaitingFor's actions: its owner
-// if user handed it to someone, the name written on a waiting action, or
+// if user handed it to someone, the name written on a waiting action (of a
+// signal, core/signal.go, the source it comes from), or
 // the owner of the first open step of someone else that blocks it. Empty
 // if nobody is named.
 func Whom(st *State, it *Item, user string) string {
@@ -235,6 +236,9 @@ func Whom(st *State, it *Item, user string) string {
 	case it.DelegatedBy == user && it.Owner != user:
 		return it.Owner
 	case it.State == StWaiting:
+		if key, ok := SignalKey(it.WaitingOn); ok {
+			return SignalSource(key) // every change in review under "gerrit"
+		}
 		return it.WaitingOn
 	}
 	for _, b := range it.BlockedBy {

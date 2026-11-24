@@ -58,6 +58,10 @@ Read before writing any code, in this order:
 2. **AI and machines only suggest.** No AI output becomes a state change without a
    human action. Service users (e.g. nuro) may create captures and comments within
    their token scope, and nothing else. With AI unavailable, every workflow still works.
+   One exception, by the owner (DECISIONS 2026-11-24): a **signal**. An action the
+   user set to wait for `source:name` becomes `next` when a token of scope `signal`
+   reports that signal over. It is a rule the user set up per action, not a
+   judgement; the token can do nothing else.
 3. **Every mutation is an op.** Item/comment state and its op record are written in
    the same Pebble batch. No write path bypasses `Apply`.
 4. **Space isolation.** No read or write path exists without a membership check.
@@ -75,6 +79,8 @@ Read before writing any code, in this order:
 
 ```
 cmd/gtd/     main: serve (daemon) and CLI subcommands
+cmd/gtdtool/ helpers that run beside gtd on other machines, with a token only
+             (watch-gerrit). Stdlib only; imports no gtd package.
 core/        types, state machine, op application (Apply), dependency rules,
              permission checks, text merge wrapper. Pure.
 wizard/      Clarify / Engage / Review / Sweep step machines. Pure.

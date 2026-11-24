@@ -1044,6 +1044,8 @@
  "tokens.scope_hint": "An assistant's token reads everything you can read. It can capture, comment and add notes you ask it for, and cannot change, complete or delete anything.",
  "tokens.scope_mcp": "An assistant or agent (MCP): read, capture, comment and add notes",
  "tokens.scope_mcp_chip": "assistant",
+ "tokens.scope_signal": "Only report signals my actions wait for (gtdtool watch-gerrit)",
+ "tokens.scope_signal_chip": "signals",
  "tokens.title": "Tokens",
  "tokens.used": "last used {date}",
  "transition.active": "Activate",

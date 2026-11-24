@@ -51,6 +51,7 @@ type Brief struct {
 	DelegatedBy  string  `json:"delegated_by,omitempty"`
 	WaitingOn    string  `json:"waiting_on,omitempty"`
 	Whom         string  `json:"whom,omitempty"`      // the Waiting for list: who it waits for, the list's groups
+	Signal       bool    `json:"signal,omitempty"`    // … and that is a signal's source, not a person
 	FromLink     string  `json:"from_link,omitempty"` // the linked server that handed it over
 	Confidential bool    `json:"confidential,omitempty"`
 	// What may leave (core/restrict.go): the tier that holds for the item
@@ -265,6 +266,7 @@ type ItemView struct {
 	Refs         []Ref           `json:"refs"`
 	Transitions  []string        `json:"transitions"`
 	SpaceName    string          `json:"space_name"`
+	Signal       bool            `json:"signal,omitempty"` // what it waits for is a signal (core/signal.go), not a person
 	ProjectTitle string          `json:"project_title,omitempty"`
 	AreaTitle    string          `json:"area_title,omitempty"`
 	ParentTitle  string          `json:"parent_title,omitempty"`
@@ -429,6 +431,7 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 		Blockers: []Named{}, Dependents: []Named{}, Backlinks: []Named{}, Derived: []Named{}, Sources: []Named{},
 		Tasks: len(wizard.TaskLines(it.Body)), Deferred: core.Deferred(it, today), Warnings: []ItemWarning{},
 		Templates: []core.Template{}, Options: spaceOptions(st, v.User())}
+	_, iv.Signal = core.SignalKey(it.WaitingOn)
 	iv.BodyEdit, iv.Refs = editForm(it.Body, tk)
 	iv.Locked = locked
 	iv.Restriction, iv.Veil, iv.PIN = restriction, restriction.Tier != core.RestrictOpen && restriction.Why != core.WhySpace || it.Confidential, restriction.Tier == core.RestrictPrivate || it.Confidential

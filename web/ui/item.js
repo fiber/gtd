@@ -681,7 +681,8 @@ class Note extends View {
           ${this.saved ? html`<span class="save-state s-saved flash" data-n=${this.saved} @animationend=${() => { this.saved = 0; }}>${t('note.saved')}</span>` : nothing}</div>
         <header>
           <span class="meta">
-            <span class="chip">${t('kind.' + it.kind)}</span>${it.state === 'waiting' && it.waiting_on
+            <span class="chip">${t('kind.' + it.kind)}</span>${it.state === 'waiting' && it.waiting_on && it.signal
+              ? html`<span class="chip state s-waiting">${t('item.waiting_for', { name: it.waiting_on })}</span>` : it.state === 'waiting' && it.waiting_on
               ? html`<a class="chip state s-waiting" href=${'people/' + encodeURIComponent(it.waiting_on)} title=${t('people.open', { name: it.waiting_on })}>${t('item.waiting_for', { name: it.waiting_on })}</a>` : stateChip(it.state)}
             <span class="chip">${it.space_name}</span>
             ${this.upLink()}

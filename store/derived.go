@@ -181,6 +181,36 @@ func (s *Store) Tickle(today string) (int, error) {
 	return n, nil
 }
 
+// Signal reports a signal of user as over (core/signal.go): in every space
+// user is a member of, their actions that wait for it get a line in their
+// thread (said) and become next, by the system actor. It returns how many
+// actions that were.
+func (s *Store) Signal(user, key, said string) (int, error) {
+	s.mu.RLock()
+	spaces := map[string]*space{}
+	for id, sp := range s.spaces {
+		if sp.rec.HasMember(user) {
+			spaces[id] = sp
+		}
+	}
+	s.mu.RUnlock()
+	n := 0
+	for id, sp := range spaces {
+		s.mu.RLock()
+		st := &core.State{Space: sp.rec, Items: maps.Clone(sp.items)}
+		s.mu.RUnlock()
+		ops := core.Signal(st, user, key, said)
+		if len(ops) == 0 {
+			continue
+		}
+		if _, err := s.apply(sp, id, core.System, ops); err != nil {
+			return n, fmt.Errorf("signal %q in space %q: %w", key, id, err)
+		}
+		n += len(ops) / 2
+	}
+	return n, nil
+}
+
 // Per-user state (u/<user>/st/<key>): review progress and the like. It is not
 // content: it is neither an op nor exported.
 
