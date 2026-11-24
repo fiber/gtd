@@ -192,6 +192,10 @@ export const store = {
   forgetKept: () => request('DELETE', '/notes/thin/keep'),
   help: () => get('/help'),
   search: (q, opts = {}) => get('/search' + query({ q, ...opts })),
+  // The passages closest to a text selected in an item.
+  like: (text, from) => post('/like', { text, from }),
+  // Which block of an item's page holds a place in its text (a hit's).
+  blockAt: (id, at) => get(`/items/${encodeURIComponent(id)}/block` + query({ at })),
   pick: (q) => get('/pick' + query({ q })),
   options: (space) => get(`/spaces/${encodeURIComponent(space)}/options`),
   templates: (space) => get(`/spaces/${encodeURIComponent(space)}/templates`),

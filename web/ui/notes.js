@@ -17,8 +17,10 @@ export async function newNote(space, project) {
 
 const STATES = ['', 'unsorted', 'filed', 'archived'];
 
+const PAGE = 50; // notes per page, as the server sends them
+
 class Notes extends View {
-  static keep = ['tab', 'state', 'project', 'source', 'q', 'similar', 'meaning'];
+  static keep = ['tab', 'state', 'project', 'source', 'q', 'similar', 'meaning', 'pages'];
   static properties = {
     tab: { state: true }, state: { state: true }, project: { state: true }, source: { state: true }, q: { state: true }, similar: { state: true }, meaning: { state: true },
     data: { state: true }, ideas: { state: true },
@@ -34,12 +36,56 @@ class Notes extends View {
     if (this.tab === 'ideas') {
       this.ideas = await this.run(() => store.ideas());
     } else {
-      this.data = await this.run(() => store.notes({ state: this.state, project: this.project, source: this.source, q: this.q, similar: this.similar, meaning: this.meaning ? '1' : '' }));
+      // The list comes in pages. As many as were loaded before are loaded
+      // again, so that coming back finds the list as long as it was.
+      const want = (this.pages || 1) * PAGE;
+      let data = null;
+      while (!data || data.notes.length < Math.min(want, data.total)) {
+        const offset = data ? data.notes.length : 0;
+        const part = await this.run(() => store.notes({ ...this.filter(), offset: offset || '', limit: Math.min(200, want - offset) }));
+        if (!part) return;
+        data = data ? { ...part, notes: [...data.notes, ...part.notes] } : part;
+        if (!part.notes.length) break;
+      }
+      this.data = data;
     }
+  }
+
+  filter() {
+    return { state: this.state, project: this.project, source: this.source, q: this.q, similar: this.similar, meaning: this.meaning ? '1' : '' };
+  }
+
+  // The next page, when the end of the list comes into view or on its button.
+  async more() {
+    const d = this.data;
+    if (this._more || !d || d.notes.length >= d.total) return;
+    this._more = true;
+    const part = await this.run(() => store.notes({ ...this.filter(), offset: d.notes.length }));
+    this._more = false;
+    if (!part || d !== this.data) return;
+    this.pages = Math.ceil((d.notes.length + part.notes.length) / PAGE);
+    this.data = { ...part, notes: [...d.notes, ...part.notes] };
+  }
+
+  updated() {
+    const el = this.querySelector('button[name=more-notes]');
+    if (el === this._moreEl) return;
+    this._seen?.disconnect();
+    this._moreEl = el;
+    if (!el || !window.IntersectionObserver) return;
+    this._seen = new IntersectionObserver((list) => { if (list.some((x) => x.isIntersecting)) this.more(); }, { rootMargin: '600px' });
+    this._seen.observe(el);
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this._seen?.disconnect();
+    this._moreEl = null;
   }
 
   set(key, value) {
     this[key] = value;
+    if (key !== 'tab') this.pages = 1;
     this.reload();
   }
 
@@ -99,6 +145,7 @@ class Notes extends View {
             <button class="similar" title=${t('notes.similar')} @click=${(e) => { e.preventDefault(); this.set('similar', n.id); window.scrollTo(0, 0); }}>≈ ${t('notes.similar')}</button>
           </span>
         </a>`)}
+      ${d.notes.length < d.total ? html`<p class="more-notes"><button name="more-notes" @click=${() => this.more()}>${t('notes.more', { n: d.total - d.notes.length })}</button></p>` : nothing}
       ${d.notes.length ? nothing : html`<p class="empty">${t(d.similar ? 'notes.similar_none' : 'notes.empty')}</p>`}`;
   }
 

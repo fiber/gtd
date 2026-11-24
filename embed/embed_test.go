@@ -181,7 +181,7 @@ func TestTextAndChunks(t *testing.T) {
 			t.Errorf("a chunk of %d characters", len([]rune(x)))
 		}
 	}
-	if c := Chunks(strings.Repeat("x", 100_000)); len(c) != maxChunks {
+	if c := Chunks(strings.Repeat("x", 400_000)); len(c) != maxChunks {
 		t.Errorf("very long text: %d chunks, want the cap %d", len(c), maxChunks)
 	}
 	m := Mean([][]float32{{1, 0}, {0, 1}})
@@ -219,13 +219,13 @@ func TestSimilarityAndIsolation(t *testing.T) {
 	if res := s.svc.SimilarTo(jo, item, 5, nil); len(res.Hits) != 0 {
 		t.Errorf("jo gets similar items for an item she cannot see: %+v", res.Hits)
 	}
-	res := s.svc.Search(context.Background(), jo, "Boat engine reset", 20)
+	res := s.svc.Search(context.Background(), jo, "Boat engine reset", 20, nil)
 	for _, title := range s.titles(jo, res.Hits) {
 		if title != "Garden plan for spring" {
 			t.Errorf("jo's search returned %q", title)
 		}
 	}
-	res = s.svc.Search(context.Background(), robin, "Boat engine reset", 2)
+	res = s.svc.Search(context.Background(), robin, "Boat engine reset", 2, nil)
 	if got := s.titles(robin, res.Hits); len(got) != 2 || !strings.Contains(got[0], "Boat") || !strings.Contains(got[1], "Boat") {
 		t.Errorf("robin's search: %q", got)
 	}
@@ -233,7 +233,7 @@ func TestSimilarityAndIsolation(t *testing.T) {
 	if err := s.st.SetMember("net", "dana", false); err != nil {
 		t.Fatal(err)
 	}
-	if res := s.svc.Search(context.Background(), dana, "Boat engine reset", 20); len(res.Hits) != 0 {
+	if res := s.svc.Search(context.Background(), dana, "Boat engine reset", 20, nil); len(res.Hits) != 0 {
 		t.Errorf("removed member still gets hits: %q", s.titles(robin, res.Hits))
 	}
 	// Trashed items disappear, edited ones are re-embedded.
@@ -242,7 +242,7 @@ func TestSimilarityAndIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.settle()
-	res = s.svc.Search(context.Background(), robin, "session semantics", 20)
+	res = s.svc.Search(context.Background(), robin, "session semantics", 20, nil)
 	if slices.Contains(s.titles(robin, res.Hits), "Boat engine session reset semantics") {
 		t.Error("a trashed item is still found")
 	}
@@ -250,14 +250,14 @@ func TestSimilarityAndIsolation(t *testing.T) {
 	// A capture still in the inbox is found by meaning too.
 	s.add("robin", "robin", core.Item{Kind: core.KindCapture, Title: "need to find a present for Jo"})
 	s.settle()
-	res = s.svc.Search(context.Background(), robin, "present for Jo", 5)
+	res = s.svc.Search(context.Background(), robin, "present for Jo", 5, nil)
 	if got := s.titles(robin, res.Hits); len(got) == 0 || got[0] != "need to find a present for Jo" {
 		t.Errorf("search does not find the capture: %q", got)
 	}
 
 	var nilSvc *Service
 	if nilSvc.Status().State != StateOff || nilSvc.SimilarTo(robin, item, 3, nil).State != StateOff ||
-		nilSvc.Search(context.Background(), robin, "x", 3).State != StateOff || nilSvc.Projects(robin, item, 3) != nil {
+		nilSvc.Search(context.Background(), robin, "x", 3, nil).State != StateOff || nilSvc.Projects(robin, item, 3) != nil {
 		t.Error("a nil service must answer 'off'")
 	}
 }
@@ -287,7 +287,7 @@ func TestPassages(t *testing.T) {
 	}
 	query := "heating bill insulation"
 	find := func() (float32, bool) {
-		for _, h := range s.svc.Search(context.Background(), robin, query, 5).Hits {
+		for _, h := range s.svc.Search(context.Background(), robin, query, 5, nil).Hits {
 			if h.ID == doc {
 				return h.Score, true
 			}
@@ -367,7 +367,7 @@ func TestBackendDown(t *testing.T) {
 	if st := s.svc.Status(); st.Error != "embedder is down" || st.Vectors != 0 {
 		t.Errorf("status = %+v", st)
 	}
-	if res := s.svc.Search(ctx, robin, "example", 5); res.State != StateOffline || len(res.Hits) != 0 {
+	if res := s.svc.Search(ctx, robin, "example", 5, nil); res.State != StateOffline || len(res.Hits) != 0 {
 		t.Errorf("search while offline: %+v", res)
 	}
 	item, _ := robin.Item("robin", id)
@@ -381,7 +381,7 @@ func TestBackendDown(t *testing.T) {
 	if st := s.svc.Status(); st.State != StateOK || st.Vectors != 1 || st.Error != "" {
 		t.Errorf("after recovery: %+v", st)
 	}
-	if res := s.svc.Search(ctx, robin, "example api", 5); res.State != StateOK || len(res.Hits) != 1 {
+	if res := s.svc.Search(ctx, robin, "example api", 5, nil); res.State != StateOK || len(res.Hits) != 1 {
 		t.Errorf("search after recovery: %+v", res)
 	}
 }
@@ -408,7 +408,7 @@ func TestReindexIsIdentical(t *testing.T) {
 		})
 		var answers []string
 		for _, q := range []string{"boat engine", "garden gate", "example api trade"} {
-			res := s.svc.Search(context.Background(), robin, q, 10)
+			res := s.svc.Search(context.Background(), robin, q, 10, nil)
 			answers = append(answers, fmt.Sprintf("%s: %v", q, res.Hits))
 		}
 		return vecs, answers
@@ -425,7 +425,7 @@ func TestReindexIsIdentical(t *testing.T) {
 		t.Errorf("reindex did not wipe: %+v", st)
 	}
 	// While a space is being rebuilt, it gives no answers: a partial index is not ranked.
-	if res := s.svc.Search(context.Background(), robin, "boat engine", 10); res.State != StateBuilding && len(res.Hits) != 0 && s.svc.Status().Queued > 0 {
+	if res := s.svc.Search(context.Background(), robin, "boat engine", 10, nil); res.State != StateBuilding && len(res.Hits) != 0 && s.svc.Status().Queued > 0 {
 		t.Errorf("answer from a partial index: %+v", res)
 	}
 	s.settle()
@@ -521,7 +521,7 @@ func TestTopKSpeed(t *testing.T) {
 		scores := x.scores(query)
 		all := make([]Hit, len(scores))
 		for i, s := range scores {
-			all[i] = Hit{"s", x.ids[i], s}
+			all[i] = Hit{Space: "s", ID: x.ids[i], Score: s}
 		}
 		return best(all, 10)
 	}

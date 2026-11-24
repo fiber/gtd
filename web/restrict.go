@@ -402,11 +402,3 @@ func (s *Server) clarifyGate(v *store.View, user string, c wizard.Clarify) error
 	}
 	return linkTier(links[at], r, capture.ID)
 }
-
-// veilOf says whether an item is "not for other eyes": what the Privacy
-// switch hides. Everything that is not marked for cloud AI, and every
-// confidential note.
-func veilOf(v *store.View, it *core.Item) bool {
-	st, err := v.State(it.Space)
-	return err != nil || it.Confidential || core.Effective(st, it).Tier != core.RestrictOpen
-}

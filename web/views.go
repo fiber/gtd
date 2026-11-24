@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/fiber/gtd/core"
 	"github.com/fiber/gtd/embed"
@@ -179,6 +180,13 @@ var (
 
 // excerpt is the start of a Markdown body as one line of plain text.
 func excerpt(body string, max int) string {
+	// Only the beginning is needed: a long note is not read to its end.
+	if cut := max*8 + 400; len(body) > cut {
+		for cut < len(body) && !utf8.RuneStart(body[cut]) {
+			cut++
+		}
+		body = body[:cut]
+	}
 	text := reExcerptToken.ReplaceAllString(body, "")
 	text = reExcerptMark.ReplaceAllString(text, "")
 	text = strings.TrimSpace(reSpaces.ReplaceAllString(text, " "))
@@ -415,7 +423,7 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 		it = &c
 	}
 	tk := s.tokensFor(v, it, lang)
-	iv := &ItemView{Item: it, BodyHTML: renderMarkdown(it.Body, tk), Transitions: core.Transitions(it),
+	iv := &ItemView{Item: it, BodyHTML: renderBody(it.Body, tk), Transitions: core.Transitions(it),
 		SpaceName: st.Space.Name, ProjectTitle: title(st, it.Project), AreaTitle: title(st, it.Area), ParentTitle: title(st, it.Parent),
 		Blockers: []Named{}, Dependents: []Named{}, Backlinks: []Named{}, Derived: []Named{}, Sources: []Named{},
 		Tasks: len(wizard.TaskLines(it.Body)), Deferred: core.Deferred(it, today), Warnings: []ItemWarning{},
@@ -523,7 +531,7 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 	if it.Kind == core.KindNote {
 		// A note's page lists the notes near it in full; the chip row is
 		// left for what is of another kind.
-		near := s.Embed.SimilarTo(v, it, 24, func(x *core.Item) bool { return x.Kind == core.KindNote })
+		near := s.Embed.LikeItem(v, it, 24, func(x *core.Item) bool { return x.Kind == core.KindNote })
 		iv.RelatedNotes, iv.LinksTo = s.relatedNotes(v, it, near.Hits, linked, today)
 		iv.Related = slices.DeleteFunc(iv.Related, func(r Related) bool { return r.Kind == core.KindNote })
 	}

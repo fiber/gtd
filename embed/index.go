@@ -74,6 +74,10 @@ type Hit struct {
 	Space string  `json:"space"`
 	ID    string  `json:"id"`
 	Score float32 `json:"score"`
+	// Passage is the passage of the item that was nearest (its number among
+	// Chunks of the item's text), where passages were looked at; else 0,
+	// the item's first.
+	Passage int `json:"passage,omitempty"`
 }
 
 // topK keeps the k best hits, best first. Ties go to the smaller ID, so the

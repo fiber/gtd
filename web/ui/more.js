@@ -3,7 +3,7 @@ import { store } from './store.js';
 import { t, loadLanguage, fmtDay, fmtAgo } from './i18n.js';
 import './day.js';
 import './contacts.js';
-import { View, html, nothing, row, select, toast, privacy } from './widgets.js';
+import { View, html, nothing, row, select, chips, meta, shown, veiled, toast, privacy } from './widgets.js';
 import { whoChips, editButton, whenOf } from './appoint.js';
 
 class Areas extends View {
@@ -55,51 +55,94 @@ class Areas extends View {
 }
 customElements.define('gtd-areas', Areas);
 
+const KINDS = [{ value: '', label: 'search.kind.all' }, { value: 'note', label: 'search.kind.note' }, { value: 'action', label: 'search.kind.action' }, { value: 'project', label: 'search.kind.project' }];
+
+// Search: one list of what has the words typed and what is close to them in
+// meaning. The words answer at once; the blended list follows when the
+// server has the query's vector. The ranking, the snippets and the filters
+// are the server's.
 class Search extends View {
-  static properties = { res: { state: true }, hide: { state: true }, asking: { state: true }, editing: { state: true } };
+  // Back from a hit finds the list as it was: what was typed, the filters,
+  // the hits and (the app's job) where it was scrolled to.
+  static keep = ['q', 'kind', 'space', 'source', 'similar', 'res'];
+  static properties = {
+    res: { state: true }, hide: { state: true }, kind: { state: true }, space: { state: true }, source: { state: true }, similar: { state: true },
+    looking: { state: true }, asking: { state: true }, editing: { state: true },
+  };
   constructor() {
     super();
-    // Whether archived notes are left out: kept on this device.
+    this.q = this.kind = this.space = this.source = this.similar = '';
+    this._n = 0;
+    // Whether archived notes are left out: kept on this device. What was
+    // typed last is kept for this tab.
     try { this.hide = localStorage.getItem('gtd.search.hide') === '1'; } catch { this.hide = false; }
+    try { this.q = sessionStorage.getItem('gtd.search.q') || ''; } catch { /* private browsing */ }
   }
-  // The search is still there when you come back from a hit: what was typed
-  // is kept for this tab and searched again.
   firstUpdated() {
     const input = this.querySelector('input[type=search]');
-    input.focus();
-    let last = '';
-    try { last = sessionStorage.getItem('gtd.search.q') || ''; } catch { /* private browsing */ }
-    if (last) {
-      input.value = last;
-      this.search(last, 0);
-    }
+    input.value = this.q;
+    if (!this.res) input.focus();
   }
-  async search(q, wait = 200) {
+  // Something changed, or the screen was opened: the full list, in place.
+  reload() { this.fetch(0, false); }
+  type(q) {
     this.q = q.trim();
+    this.similar = '';
     try { sessionStorage.setItem('gtd.search.q', this.q); } catch { /* private browsing */ }
+    this.fetch(180, true);
+  }
+  // fetch asks the server: with quick, first for the hits by words, which
+  // need no model, then for the blended list. An answer that comes after
+  // the next question was asked is dropped.
+  fetch(wait, quick) {
     clearTimeout(this._wait);
+    const n = ++this._n;
+    this.looking = false;
+    if (!this.q && !this.similar) { this.res = null; return; }
     this._wait = setTimeout(async () => {
-      this.res = this.q ? await this.run(() => store.search(this.q, this.hide ? { archived: '0' } : {})) : null;
+      const opts = { archived: this.hide ? '0' : '', kind: this.kind, space: this.space, source: this.source };
+      if (this.similar) {
+        const res = await this.run(() => store.search('', { ...opts, similar: this.similar }));
+        if (res && n === this._n) this.res = res;
+        return;
+      }
+      if (quick) {
+        const first = await this.run(() => store.search(this.q, { ...opts, phase: 'words' }));
+        if (!first || n !== this._n) return;
+        this.res = first;
+        if (first.semantic !== 'pending') return;
+      }
+      this.looking = true;
+      const full = await this.run(() => store.search(this.q, opts));
+      if (n !== this._n) return;
+      this.looking = false;
+      if (full) this.res = full;
     }, wait);
+  }
+  setFilter(key, value) {
+    this[key] = value;
+    this.fetch(0, false);
+    window.scrollTo(0, 0);
+  }
+  setHide(on) {
+    this.hide = on;
+    try { localStorage.setItem('gtd.search.hide', on ? '1' : '0'); } catch { /* private browsing */ }
+    this.fetch(0, false);
   }
   // With the PIN the search also looks into confidential notes, for the
   // minutes they stay open.
   async unlockSearch(e) {
     e.preventDefault();
     const input = e.target.querySelector('input[name=note-code]');
-    if (await this.run(() => store.unlockNotes(input.value))) this.search(this.q, 0);
+    if (await this.run(() => store.unlockNotes(input.value))) this.fetch(0, false);
     else input.value = '';
   }
   // A note can be put away from the list, without opening it.
   async archive(h) {
     await this.run(() => store.transition(h, 'archived'));
-    this.search(this.q, 0);
+    this.fetch(0, false);
   }
-  hit(h) {
-    const can = h.kind === 'note' && (h.state === 'unsorted' || h.state === 'filed');
-    return row({ ...h, updated: h.created }, { state: true, ages: true, actions: can ? html`<button @click=${() => this.archive(h)}>${t('transition.archived')}</button>` : null });
-  }
-  // All notes on the list can be put away at once; Undo brings them back.
+  // All notes that have the words can be put away at once; Undo brings them back.
   async archiveAll(notes) {
     this.asking = false;
     const done = [];
@@ -111,26 +154,75 @@ class Search extends View {
         const now = await store.item(h.id);
         await store.transition(now, h.state);
       }
-      this.search(this.q, 0);
+      this.fetch(0, false);
     };
     toast(t('search.archived_all', { n: done.length }), false, { label: t('action.undo'), run: undo });
-    this.search(this.q, 0);
+    this.fetch(0, false);
   }
-  setHide(on) {
-    this.hide = on;
-    try { localStorage.setItem('gtd.search.hide', on ? '1' : '0'); } catch { /* private browsing */ }
-    this.search(this.q || '', 0);
+  // Keys in the box: down goes into the list, Esc empties the box.
+  boxKey(e) {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      this.querySelector('.hit')?.focus();
+    } else if (e.key === 'Escape' && (e.target.value || this.similar)) {
+      e.stopPropagation();
+      e.target.value = '';
+      this.type('');
+    }
+  }
+  // Keys in the list: arrows move (j and k are the app's), up from the
+  // first hit goes back to the box, Esc empties the search.
+  listKey(e) {
+    const rows = [...this.querySelectorAll('.hit')];
+    const at = rows.indexOf(document.activeElement);
+    const input = this.querySelector('input[type=search]');
+    if (at < 0) return;
+    if (e.key === 'ArrowDown') rows[Math.min(at + 1, rows.length - 1)].focus();
+    else if (e.key === 'ArrowUp') (at ? rows[at - 1] : input).focus();
+    else if (e.key === 'Escape') { input.value = ''; this.type(''); input.focus(); } else return;
+    e.preventDefault();
+  }
+  hit(h) {
+    const can = h.kind === 'note' && (h.state === 'unsorted' || h.state === 'filed');
+    const several = store.me.spaces.length > 1;
+    return html`
+      <div class="row hit kind-${h.kind}" data-id=${h.id} tabindex="0">
+        <span class="mark" data-kind=${h.kind} data-state=${h.state}></span>
+        <a class="row-main" href=${'i/' + h.id + (h.at === undefined ? '' : '?at=' + h.at)}>
+          <span class="title">${shown(h)}</span>
+          ${h.snippet && !veiled(h) ? html`<span class="snippet">${h.snippet.map((x) => (x.m ? html`<mark>${x.t}</mark>` : x.t))}</span>` : nothing}
+          <span class="meta">
+            <span class="chip kind">${t('kind.' + h.kind)}</span>${meta(h, { state: true, area: true })}
+            ${several ? html`<span class="chip">${h.space_name}</span>` : nothing}
+            ${h.similar ? html`<span class="chip link" title=${Math.round(h.score * 100) + '%'}>≈ ${t('search.by_meaning')}</span>` : nothing}
+            <span class="when">${h.kind === 'note' ? t('search.written', { date: fmtDay(h.created) }) : fmtAgo(h.updated)}</span>
+          </span>
+        </a>
+        <span class="row-actions">
+          <button class="small" title=${t('search.similar_hint')} @click=${() => this.setFilter('similar', h.id)}>≈ ${t('notes.similar')}</button>
+          ${can ? html`<button class="small" @click=${() => this.archive(h)}>${t('transition.archived')}</button>` : nothing}
+        </span>
+      </div>`;
   }
   render() {
     const r = this.res;
-    const exact = (r?.hits || []).filter((h) => !h.similar);
-    const similar = (r?.hits || []).filter((h) => h.similar);
-    // The notes found by the words typed that are not put away yet.
-    const open = exact.filter((h) => h.kind === 'note' && (h.state === 'unsorted' || h.state === 'filed'));
+    const hits = r?.hits || [];
+    const open = r?.similar_to ? [] : r?.open || [];
+    const spaces = store.me.spaces;
+    const note = r && ['off', 'offline', 'building'].includes(r.semantic) ? r.semantic : '';
     return html`
       <header class="bar"><h1>${t('nav.search')}</h1></header>
-      <input class="search" type="search" placeholder=${t('search.placeholder')} @input=${(e) => this.search(e.target.value)}>
-      <p class="search-options"><label class="check"><input type="checkbox" .checked=${this.hide} @change=${(e) => this.setHide(e.target.checked)}> ${t('search.hide_archived')}</label></p>
+      <input class="search" type="search" placeholder=${t('search.placeholder')} @input=${(e) => this.type(e.target.value)} @keydown=${(e) => this.boxKey(e)}>
+      <div class="search-filters">
+        ${chips(KINDS, this.kind, (v) => this.setFilter('kind', v))}
+        ${spaces.length > 1 ? chips([{ value: '', label: 'search.all_spaces' }, ...spaces.map((sp) => ({ value: sp.id, text: sp.name }))], this.space, (v) => this.setFilter('space', v)) : nothing}
+        ${r?.sources?.length ? select(r.sources.map((x) => ({ id: x, title: x })), this.source, (v) => this.setFilter('source', v), t('docs.all_sources')) : nothing}
+        <label class="check"><input type="checkbox" .checked=${this.hide} @change=${(e) => this.setHide(e.target.checked)}> ${t('search.hide_archived')}</label>
+      </div>
+      ${r?.similar_to ? html`<p class="notice similar-to">
+        <span>${t('search.similar_to', { title: r.similar_to.title })}</span>
+        <button @click=${() => this.setFilter('similar', '')}>${t('search.similar_clear')}</button></p>` : nothing}
+      ${note ? html`<p class="notice">${t('ai.note.' + note)}</p>` : nothing}
       ${open.length > 1 ? html`<p class="search-options">${this.asking
         ? html`<span>${t('search.archive_all_sure', { n: open.length })}</span>
           <button class="primary" @click=${() => this.archiveAll(open)}>${t('transition.archived')}</button>
@@ -150,12 +242,12 @@ class Search extends View {
             <span class="what"><span class="title">${e.title || t('day.untitled')}</span>
               ${e.location ? html`<span class="place">${e.location}</span>` : nothing}${whoChips(e)}</span>
             <span class="tail"><span class="chip calendar">${e.calendar}</span>${editButton(e, (x) => { this.editing = x; })}</span></li>`)}</ul>` : nothing}
-      ${this.editing ? html`<gtd-appointment .event=${this.editing} @close=${() => { this.editing = null; this.search(this.q, 0); }}></gtd-appointment>` : nothing}
-      ${(r?.people?.length || r?.events?.length) && exact.length ? html`<h2>${t('search.items')}</h2>` : nothing}
-      ${exact.map((h) => this.hit(h))}
-      ${similar.length ? html`<h2>${t('search.similar')}</h2>${similar.map((h) => this.hit(h))}` : nothing}
-      ${r && !r.hits.length && !r.people?.length && !r.events?.length ? html`<p class="empty">${t('search.empty')}</p>` : nothing}
-      ${r && (r.semantic === 'offline' || r.semantic === 'building') ? html`<p class="notice">${t('ai.note.' + r.semantic)}</p>` : nothing}`;
+      ${this.editing ? html`<gtd-appointment .event=${this.editing} @close=${() => { this.editing = null; this.fetch(0, false); }}></gtd-appointment>` : nothing}
+      ${(r?.people?.length || r?.events?.length) && hits.length ? html`<h2>${t('search.items')}</h2>` : nothing}
+      <div class="hits" @keydown=${(e) => this.listKey(e)}>${hits.map((h) => this.hit(h))}</div>
+      ${this.looking ? html`<p class="search-options looking">${t('search.looking')}</p>` : nothing}
+      ${r && r.total > hits.length ? html`<p class="search-options">${t('search.cut', { n: hits.length, total: r.total })}</p>` : nothing}
+      ${r && !this.looking && !hits.length && !r.people?.length && !r.events?.length ? html`<p class="empty">${t('search.empty')}</p>` : nothing}`;
   }
 }
 customElements.define('gtd-search', Search);

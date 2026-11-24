@@ -28,6 +28,7 @@ import (
 
 	"github.com/fiber/gtd/core"
 	"github.com/fiber/gtd/store"
+	"github.com/fiber/gtd/web/find"
 	"github.com/fiber/gtd/wizard"
 )
 
@@ -1218,6 +1219,13 @@ func (s *Server) options(w http.ResponseWriter, r *http.Request, a actor) error 
 // first: the home of note-taking. Filters: state, project, area and q (every
 // word must occur in title or body). With meaning=1 the notes that are close
 // to q in meaning follow the ones that contain its words, nearest first.
+// notesPage is how many notes the list sends at a time, and notesPageMax
+// the most one request may ask for.
+const (
+	notesPage    = 50
+	notesPageMax = 200
+)
+
 func (s *Server) notes(w http.ResponseWriter, r *http.Request, a actor) error {
 	// What the words typed are matched against: a confidential note's text
 	// only for someone who has unlocked it. No excerpt of it is shown either way.
@@ -1226,19 +1234,41 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request, a actor) error {
 	if err != nil {
 		return err
 	}
-	wordsBody := func(it *core.Item) string {
-		if !open && lockedItem(v, it) {
-			return ""
-		}
-		return it.Body
-	}
 	q := r.URL.Query()
 	words := strings.Fields(strings.ToLower(q.Get("q")))
 	today := s.today()
-	out := []Brief{}
+	// The notes of the filter, and for those found by meaning their score.
+	// Only the page asked for is turned into what the list shows.
+	type found struct {
+		st    *core.State
+		it    *core.Item
+		score float32
+	}
+	out := []found{}
 	counts := map[string]int{}
 	projects := []Named{}
-	sources := []string{} // the document sources notes follow or followed (IMPORT.md §8)
+	sources := []string{}                // the document sources notes follow or followed (IMPORT.md §8)
+	wanted := func(it *core.Item) bool { // the filters besides words and state
+		switch {
+		case q.Get("project") != "" && !it.ForProject(q.Get("project")),
+			q.Get("area") != "" && !it.InArea(q.Get("area")),
+			q.Get("source") != "" && (it.Tracked == nil || it.Tracked.Source != q.Get("source")),
+			q.Get("archived") == "0" && it.State == core.StArchived:
+			return false
+		}
+		return true
+	}
+	// The words are looked for as Search does: in the text the store keeps
+	// in lower case (title, body, fields, attached PDFs), a locked note's
+	// title only.
+	var matched map[string]bool
+	if len(words) > 0 {
+		matched = map[string]bool{}
+		for _, m := range v.Grep(q.Get("q"), open) {
+			matched[m.ID] = true
+		}
+	}
+	hasWords := func(it *core.Item) bool { return matched == nil || matched[it.ID] }
 	for _, sp := range v.Spaces() {
 		st, err := v.State(sp.ID)
 		if err != nil {
@@ -1251,50 +1281,36 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request, a actor) error {
 			if it.Kind != core.KindNote || it.State == core.StTrashed {
 				return
 			}
-			if p := q.Get("project"); p != "" && !it.ForProject(p) {
-				return
-			}
-			if ar := q.Get("area"); ar != "" && !it.InArea(ar) {
-				return
-			}
 			if it.Tracked != nil && !slices.Contains(sources, it.Tracked.Source) {
 				sources = append(sources, it.Tracked.Source)
 			}
-			if src := q.Get("source"); src != "" && (it.Tracked == nil || it.Tracked.Source != src) {
+			if q.Get("space") != "" && sp.ID != q.Get("space") || !wanted(it) || !hasWords(it) {
 				return
-			}
-			text := strings.ToLower(it.Title + "\n" + wordsBody(it))
-			for _, word := range words {
-				if !strings.Contains(text, word) {
-					return
-				}
 			}
 			counts[it.State]++ // per state, within the other filters
 			if state := q.Get("state"); state != "" && it.State != state {
 				return
 			}
-			b := brief(st, it, today, nil)
-			b.Excerpt, b.SpaceName = excerpt(openBody(st, it), 180), sp.Name
-			out = append(out, b)
+			out = append(out, found{st, it, 0})
 		})
 	}
 	sort.Slice(out, func(i, j int) bool {
-		if !out[i].Updated.Equal(out[j].Updated) {
-			return out[i].Updated.After(out[j].Updated)
+		if !out[i].it.Updated.Equal(out[j].it.Updated) {
+			return out[i].it.Updated.After(out[j].it.Updated)
 		}
-		return out[i].ID < out[j].ID
+		return out[i].it.ID < out[j].it.ID
 	})
 	sort.Slice(projects, func(i, j int) bool {
 		return strings.ToLower(projects[i].Title)+projects[i].ID < strings.ToLower(projects[j].Title)+projects[j].ID
 	})
 	sort.Strings(sources)
-	res := map[string]any{"notes": out, "counts": counts, "projects": projects, "sources": sources}
+	res := map[string]any{"counts": counts, "projects": projects, "sources": sources}
 	if text := strings.TrimSpace(q.Get("q")); q.Get("meaning") != "" && text != "" && q.Get("similar") == "" {
 		listed := map[string]bool{}
-		for _, b := range out {
-			listed[b.ID] = true
+		for _, f := range out {
+			listed[f.it.ID] = true
 		}
-		sem := s.Embed.Search(r.Context(), v, text, 60)
+		sem := s.Embed.Search(r.Context(), v, text, 60, nil)
 		for _, h := range sem.Hits {
 			st, err := v.State(h.Space)
 			if err != nil {
@@ -1302,24 +1318,36 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request, a actor) error {
 			}
 			it := st.Item(h.ID)
 			if it == nil || listed[it.ID] || it.Kind != core.KindNote || it.State == core.StTrashed ||
-				q.Get("project") != "" && !it.ForProject(q.Get("project")) || q.Get("area") != "" && !it.InArea(q.Get("area")) {
+				q.Get("space") != "" && it.Space != q.Get("space") || !wanted(it) {
 				continue
 			}
 			// A note that has the words but another state is counted already.
-			text := strings.ToLower(it.Title + "\n" + wordsBody(it))
-			if !slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(text, w) }) {
+			if hasWords(it) {
 				continue
 			}
 			counts[it.State]++
 			if state := q.Get("state"); state != "" && it.State != state {
 				continue
 			}
-			b := brief(st, it, today, nil)
-			b.Excerpt, b.SpaceName, b.Score = excerpt(openBody(st, it), 180), st.Space.Name, h.Score
-			out = append(out, b)
+			out = append(out, found{st, it, h.Score})
 		}
-		res["notes"], res["meaning"] = out, map[string]string{"state": sem.State}
+		res["meaning"] = map[string]string{"state": sem.State}
 	}
+	// The list comes in pages: offset says where one starts, limit how long
+	// it is (notesPage if not given). The counts are of the whole filter.
+	offset, _ := strconv.Atoi(q.Get("offset"))
+	limit, _ := strconv.Atoi(q.Get("limit"))
+	if limit <= 0 {
+		limit = notesPage
+	}
+	from, to := find.Page(len(out), offset, limit, notesPageMax)
+	notes := []Brief{}
+	for _, f := range out[from:to] {
+		b := brief(f.st, f.it, today, nil)
+		b.Excerpt, b.SpaceName, b.Score = excerpt(openBody(f.st, f.it), 180), f.st.Space.Name, f.score
+		notes = append(notes, b)
+	}
+	res["notes"], res["total"], res["offset"] = notes, len(out), from
 	if id := q.Get("similar"); id != "" {
 		// The notes most like one note, nearest first, instead of the filtered
 		// list. Only notes the user can see are compared (invariant 4).
@@ -1343,7 +1371,8 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request, a actor) error {
 				similar = append(similar, b)
 			}
 		}
-		res["notes"], res["similar"] = similar, map[string]string{"id": it.ID, "title": it.Title, "state": sim.State}
+		res["notes"], res["total"], res["offset"] = similar, len(similar), 0
+		res["similar"] = map[string]string{"id": it.ID, "title": it.Title, "state": sim.State}
 	}
 	return reply(w, res)
 }

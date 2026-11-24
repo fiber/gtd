@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"github.com/fiber/gtd/core"
 	"github.com/fiber/gtd/mcp"
 	"github.com/fiber/gtd/store"
+	"github.com/fiber/gtd/web/find"
 )
 
 // The MCP endpoint (COLLAB §7): an assistant or agent works with a user's
@@ -617,7 +619,7 @@ func (s *Server) mcpTools(user string, local bool) []mcp.Tool {
 		},
 		{
 			Name:        "search",
-			Description: "Find items by words in their title, text and attached PDFs. Where the server has a similarity index, items close in meaning follow (similar: true). Archived notes are left out. Each hit says when it was written: a note is a record of its day, not of how things stand now, so say how old your source is and do not present old plans as open.",
+			Description: "Find items by words in their title, text and attached PDFs and, where the server has a similarity index, by meaning: one list, best first (similar: true marks a hit that has none of the words). Each hit has a snippet of the place that matched. Archived notes are left out. Each hit says when it was written: a note is a record of its day, not of how things stand now, so say how old your source is and do not present old plans as open.",
 			Schema:      schema(`"query":{"type":"string"},`+propSpace+`,`+propLimit, "query"),
 			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
 				var in struct {
@@ -643,6 +645,7 @@ func (s *Server) mcpTools(user string, local bool) []mcp.Tool {
 					Space   string `json:"space"`
 					Written string `json:"written"` // the day it was written; old text may no longer hold
 					Similar bool   `json:"similar,omitempty"`
+					Snippet string `json:"snippet,omitempty"` // the place that matched
 				}
 				hits := []hit{}
 				for _, h := range res.Hits {
@@ -650,7 +653,7 @@ func (s *Server) mcpTools(user string, local bool) []mcp.Tool {
 						continue // a hit would confirm what its title or text contains
 					}
 					if in.Space == "" || h.Space == in.Space {
-						hits = append(hits, hit{h.ID, h.Kind, h.State, h.Title, h.Space, h.Created.Format(time.DateOnly), h.Similar})
+						hits = append(hits, hit{h.ID, h.Kind, h.State, h.Title, h.Space, h.Created.Format(time.DateOnly), h.Similar, find.Text(h.Snippet)})
 					}
 				}
 				out := map[string]any{"hits": hits, "by_meaning": res.Semantic}
@@ -678,13 +681,20 @@ func (s *Server) mcpTools(user string, local bool) []mcp.Tool {
 					return nil, err
 				}
 				q := url.Values{}
-				for k, v := range map[string]string{"q": in.Query, "state": in.State, "project": in.Project} {
+				for k, v := range map[string]string{"q": in.Query, "state": in.State, "project": in.Project, "space": in.Space} {
 					if v != "" {
 						q.Set(k, v)
 					}
 				}
+				if in.State == "" {
+					q.Set("archived", "0")
+				}
+				// The newest notes of the filter; how many there are in all
+				// comes with them.
+				q.Set("limit", strconv.Itoa(notesPageMax))
 				var res struct {
 					Notes []Brief `json:"notes"`
+					Total int     `json:"total"`
 				}
 				if err := s.asUser(ctx, user, "GET", "/api/v1/notes?"+q.Encode(), nil, &res); err != nil {
 					return nil, err
@@ -716,8 +726,14 @@ func (s *Server) mcpTools(user string, local bool) []mcp.Tool {
 					notes = append(notes, n)
 				}
 				out := map[string]any{"notes": notes}
+				// What the page did not hold is "more" too.
+				more := res.Total - len(res.Notes)
 				if limit := mcpLimit(in.Limit); len(notes) > limit {
-					out["notes"], out["more"] = notes[:limit], len(notes)-limit
+					notes, more = notes[:limit], more+len(notes)-limit
+					out["notes"] = notes
+				}
+				if more > 0 {
+					out["more"] = more
 				}
 				return out, nil
 			},
