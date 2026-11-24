@@ -3,7 +3,7 @@
 // UI route.
 import { LitElement, html, nothing } from 'lit';
 import { store, net } from './store.js';
-import { loadLanguage, t } from './i18n.js';
+import { loadLanguage, t, fmtClock } from './i18n.js';
 import { go, toast, icon, rel, appPath, privacy } from './widgets.js';
 import { BASE } from './store.js';
 import './capture.js';
@@ -39,7 +39,7 @@ const NAV = [
 class App extends LitElement {
   static properties = {
     path: { state: true }, ready: { state: true }, inbox: { state: true }, agentsWaiting: { state: true },
-    toastMsg: { state: true }, prompt: { state: true }, menu: { state: true }, zen: { state: true }, theme: { state: true }, private: { state: true }, quick: { state: true },
+    next: { state: true }, toastMsg: { state: true }, prompt: { state: true }, menu: { state: true }, zen: { state: true }, theme: { state: true }, private: { state: true }, quick: { state: true },
   };
 
   createRenderRoot() { return this; }
@@ -81,6 +81,10 @@ class App extends LitElement {
     await loadLanguage(store.me ? store.me.lang : (navigator.language || 'en').startsWith('de') ? 'de' : 'en');
     this.ready = true;
     if (store.me) this.count();
+    this.upNext();
+    setInterval(() => this.upNext(), 5 * 60000);
+    setInterval(() => { if (this.next) this.requestUpdate(); }, 30000); // the minutes left
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.upNext(); });
     if (store.me && !net.offline) this.catchUp(true);
     // Arriving from the phone's share sheet: say what became of it.
     const shared = new URLSearchParams(location.search).get('shared');
@@ -201,6 +205,54 @@ class App extends LitElement {
     this.theme = window.gtdTheme(next);
   }
 
+  // What the calendar says comes next, for the title bar. Asked for again
+  // every five minutes and when the window is looked at again; the minutes
+  // left are counted here from the times the server gave.
+  async upNext() {
+    if (!store.me || net.offline) return;
+    let tz = '';
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { /* the server's zone then */ }
+    try { this.next = await store.next({ tz }); } catch { this.next = null; }
+  }
+
+  nextChip() {
+    const n = this.next;
+    if (!n || !n.feeds) return nothing;
+    const now = Date.now();
+    const live = (e) => e && new Date(e.end) > now;
+    const busy = live(n.busy) ? n.busy : null;
+    const next = n.next && new Date(n.next.start) > now ? n.next : null;
+    if (n.next && !next && !this._nextAsked) { this._nextAsked = true; this.upNext().then(() => { this._nextAsked = false; }); } // it has begun: ask what is next now
+    const sameDay = (iso) => new Date(iso).toDateString() === new Date(now).toDateString();
+    const left = (iso) => {
+      const min = Math.max(1, Math.round((new Date(iso) - now) / 60000));
+      const h = Math.floor(min / 60), m = min % 60;
+      return h ? (m ? t('next.hm', { h, m }) : t('next.hours', { h })) : t('next.min', { n: min });
+    };
+    const name = (e) => (this.private ? '' : ' ' + (e.title || t('day.untitled')));
+    let lead, short = '', rest = '', soon = false, join = ''; // short: what a narrow title bar has room for
+    if (busy) {
+      lead = t('next.until', { time: fmtClock(busy.end) });
+      rest = name(busy).trim();
+      if (next && sameDay(next.start)) rest += (rest ? ' · ' : '') + t('next.then', { time: fmtClock(next.start) }) + name(next);
+      join = busy.join || '';
+    } else if (next && sameDay(next.start)) {
+      lead = t('next.free', { time: left(next.start) });
+      short = left(next.start);
+      rest = fmtClock(next.start) + name(next);
+      soon = new Date(next.start) - now < 10 * 60000;
+      if (soon) join = next.join || '';
+    } else {
+      lead = t('next.none');
+      if (next) rest = t('next.tomorrow', { time: fmtClock(next.start) }) + name(next);
+    }
+    return html`
+      <span class="upnext ${busy ? 'busy' : ''} ${soon ? 'soon' : ''} ${busy || next && sameDay(next.start) ? '' : 'idle'}">
+        <a href="calendar" title=${t('next.hint')}><b class="long">${lead}</b><b class="short">${short || lead}</b>${rest ? html`<span class="rest">${rest}</span>` : nothing}</a>
+        ${join && !this.private ? html`<a class="join" href=${join} target="_blank" rel="noopener">${t('day.join')}</a>` : nothing}
+      </span>`;
+  }
+
   async count() {
     try {
       const inbox = await store.inbox();
@@ -234,6 +286,7 @@ class App extends LitElement {
   async onLogin() {
     await loadLanguage(store.me.lang);
     this.count();
+    this.upNext();
     this.requestUpdate();
     // What was captured before the session ended is still here: say so, and send it.
     if (net.queued) toast(t('offline.sending', { n: net.queued }));
@@ -328,6 +381,7 @@ class App extends LitElement {
         <div class="nav-more ${this.menu ? 'open' : ''}">
           ${NAV.slice(BAR, -1).map(item)}
           <span class="nav-gap"></span>
+          ${this.nextChip()}
           <a class="nav-item tool ${active('/help') ? 'on' : ''}" href="help" title=${t('nav.help')}>${icon.help}<span class="text">${t('nav.help')}</span></a>
           <button class="nav-item tool privacy ${this.private ? 'on' : ''}" title=${t('capture.private_hint')} aria-pressed=${this.private}
             @click=${() => { this.private = !this.private; privacy.set(this.private); }}>

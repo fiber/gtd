@@ -45,6 +45,10 @@ type calFeed struct {
 	// year, say) and has no address to read again. Its text is user state
 	// of its own (calFileKey), parsed when first asked for.
 	File bool `json:"file,omitempty"`
+	// Eve: what this calendar holds also shows on the day before, as
+	// something for that evening (a bin that is collected at six in the
+	// morning goes out the night before).
+	Eve bool `json:"eve,omitempty"`
 }
 
 // calFileKey is the user state that holds an uploaded calendar's text.
@@ -313,6 +317,7 @@ type calFeedView struct {
 	Last   string `json:"last,omitempty"`  // the last day it has something on
 	Open   bool   `json:"open,omitempty"`
 	UsedUp bool   `json:"used_up,omitempty"` // its last appointment is over
+	Eve    bool   `json:"eve,omitempty"`     // also shown the evening before
 }
 
 func (s *Server) calViews(user string) []calFeedView {
@@ -322,7 +327,7 @@ func (s *Server) calViews(user string) []calFeedView {
 		loc = time.UTC
 	}
 	for _, f := range s.calFeeds(user) {
-		v := calFeedView{ID: f.ID, Name: f.Name, File: f.File}
+		v := calFeedView{ID: f.ID, Name: f.Name, File: f.File, Eve: f.Eve}
 		if u, err := url.Parse(f.URL); err == nil && !f.File {
 			v.Host = u.Hostname()
 		}
@@ -354,6 +359,7 @@ func (s *Server) calViews(user string) []calFeedView {
 //	GET    /me/calendars               → {feeds: [...]}
 //	POST   /me/calendars {name, url}   → the same, after reading the new feed once
 //	POST   /me/calendars/{id}/refresh  → the same, after reading that feed again
+//	PUT    /me/calendars/{id} {eve}    → the same; eve: also show it the evening before
 //	DELETE /me/calendars/{id}
 func (s *Server) calendarFeeds(w http.ResponseWriter, r *http.Request, a actor) error {
 	feeds := s.calFeeds(a.user)
@@ -394,6 +400,17 @@ func (s *Server) calendarFeeds(w http.ResponseWriter, r *http.Request, a actor) 
 		s.fetchFeed(r.Context(), a.user, f) // so that the answer says whether it works
 	case at < 0:
 		return fmt.Errorf("%w: calendar %q", core.ErrNotFound, id)
+	case r.Method == "PUT":
+		var in struct {
+			Eve bool `json:"eve"`
+		}
+		if err := body(r, &in); err != nil {
+			return err
+		}
+		feeds[at].Eve = in.Eve
+		if err := s.st.PutUserState(a.user, calStateKey, feeds); err != nil {
+			return err
+		}
 	case r.Method == "POST":
 		if !feeds[at].File {
 			s.fetchFeed(r.Context(), a.user, feeds[at])
@@ -512,6 +529,9 @@ type dayEvent struct {
 	Join string `json:"join,omitempty"`
 	// Birthday: not an appointment of a calendar but a contact's birthday
 	// (contacts.go). Title is their name; Age is what they turn, if known.
+	// Eve: this is tomorrow's, shown today because its calendar is one to
+	// be reminded of the evening before. Start and End are the real ones.
+	Eve      bool `json:"eve,omitempty"`
 	Birthday bool `json:"birthday,omitempty"`
 	Age      int  `json:"age,omitempty"`
 
@@ -580,6 +600,82 @@ func (s *Server) appointments(user string, from, to time.Time, loc *time.Locatio
 		return a.Title < b.Title
 	})
 	return events, feeds, stale
+}
+
+// eves returns what begins on the day after [from, to) in the calendars the
+// user wants to hear of the evening before, by start. They come after the
+// day's own appointments.
+func (s *Server) eves(user string, from, to time.Time, loc *time.Location) []dayEvent {
+	var out []dayEvent
+	from, to = from.AddDate(0, 0, 1), to.AddDate(0, 0, 1)
+	for _, f := range s.calFeeds(user) {
+		d := s.calOf(user, f)
+		if !f.Eve || d.cal == nil {
+			continue
+		}
+		for _, o := range d.cal.Occurrences(from, to, loc) {
+			if o.Start.Before(from) {
+				continue // it began earlier: its evening was before
+			}
+			out = append(out, dayEvent{Start: o.Start.In(loc), End: o.End.In(loc), AllDay: o.AllDay, Title: o.Summary,
+				Location: o.Location, Calendar: f.Name, Free: true, Eve: true})
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Start.Before(out[j].Start) })
+	return out
+}
+
+// upNext picks, of a user's appointments, the one that runs at now (the one
+// that ends last, if several do) and the first that begins after now. What
+// takes no time of the day is left out: all-day entries, birthdays, what the
+// calendar marks as free, and reminders for the evening before.
+func upNext(events []dayEvent, now time.Time) (busy, next *dayEvent) {
+	for i := range events {
+		e := &events[i]
+		if e.AllDay || e.Birthday || e.Free || e.Eve || !e.End.After(e.Start) {
+			continue
+		}
+		switch {
+		case !e.Start.After(now) && e.End.After(now):
+			if busy == nil || e.End.After(busy.End) {
+				busy = e
+			}
+		case e.Start.After(now):
+			if next == nil || e.Start.Before(next.Start) {
+				next = e
+			}
+		}
+	}
+	return busy, next
+}
+
+// nextUp answers the title bar: what runs now and what comes next, today
+// or tomorrow, so that the client can say how much time is left until then.
+//
+//	GET /next?tz=<zone> → {now, feeds, busy?: {title, start, end, join}, next?: {…}}
+func (s *Server) nextUp(w http.ResponseWriter, r *http.Request, a actor) error {
+	loc, err := s.zoneOf(a.user, r.URL.Query().Get("tz"))
+	if err != nil {
+		return err
+	}
+	now := s.st.Now().In(loc)
+	day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	events, feeds, _ := s.appointments(a.user, day, day.AddDate(0, 0, 2), loc)
+	type short struct {
+		Title string    `json:"title"`
+		Start time.Time `json:"start"`
+		End   time.Time `json:"end"`
+		Join  string    `json:"join,omitempty"`
+	}
+	out := map[string]any{"now": now, "feeds": feeds}
+	busy, next := upNext(events, now)
+	if busy != nil {
+		out["busy"] = short{busy.Title, busy.Start, busy.End, busy.Join}
+	}
+	if next != nil {
+		out["next"] = short{next.Title, next.Start, next.End, next.Join}
+	}
+	return reply(w, out)
 }
 
 // knownPeople are the names gtd knows for a user: members of their spaces,
@@ -669,6 +765,7 @@ func (s *Server) day(w http.ResponseWriter, r *http.Request, a actor) error {
 		d.dress(today)
 		d.dress(tomorrow)
 	}
+	today = append(today, s.eves(a.user, from, next, loc)...)
 	return reply(w, map[string]any{"date": from.Format(time.DateOnly), "tz": loc.String(), "from": from, "to": next,
 		"feeds": feeds, "stale": stale, "events": today, "tomorrow": tomorrow})
 }
@@ -733,6 +830,7 @@ func (s *Server) weeks(w http.ResponseWriter, r *http.Request, a actor) error {
 		events, n, old := s.appointments(a.user, from, from.AddDate(0, 0, 1), loc)
 		feeds, stale = n, stale || old
 		dress.dress(events)
+		events = append(events, s.eves(a.user, from, from.AddDate(0, 0, 1), loc)...)
 		if events == nil {
 			events = []dayEvent{}
 		}

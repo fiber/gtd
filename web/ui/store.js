@@ -359,6 +359,8 @@ export const store = {
   weeks: (params) => get('/weeks' + query(params)),
   calendars: () => get('/me/calendars'),
   addCalendar: (name, url) => post('/me/calendars', { name, url }),
+  setCalendar: (id, patch) => request('PUT', '/me/calendars/' + encodeURIComponent(id), patch),
+  next: (params) => get('/next' + query(params)),
   refreshCalendar: (id) => post(`/me/calendars/${encodeURIComponent(id)}/refresh`),
   removeCalendar: (id) => request('DELETE', '/me/calendars/' + encodeURIComponent(id)),
   // A calendar that comes as a file: a new one (name), or a newer file for one that is there (id).

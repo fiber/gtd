@@ -155,6 +155,7 @@ type dayRes struct {
 		Location   string
 		Calendar   string
 		Free       bool
+		Eve        bool
 		Person     string
 	}
 	Tomorrow []struct{ Title string }

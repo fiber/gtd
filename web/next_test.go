@@ -1,0 +1,142 @@
+package web
+
+import (
+	"testing"
+	"time"
+)
+
+func TestUpNext(t *testing.T) {
+	at := func(h, m int) time.Time { return time.Date(2026, 11, 24, h, m, 0, 0, time.UTC) }
+	ev := func(title string, from, to time.Time) dayEvent { return dayEvent{Title: title, Start: from, End: to} }
+	allDay := dayEvent{Title: "Bins", Start: at(0, 0), End: at(0, 0).AddDate(0, 0, 1), AllDay: true}
+	free := dayEvent{Title: "Focus", Start: at(10, 0), End: at(11, 0), Free: true}
+	birthday := dayEvent{Title: "Kim", Start: at(0, 0), End: at(0, 0), Birthday: true}
+	eve := dayEvent{Title: "Glass", Start: at(30, 0), End: at(31, 0), Eve: true}
+	point := ev("Reminder", at(10, 30), at(10, 30))
+	for name, c := range map[string]struct {
+		events     []dayEvent
+		now        time.Time
+		busy, next string
+	}{
+		"nothing":                {nil, at(9, 0), "", ""},
+		"before the first":       {[]dayEvent{ev("Sync", at(10, 0), at(10, 30)), ev("Lunch", at(12, 0), at(13, 0))}, at(9, 0), "", "Sync"},
+		"in one, another later":  {[]dayEvent{ev("Sync", at(10, 0), at(10, 30)), ev("Lunch", at(12, 0), at(13, 0))}, at(10, 10), "Sync", "Lunch"},
+		"at the minute it ends":  {[]dayEvent{ev("Sync", at(10, 0), at(10, 30)), ev("Lunch", at(12, 0), at(13, 0))}, at(10, 30), "", "Lunch"},
+		"at the minute it opens": {[]dayEvent{ev("Sync", at(10, 0), at(10, 30))}, at(10, 0), "Sync", ""},
+		"after the last":         {[]dayEvent{ev("Sync", at(10, 0), at(10, 30))}, at(11, 0), "", ""},
+		"two at once":            {[]dayEvent{ev("Short", at(10, 0), at(10, 30)), ev("Long", at(10, 0), at(11, 30))}, at(10, 5), "Long", ""},
+		"what takes no time":     {[]dayEvent{allDay, free, birthday, eve, point, ev("Lunch", at(12, 0), at(13, 0))}, at(10, 15), "", "Lunch"},
+		"tomorrow's first":       {[]dayEvent{ev("Sync", at(10, 0), at(10, 30)), ev("Early", at(32, 0), at(33, 0))}, at(18, 0), "", "Early"},
+	} {
+		busy, next := upNext(c.events, c.now)
+		got := func(e *dayEvent) string {
+			if e == nil {
+				return ""
+			}
+			return e.Title
+		}
+		if got(busy) != c.busy || got(next) != c.next {
+			t.Errorf("%s: busy %q next %q, want %q and %q", name, got(busy), got(next), c.busy, c.next)
+		}
+	}
+}
+
+// A calendar marked "the evening before" shows what it holds also on the day
+// before, after that day's own appointments, and the title bar is told what
+// comes next.
+func TestEveningBeforeAndNext(t *testing.T) {
+	s := newSite(t)
+	now := time.Date(2026, 11, 23, 8, 0, 0, 0, time.UTC)
+	s.st.Now = func() time.Time { return now }
+	robin := s.login("robin")
+	robin.ok("GET", "/api/v1/day?tz=UTC", nil, nil)
+	var f feedsRes
+	if code, body := sendFile(t, robin, "/api/v1/me/calendars", "bins.ics", binsFile, map[string]string{"name": "Bins"}, &f); code != 200 {
+		t.Fatalf("upload: %d %s", code, body)
+	}
+	work := "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:1\r\nSUMMARY:Sync\r\nDTSTART:20261123T090000Z\r\nDTEND:20261123T093000Z\r\nEND:VEVENT\r\n" +
+		"BEGIN:VEVENT\r\nUID:2\r\nSUMMARY:Lunch\r\nDTSTART:20261123T120000Z\r\nDTEND:20261123T130000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+	if code, body := sendFile(t, robin, "/api/v1/me/calendars", "work.ics", work, map[string]string{"name": "Work"}, nil); code != 200 {
+		t.Fatalf("upload: %d %s", code, body)
+	}
+	var day dayRes
+	robin.ok("GET", "/api/v1/day?tz=UTC", nil, &day)
+	if day.titles() != "Sync | Lunch" {
+		t.Errorf("without the mark, the day before has nothing of the bins: %s", day.titles())
+	}
+	var marked struct {
+		Feeds []struct {
+			ID  string
+			Eve bool
+		}
+	}
+	robin.ok("PUT", "/api/v1/me/calendars/"+f.Feeds[0].ID, map[string]any{"eve": true}, &marked)
+	if len(marked.Feeds) != 2 || !marked.Feeds[0].Eve || marked.Feeds[1].Eve {
+		t.Fatalf("the mark: %+v", marked)
+	}
+	robin.ok("GET", "/api/v1/day?tz=UTC", nil, &day)
+	if n := len(day.Events); n != 3 || day.Events[2].Title != "Residual waste" || !day.Events[2].Eve || !day.Events[2].Free ||
+		day.Events[2].Start.Format(time.DateOnly) != "2026-11-24" || day.Events[0].Eve {
+		t.Errorf("the day before: %+v", day.Events)
+	}
+	// On its own day it is there as before, once.
+	robin.ok("GET", "/api/v1/day?tz=UTC&date=2026-11-24", nil, &day)
+	if len(day.Events) != 1 || day.Events[0].Title != "Residual waste" || day.Events[0].Eve {
+		t.Errorf("its own day: %+v", day.Events)
+	}
+	var weeks struct {
+		Days []struct {
+			Date   string
+			Events []struct {
+				Title string
+				Eve   bool
+			}
+		}
+	}
+	robin.ok("GET", "/api/v1/weeks?tz=UTC", nil, &weeks)
+	for _, d := range weeks.Days {
+		eves := 0
+		for _, e := range d.Events {
+			if e.Eve {
+				eves++
+			}
+		}
+		if want := map[string]int{"2026-11-23": 1}[d.Date]; eves != want {
+			t.Errorf("weeks, %s: %d reminders, want %d", d.Date, eves, want)
+		}
+	}
+
+	type short struct {
+		Title      string
+		Start, End time.Time
+	}
+	var next struct {
+		Feeds      int
+		Busy, Next *short
+	}
+	robin.ok("GET", "/api/v1/next?tz=UTC", nil, &next)
+	if next.Feeds != 2 || next.Busy != nil || next.Next == nil || next.Next.Title != "Sync" || next.Next.Start.Hour() != 9 {
+		t.Errorf("at eight: %+v %+v", next.Busy, next.Next)
+	}
+	now = time.Date(2026, 11, 23, 9, 10, 0, 0, time.UTC)
+	next.Busy, next.Next = nil, nil
+	robin.ok("GET", "/api/v1/next?tz=UTC", nil, &next)
+	if next.Busy == nil || next.Busy.Title != "Sync" || next.Next == nil || next.Next.Title != "Lunch" {
+		t.Errorf("in the first: %+v %+v", next.Busy, next.Next)
+	}
+	now = time.Date(2026, 11, 23, 14, 0, 0, 0, time.UTC)
+	next.Busy, next.Next = nil, nil
+	robin.ok("GET", "/api/v1/next?tz=UTC", nil, &next)
+	if next.Busy != nil || next.Next != nil {
+		t.Errorf("after the last (the bins are no appointment): %+v %+v", next.Busy, next.Next)
+	}
+	// Another user's bar has nothing of it.
+	var other struct {
+		Feeds      int
+		Busy, Next *short
+	}
+	s.login("dana").ok("GET", "/api/v1/next?tz=UTC", nil, &other)
+	if other.Feeds != 0 || other.Busy != nil || other.Next != nil {
+		t.Errorf("another user: %+v", other)
+	}
+}

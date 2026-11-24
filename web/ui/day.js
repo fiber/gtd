@@ -70,8 +70,22 @@ class Day extends View {
       </li>`;
   }
 
+  // What a calendar marked "the evening before" holds tomorrow: a line for
+  // tonight that says when it is.
+  eve(e) {
+    return html`
+      <li class="eve">
+        <span class="when">${t('day.eve')}</span>
+        <span class="what">${this.hidden_ ? html`<span class="veiled">${t('day.private')}</span>` : html`
+          <span class="title">${e.title || t('day.untitled')}</span>
+          <span class="place">${t('day.eve_for', { when: e.all_day ? t('day.all_day') : fmtClock(e.start) })}</span>`}</span>
+        <span class="tail"><span class="chip calendar">${e.calendar}</span></span>
+      </li>`;
+  }
+
   entry(e, d) {
     if (e.birthday) return this.birthday(e);
+    if (e.eve) return this.eve(e);
     const now = Date.now();
     const state = e.all_day ? '' : new Date(e.end) <= now ? 'past' : new Date(e.start) <= now ? 'now' : '';
     return html`
@@ -185,6 +199,11 @@ class Calendars extends View {
     if (res) this.take(res);
   }
 
+  async setEve(f, on) {
+    const res = await this.run(() => store.setCalendar(f.id, { eve: on }));
+    if (res) this.take(res);
+  }
+
   async remove(f) {
     const res = await this.run(() => store.removeCalendar(f.id));
     if (res) this.take(res);
@@ -204,7 +223,9 @@ class Calendars extends View {
             ${f.error ? html`<small class="error">${t('calendar.err.' + f.error)}</small>` : nothing}
             ${f.unknown ? html`<small>${t(f.unknown === 1 ? 'calendar.unknown_one' : 'calendar.unknown', { n: f.unknown })}</small>` : nothing}
             ${f.zones ? html`<small>${t(f.zones === 1 ? 'calendar.zones_one' : 'calendar.zones', { n: f.zones })}</small>` : nothing}</span></span>
-          <span class="row-actions">${f.file
+          <span class="row-actions">
+            <label class="check" title=${t('calendar.eve_hint')}><input type="checkbox" .checked=${!!f.eve} @change=${(e) => this.setEve(f, e.target.checked)}> ${t('calendar.eve')}</label>
+            ${f.file
             ? html`<label class="button">${t('calendar.file_replace')}<input type="file" accept=".ics,text/calendar" hidden ?disabled=${this.busy} @change=${(e) => this.replaceFile(f, e)}></label>`
             : html`<button ?disabled=${this.busy} @click=${() => this.again(f)}>${t('calendar.again')}</button>`}
             <button @click=${() => this.remove(f)}>${t('action.remove')}</button></span></div>`)}

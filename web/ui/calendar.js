@@ -52,6 +52,15 @@ class Calendar extends View {
             <a class="title" href=${'people/' + encodeURIComponent(e.person)}>${e.title}</a>${e.age ? html` <small>${t('day.turns', { n: e.age })}</small>` : nothing}`}
         </li>`;
     }
+    if (e.eve) {
+      return html`
+        <li class="eve" title=${this.hidden_ ? '' : e.calendar}>
+          <span class="when">${t('day.eve')}</span>
+          ${this.hidden_ ? html`<span class="veiled">${t('day.private')}</span>` : html`
+            <span class="title">${e.title || t('day.untitled')}</span>
+            <span class="cal">${t('day.eve_for', { when: e.all_day ? t('day.all_day') : fmtClock(e.start) })}</span>`}
+        </li>`;
+    }
     const now = Date.now();
     const state = e.all_day ? 'allday' : new Date(e.end) <= now ? 'past' : new Date(e.start) <= now ? 'now' : '';
     return html`

@@ -179,6 +179,16 @@ before a note was marked stay in its history. Keep passwords and the like in a
 password manager. Each user has their own PIN; in a shared space a confidential
 note opens for every member with theirs.
 
+### What comes next
+
+On a wide window the title bar says how much time your calendar leaves: "1 h 12 min
+free" and the next appointment, or until when the current one runs, with its Join
+link. All-day entries and what the calendar marks as free do not count.
+
+A calendar can be marked **Evening before** (Settings › Calendars). What it holds
+tomorrow then also shows today as "this evening": a bin that is collected at six in
+the morning goes out the night before, and nobody has to make an action for it.
+
 ### Search
 
 Search looks by words and by meaning at once, while you type. What contains the

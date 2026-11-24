@@ -902,3 +902,27 @@ button.find-similar { position: fixed; z-index: 30; transform: translateX(-50%);
 .chip.refused { --c: var(--danger, var(--warn)); }
 .row.done-pending .title { text-decoration: line-through; color: var(--faint); }
 .plan-action.unsent .title { color: var(--muted); }
+
+/* The title bar says how much time the calendar leaves until the next appointment. */
+.upnext { display: none; }
+@media (min-width: 860px) {
+  .upnext { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; margin-right: 8px; font-size: .88rem; color: var(--on-ink); }
+  .upnext a { color: inherit; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 5px 11px; border-radius: 999px; background: rgb(255 255 255 / .09); }
+  .upnext a:hover { background: rgb(255 255 255 / .16); }
+  .upnext b { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .upnext .rest { margin-left: 8px; opacity: .78; }
+  .upnext.soon a:first-child, .upnext.busy a:first-child { background: var(--accent); color: #fff; }
+  .upnext .join { flex: none; font-weight: 650; }
+}
+.upnext .short { display: none; }
+/* A narrower title bar has room for the time only, and none for "nothing
+   more today"; below 1300px the tabs fill the bar and the chip is left out. */
+@media (min-width: 860px) and (max-width: 1299px) { .upnext { display: none; } }
+@media (min-width: 1300px) and (max-width: 1459px) {
+  .upnext { flex: none; margin-right: 4px; }
+  .upnext .rest, .upnext .join, .upnext .long, .upnext.idle { display: none; }
+  .upnext .short { display: inline; }
+}
+.day li.eve .when, .cal-day li.eve .when { color: var(--accent-strong); }
+.cal-day li.eve .when { display: inline; margin-right: 5px; }
+.calendar-feed .check { font-size: .86rem; white-space: nowrap; }

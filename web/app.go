@@ -227,7 +227,9 @@ func (s *Server) initApp() {
 	m.HandleFunc("GET /api/v1/me/calendars", s.user(s.calendarFeeds))
 	m.HandleFunc("POST /api/v1/me/calendars", s.user(s.calendarFeeds))
 	m.HandleFunc("POST /api/v1/me/calendars/{id}/refresh", s.user(s.calendarFeeds))
+	m.HandleFunc("PUT /api/v1/me/calendars/{id}", s.user(s.calendarFeeds))
 	m.HandleFunc("DELETE /api/v1/me/calendars/{id}", s.user(s.calendarFeeds))
+	m.HandleFunc("GET /api/v1/next", s.user(s.nextUp))
 	for _, method := range []string{"POST", "GET", "DELETE"} {
 		m.HandleFunc(method+" /mcp", s.mcpServe) // its own door for tokens (mcp.go)
 	}
