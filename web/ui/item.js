@@ -371,11 +371,18 @@ class Note extends View {
     else go('/projects');
   }
 
+  // A note from this item, with a link back. From a note it starts empty: an
+  // idea that grows out of another. From anything else it starts with the
+  // text written there, files included: what was collected while doing an
+  // action becomes reference material. The source keeps its text.
   async fork() {
     const it = this.item;
+    const carry = it.kind !== 'note' && !!(it.body || '').trim();
     const res = await this.run(() => store.create(it.space, {
       kind: 'note', state: it.project ? 'filed' : 'unsorted', project: it.project || '',
-      title: t('note.fork_title', { title: it.title }), derived_from: [it.id], body: `[[${it.id}]]\n\n`,
+      title: carry ? it.title : t('note.fork_title', { title: it.title }), derived_from: [it.id],
+      body: `[[${it.id}]]\n\n` + (carry ? it.body.trim() + '\n' : ''),
+      ...(carry && it.attachments?.length ? { attachments: it.attachments } : {}),
     }));
     if (res) go('/i/' + res.ops[0].item + '?edit=1');
   }

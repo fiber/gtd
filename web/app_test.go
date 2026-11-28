@@ -1713,3 +1713,27 @@ func TestDetachOverHTTP(t *testing.T) {
 		t.Errorf("detaching twice: %d", code)
 	}
 }
+
+// TestNoteFromAction is what "New note from this" sends for an action: a note
+// that starts with the action's text and carries its files, so that what the
+// text shows is there in the note too. The action keeps both.
+func TestNoteFromAction(t *testing.T) {
+	s := newSite(t)
+	c := s.login("robin")
+	action := c.create("robin", map[string]any{"kind": "action", "title": "Compare tariffs", "body": "Collected so far."})
+	sha := upload(t, c, action, "tariffs.txt", "a: 12, b: 14")
+	var src ItemView
+	c.ok("GET", "/api/v1/items/"+action, nil, &src)
+	note := c.create("robin", map[string]any{"kind": "note", "state": "unsorted", "title": src.Title, "derived_from": []string{action},
+		"body": "[[" + action + "]]\n\n" + src.Body + "\n[[att:" + sha + "]]\n", "attachments": src.Attachments})
+	var iv ItemView
+	c.ok("GET", "/api/v1/items/"+note, nil, &iv)
+	if !strings.Contains(iv.BodyHTML, "Collected so far.") || !strings.Contains(iv.BodyHTML, `href="i/`+action+`"`) ||
+		!strings.Contains(iv.BodyHTML, `download="tariffs.txt"`) || strings.Contains(iv.BodyHTML, "unavailable") || len(iv.Attachments) != 1 {
+		t.Errorf("note from action: %q, attachments %+v", iv.BodyHTML, iv.Attachments)
+	}
+	c.ok("GET", "/api/v1/items/"+action, nil, &src)
+	if src.Body != "Collected so far." || len(src.Attachments) != 1 {
+		t.Errorf("the action afterwards: body %q, attachments %+v", src.Body, src.Attachments)
+	}
+}

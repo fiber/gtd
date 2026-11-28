@@ -315,7 +315,9 @@ the clustered sweep exists (M5).
   thread ("call Brent about Equinix API"). Every thread entry has "Make this an
   action", which creates an action in that project.
 - **Fork:** "New note from this" creates a note with `derived_from: [source]` and a
-  link back, for ideas that turn into something else.
+  link back, for ideas that turn into something else. From an item that is not a
+  note (an action, a project) the new note also starts with that item's text and
+  carries its attachments, and takes its title; the source is not changed.
 - **Project view = plan view** (§6.4). It also has a "might belong here" strip: the
   5 nearest unsorted or unfiled notes, one tap to file.
 - **Digest** ("Collate" on a project, subtree or area): an AI-generated note

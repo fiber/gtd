@@ -362,7 +362,10 @@ Archived; the filter box takes words; the project list narrows to one project.
 - **Images and files**: paste a screenshot straight from the clipboard, drop a file
   onto the text, or use the paperclip. Images appear inline.
 - **New note from this** starts a note that links back to the one you are reading,
-  for an idea that grows out of another.
+  for an idea that grows out of another. On an action or a project it does more:
+  the new note starts with the text you wrote there, files included. That is how
+  what you collected while doing something becomes reference material. The action
+  keeps its text.
 - **Task lines**: any line written as `- [ ] call the plumber` is a candidate action.
 - **Templates**: if the space has templates for notes, choosing one in Details on an
   empty note fills in its skeleton (for example "Agenda / Decisions").
