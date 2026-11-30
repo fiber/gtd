@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/cockroachdb/pebble/v2"
 
@@ -264,6 +265,37 @@ func (v *View) Ops(spaceID string, n int) ([]core.Op, error) {
 	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
 		out[i], out[j] = out[j], out[i]
 	}
+	return out, it.Error()
+}
+
+// OpsSince returns the ops of a space from since on, oldest first. The log
+// is read backwards until an op is a day older than since: ops are logged
+// in the order they arrive, and one that was made offline carries the time
+// it was made.
+func (v *View) OpsSince(spaceID string, since time.Time) ([]core.Op, error) {
+	if err := v.check(spaceID); err != nil {
+		return nil, err
+	}
+	p := opPrefix(spaceID)
+	it, err := v.s.db.NewIter(&pebble.IterOptions{LowerBound: []byte(p), UpperBound: prefixEnd(p)})
+	if err != nil {
+		return nil, err
+	}
+	defer it.Close()
+	var out []core.Op
+	for ok := it.Last(); ok; ok = it.Prev() {
+		var op core.Op
+		if err := json.Unmarshal(it.Value(), &op); err != nil {
+			return nil, fmt.Errorf("key %q: %v", it.Key(), err)
+		}
+		if op.TS.Before(since.Add(-24 * time.Hour)) {
+			break
+		}
+		if !op.TS.Before(since) {
+			out = append(out, op)
+		}
+	}
+	slices.Reverse(out)
 	return out, it.Error()
 }
 

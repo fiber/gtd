@@ -217,6 +217,7 @@ type User struct {
 	PersonalContexts []string `json:"personal_contexts,omitempty"`
 	Aliases          []string `json:"aliases,omitempty"` // how the user appears in notes ("Sven", "SE")
 	ReviewWeekday    int      `json:"review_weekday,omitempty"`
+	NoCoach          bool     `json:"no_coach,omitempty"` // hints about how titles are put, and why the review lists what it lists, are off
 	PersonalSpace    string   `json:"personal_space"`
 }
 

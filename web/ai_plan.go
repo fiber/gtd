@@ -131,7 +131,13 @@ func (s *Server) reviewPrep(w http.ResponseWriter, r *http.Request, a actor) err
 			shown = append(shown, e)
 		}
 	}
-	out := map[string]any{"totals": totals}
+	inboxOld := 0
+	for _, st := range states {
+		if st.Space.Kind == core.SpacePersonal {
+			inboxOld += core.OldInbox(st, today)
+		}
+	}
+	out := map[string]any{"totals": totals, "inbox_old": inboxOld}
 	proposed := map[string]ai.Decision{}
 	if r.Method == http.MethodPost {
 		if p, _, err := s.aiOf(a.user); err != nil {

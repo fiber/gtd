@@ -209,6 +209,8 @@ func (s *Server) initApp() {
 	m.HandleFunc("POST /api/v1/outbox/notes/ack", s.user(s.linkNotes))
 	m.HandleFunc("POST /api/v1/items/{id}/handover", s.user(s.handOver))
 	m.HandleFunc("POST /api/v1/items/{id}/step", s.user(s.stepBeside))
+	m.HandleFunc("POST /api/v1/items/{id}/wording", s.user(s.wording))
+	m.HandleFunc("GET /api/v1/done", s.user(s.done))
 	m.HandleFunc("POST /api/v1/items/{id}/project", s.user(s.projectAround))
 	m.HandleFunc("POST /api/v1/items/{id}/delegate", s.user(s.delegate))
 	m.HandleFunc("POST /api/v1/items/{id}/handback", s.user(s.handBack))
@@ -605,7 +607,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request, a actor) error {
 		contexts = []string{}
 	}
 	return reply(w, map[string]any{
-		"user": map[string]any{"id": u.ID, "name": u.Name, "admin": slices.Contains(s.Admins, u.ID), "personal_contexts": contexts,
+		"user": map[string]any{"id": u.ID, "name": u.Name, "admin": slices.Contains(s.Admins, u.ID), "personal_contexts": contexts, "coach": !u.NoCoach,
 			"aliases": append([]string{}, u.Aliases...)},
 		"ai":       s.aiInfo(a.user),
 		"lang":     s.lang(r, a.user),
@@ -626,6 +628,7 @@ func (s *Server) setMe(w http.ResponseWriter, r *http.Request, a actor) error {
 		PersonalContexts *[]string `json:"personal_contexts"`
 		Aliases          *[]string `json:"aliases"`
 		ReviewWeekday    *int      `json:"review_weekday"` // 1 Monday … 7 Sunday, 0 none
+		Coach            *bool     `json:"coach"`          // hints for learning the method
 	}
 	if err := body(r, &in); err != nil {
 		return err
@@ -636,6 +639,9 @@ func (s *Server) setMe(w http.ResponseWriter, r *http.Request, a actor) error {
 				return fmt.Errorf("%w: language %q", core.ErrInvalid, *in.Lang)
 			}
 			u.Lang = *in.Lang
+		}
+		if in.Coach != nil {
+			u.NoCoach = !*in.Coach
 		}
 		if in.ReviewWeekday != nil {
 			if *in.ReviewWeekday < 0 || *in.ReviewWeekday > 7 {

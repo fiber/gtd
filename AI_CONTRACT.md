@@ -216,6 +216,15 @@ Input: per group up to 25 note titles, only those that may go to the backend
 array of `{n, name}`; names of one to four words and at most 40 characters are
 taken, the rest ignored. Shown in the page, stored nowhere.
 
+### 3.10 `wording` — is the title a next action, or an outcome (button on the item)
+Input: whether it is an action or a project, its title, and for an action the title
+of its project if that may go to the backend. Nothing else of the item is sent.
+Output: three lines, `FITS: yes|no`, `WHY:` one sentence, `TITLE:` a proposal in the
+title's language. An answer without `FITS:` is an error; a proposal equal to the
+title is no proposal. Shown on the page with "Use this title", which is the user's
+own patch; stored nowhere. Gated like every generation: the space's setting and the
+item's tier.
+
 ### 3.7 Image description (optional flag, M7+)
 For a multimodal model only: a one-line description of images without text, used
 **only** for embedding and search input (`x/`), never written into content.

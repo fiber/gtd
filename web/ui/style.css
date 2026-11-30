@@ -948,3 +948,29 @@ button.find-similar { position: fixed; z-index: 30; transform: translateX(-50%);
 .chip.file { display: inline-flex; align-items: center; gap: 6px; }
 .chip.file img { width: 28px; height: 28px; object-fit: cover; border-radius: 5px; margin: 2px 0 2px -4px; }
 .quick-files { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+
+/* Done: the retrospective */
+.done-filters { margin: 8px 0; align-items: center; }
+.done-filters .range { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: .88rem; }
+.done-filters .range input { width: auto; min-height: 34px; }
+.done-sum { color: var(--muted); margin: 14px 0 6px; }
+.done-weeks { display: flex; gap: 14px; align-items: flex-end; margin: 6px 0 18px; overflow-x: auto; }
+.done-weeks .week { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: .78rem; color: var(--muted); }
+.done-weeks .bar { width: 34px; border-radius: 4px 4px 0 0; background: var(--accent); opacity: .75; }
+.done-weeks .n { font-weight: 700; color: var(--text); }
+.done-group h2 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 1rem; margin: 18px 0 4px; }
+.done-group h2 .n { color: var(--muted); font-weight: 500; font-size: .85rem; }
+.done-row { display: flex; gap: 10px; justify-content: space-between; align-items: baseline; padding: 6px 2px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+.done-row .meta { display: inline-flex; gap: 8px; align-items: center; color: var(--muted); white-space: nowrap; }
+.done-row.is-dropped .title { text-decoration: line-through; color: var(--muted); }
+.review-links { margin: 0 0 10px; }
+.buttons.center { justify-content: center; }
+
+/* Hints on how a title is put */
+.coach { margin: 6px 0 10px; font-size: .88rem; color: var(--muted); }
+.coach ul { list-style: none; margin: 0 0 4px; padding: 0; }
+.coach li { padding: 2px 0 2px 12px; border-left: 3px solid var(--line); margin: 3px 0; }
+.coach .verdict { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 6px 0 0; color: var(--text); }
+.coach .proposal { font-weight: 600; }
+.prep p.why { margin: 0 0 6px; color: var(--muted); font-size: .85rem; }
+.notice.inbox-old { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }

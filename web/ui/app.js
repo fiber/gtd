@@ -14,6 +14,7 @@ import './projects.js';
 import './item.js';
 import './board.js';
 import './admin.js';
+import './done.js';
 import './more.js';
 import './people.js';
 import './ask.js';
@@ -346,6 +347,7 @@ class App extends LitElement {
     if (p === '/notes/links') return html`<gtd-notes-links></gtd-notes-links>`;
     if (p === '/notes/thin') return html`<gtd-notes-thin></gtd-notes-thin>`;
     if (p === '/review') return html`<gtd-review></gtd-review>`;
+    if (p === '/done') return html`<gtd-done></gtd-done>`;
     if (p === '/sweep') return html`<gtd-sweep></gtd-sweep>`;
     if (p === '/help') return html`<gtd-help></gtd-help>`;
     if (p === '/board') return html`<gtd-board></gtd-board>`;

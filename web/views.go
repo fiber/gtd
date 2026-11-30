@@ -280,6 +280,7 @@ type ItemView struct {
 	Deferred     bool            `json:"deferred"`
 	Rollup       *core.Rollup    `json:"rollup,omitempty"`
 	Warnings     []ItemWarning   `json:"warnings"`
+	Hints        []string        `json:"hints,omitempty"` // how the title is put (core/coach.go), unless the user turned hints off
 	TemplateDef  *core.Template  `json:"template_def,omitempty"`
 	Templates    []core.Template `json:"templates"` // the space's templates for this kind
 	// Related are the items most similar in meaning, from all the viewer's
@@ -508,6 +509,9 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 	if it.Kind == core.KindProject {
 		r := core.Rollups(st, today)[it.ID]
 		iv.Rollup = &r
+	}
+	if u := s.st.User(v.User()); u != nil && !u.NoCoach {
+		iv.Hints = core.TitleHints(st, it)
 	}
 	for _, w := range core.Warnings(st, today) {
 		if w.Item == it.ID {

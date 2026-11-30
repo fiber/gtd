@@ -407,6 +407,8 @@ export const store = {
     return res;
   },
   reviewPrep: (ask) => (ask ? post('/review/prep', {}) : get('/review/prep')),
+  done: (filter) => get('/done?' + new URLSearchParams(Object.entries(filter).filter(([, v]) => v !== '' && v != null))),
+  wording: (id) => post(`/items/${encodeURIComponent(id)}/wording`, {}),
   people: () => get('/people'),
   person: (name) => get('/people/' + encodeURIComponent(name)),
   setTalked: (name, clear) => put(`/people/${encodeURIComponent(name)}/talked`, { clear: !!clear }),

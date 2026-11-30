@@ -420,6 +420,11 @@ class Settings extends View {
             String(me.review.weekday || ''), async (v) => { await this.run(() => store.setMe({ review_weekday: Number(v) })); this.requestUpdate(); document.querySelector('gtd-app').requestUpdate(); },
             t('option.none'))}
           <small>${t('settings.review_hint')}</small></div>
+        <div class="field"><label>${t('settings.coach')}</label>
+          <div class="tick"><label class="check"><input type="checkbox" .checked=${!!me.user.coach}
+            @change=${async (e) => { await this.run(() => store.setMe({ coach: e.target.checked })); this.requestUpdate(); }}>
+            <span>${t('settings.coach_on')}</span></label></div>
+          <small>${t('settings.coach_hint')}</small></div>
         <div class="field"><label>${t('nav.theme')}</label>
           ${select([{ id: 'light', title: t('theme.light') }, { id: 'dark', title: t('theme.dark') }, { id: 'system', title: t('theme.system') }],
             window.gtdTheme(), (v) => { window.gtdTheme(v); document.querySelector('gtd-app').theme = v; })}</div>

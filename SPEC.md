@@ -396,6 +396,12 @@ action and its chain (open actions tied by `blocked_by` in either direction, sam
 home project) into it; inside a project it is a sub-project. `Delegate` gives an
 open action to a member of its shared space (owner) or to a name (`waiting_on`).
 
+Hints for learning the method (`core/coach.go`): `TitleHints` looks at the shape of
+an open action's or project's title (one word; an action named like its project or
+a project like one of its actions; two steps joined by and/und/&/+; a question) and
+returns keys the client words. No language is judged. The item view carries them
+unless the user turned hints off (`no_coach`). They never block an op.
+
 ### 6.3 Project liveness
 A project is **alive** if it or any descendant project has an action in `next` or
 `waiting`, a deferred action, or a `planned` action whose open blockers are owned by
@@ -545,6 +551,13 @@ reachable through a gateway").
 - `GET /items/{id}/comments` · comments are created via ops
 - `POST /attachments` (multipart) → `{sha256, mime, size}` · `GET /att/{sha}` · `GET /att/{sha}/thumb`
 - `GET /search?q=` · `GET /engage?...`
+- `GET /done?days=|from=&to=&space=&area=&project=&who=&dropped=` → what was
+  finished in the period, by project (`groups`), with a count per week, read from the
+  op log (`core.Finished`): the day is the day of the transition, and what was
+  reopened since is not listed.
+- `POST /items/{id}/step` `{title, where, link}` · `POST /items/{id}/project` ·
+  `POST /items/{id}/delegate` `{to}` (§6.2, `core/grow.go`) · `POST /items/{id}/wording`
+  (AI_CONTRACT §3.10)
 - `GET /notifications` · `POST /notifications/{id}/dismiss`
 - `POST /wizard/{clarify|review|sweep}/start` → `{session, step}` ·
   `POST /wizard/{kind}/{session}/step` → `{step}` or `{done, ops}` (§5)

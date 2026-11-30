@@ -311,12 +311,35 @@ entry.
    Activate, keep or drop.
 8. **Areas**: an area with no active project is a part of your life you are not moving.
 
+**What got done**, the button above the review, is the look back: everything
+finished in the last 7, 14, 30 or 90 days, or between two dates, grouped by project,
+with a count per week. Narrow it to an area, a project (its sub-projects included), a
+space or a person, add what was dropped if you want to see that too, and use **Copy
+as text** for a status report. The day shown is the day a thing was finished.
+
 Each answer takes effect at once. You can stop anywhere and continue later, on any
 device: the review remembers where you were. Set your review day in Settings, and a
 banner reminds you on that day.
 
 Items you deferred come back by themselves on their date, marked "back today" for
 three days.
+
+## Learning the method
+
+gtd points out a few things while you are still getting used to the method:
+
+- On an action or project whose title has a telling shape: a single word ("Kitchen"),
+  two steps joined in one ("Call Kim and book the room"), a question, or an action
+  and a project with the same name. The hint says what is missing and gives an
+  example. It looks at the shape only, so it works in any language and stays quiet
+  about everything else.
+- With an AI model set up, **✦ Check wording** on the same page asks the model
+  whether the title reads as a next action (or, for a project, as a finished result)
+  and offers a rewording. You take it or leave it.
+- Before the weekly review, each list of things that have not moved says in one
+  sentence why it matters, and inbox items older than two days are counted.
+
+**Settings › Learning the method** turns the hints off once the habits are there.
 
 ## Projects
 

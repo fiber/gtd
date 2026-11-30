@@ -16,13 +16,14 @@ class Note extends View {
   static properties = {
     itemId: {}, item: { state: true }, comments: { state: true }, editing: { state: true },
     preview: { state: true }, picks: { state: true }, showOriginal: { state: true }, more: { state: true },
-    showPreview: { state: true }, saveState: { state: true }, saved: { state: true }, moving: { state: true }, proposals: { state: true }, asking: { state: true }, grow: { state: true },
+    showPreview: { state: true }, saveState: { state: true }, saved: { state: true }, moving: { state: true }, proposals: { state: true }, asking: { state: true }, grow: { state: true }, wording: { state: true },
   };
 
   willUpdate(changed) {
     if (changed.has('itemId') && changed.get('itemId') !== undefined) {
       this.editing = false;
       this.grow = null;
+      this.wording = null;
       this.item = null;
       this.reload();
     }
@@ -386,6 +387,47 @@ class Note extends View {
       ...(carry && it.attachments?.length ? { attachments: it.attachments } : {}),
     }));
     if (res) go('/i/' + res.ops[0].item + '?edit=1');
+  }
+
+  // How the title is put: hints from its shape (the server's, unless turned
+  // off in Settings), and on request what the model says about its wording,
+  // with a proposal to take or leave.
+  async checkWording() {
+    this.wording = { asking: true };
+    const res = await this.run(() => store.wording(this.item.id));
+    this.wording = res || null;
+  }
+
+  async useWording() {
+    const title = this.wording.title;
+    this.wording = null;
+    await this.set('title', title);
+  }
+
+  coach(it) {
+    if (!['action', 'project'].includes(it.kind) || ['done', 'dropped', 'trashed'].includes(it.state)) return nothing;
+    const text = {
+      one_word: () => (it.kind === 'project' ? t('coach.one_word_project') : t('coach.one_word_action')),
+      same_as_project: () => t('coach.same_as_project'),
+      like_action: () => t('coach.like_action'),
+      two_steps: () => t('coach.two_steps'),
+      question: () => t('coach.question'),
+    };
+    const hints = (it.hints || []).filter((h) => text[h]);
+    const ai = store.me.ai?.on && store.me.user.coach;
+    const w = this.wording;
+    if (!hints.length && !ai) return nothing;
+    return html`
+      <div class="coach">
+        ${hints.length ? html`<ul>${hints.map((h) => html`<li>${text[h]()}</li>`)}</ul>` : nothing}
+        ${ai ? html`<button class="quiet" ?disabled=${!!w?.asking} title=${t('coach.check_hint', { model: store.me.ai.name })}
+          @click=${() => this.checkWording()}>${w?.asking ? t('tasklines.asking') : '✦ ' + t('coach.check')}</button>` : nothing}
+        ${w && !w.asking ? html`<p class="verdict">
+          <span><b>${w.fits ? t('coach.fits') : t('coach.fits_not')}</b> ${w.why}</span>
+          ${w.title ? html`<span class="proposal">✦ ${w.title}</span>
+            <button class="primary" @click=${() => this.useWording()}>${t('coach.use')}</button>` : nothing}
+          <button @click=${() => { this.wording = null; }}>${t('action.close')}</button></p>` : nothing}
+      </div>`;
   }
 
   // What grows out of an action: a step before or after it, a project around
@@ -808,6 +850,7 @@ class Note extends View {
         ${it.handed_to ? html`<p class="notice">${t('item.delegated_by_you', { name: it.handed_to })}</p>` : nothing}
         ${it.delegated_by === store.me.user.id && it.owner !== store.me.user.id ? html`
           <p class="notice">${t('item.delegated_by_you', { name: it.owner })}</p>` : nothing}
+        ${editable ? this.coach(it) : nothing}
         ${contactCard(it.contact_card, true)}
         ${it.warnings.length ? html`<ul class="warnings">${it.warnings.map((w) => html`<li>
           <span>${t('warning.short.' + w.Type, { other: w.other_title || '', date: fmtDate(w.other_target), own: fmtDate(it.target) })}</span>

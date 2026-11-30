@@ -44,9 +44,13 @@ class ReviewPrep extends View {
 
   render() {
     const d = this.data;
-    if (!d || !d.entries.length) return nothing;
+    if (!d) return nothing;
+    const coach = store.me.user.coach;
+    const inbox = d.inbox_old ? html`<p class="notice inbox-old"><span>${t(d.inbox_old === 1 ? 'prep.inbox_old_one' : 'prep.inbox_old', { n: d.inbox_old })}${coach ? ' ' + t('prep.why.inbox') : ''}</span>
+      <a class="button" href="clarify">${t('inbox.clarify')}</a></p>` : nothing;
+    if (!d.entries.length) return inbox;
     const total = Object.values(d.totals).reduce((a, b) => a + b, 0);
-    return html`
+    return html`${inbox}
       <details class="prep" ?open=${!!this.open} @toggle=${(e) => { this.open = e.target.open; }}>
         <summary>${t(total === 1 ? 'prep.title_one' : 'prep.title', { n: total })}</summary>
         <div class="prep-head">
@@ -58,6 +62,7 @@ class ReviewPrep extends View {
           const list = d.entries.filter((e) => e.reason === r);
           return html`
             <h3>${t('prep.reason.' + r)}${d.totals[r] > list.length ? html` <small>${t('prep.more', { n: d.totals[r] - list.length })}</small>` : nothing}</h3>
+            ${coach ? html`<p class="why">${t('prep.why.' + r)}</p>` : nothing}
             ${list.map((e) => this.entry(e))}`;
         })}
       </details>`;
