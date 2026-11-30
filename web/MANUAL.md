@@ -607,8 +607,10 @@ done."
   under `env` in Claude Code's `settings.json` was not enough when we tried it
   (Claude Code 2.1.33x).
 - *A login page comes back* where the site signs users in itself: the web server
-  must let requests with a gtd token through (README, "Sign-in by the web server
-  in front").
+  must let a program's requests through without the site's sign-in: those with a
+  gtd token, and for a linked server or `gtdtool agent` the two addresses they use
+  (README, "Sign-in by the web server in front"). gtd checks the token itself and
+  ignores the sign-in header for them.
 - The token is part of the command: it ends up in the shell's history and in
   Claude Code's settings file on that machine. Revoke it in Settings if either
   is seen by someone else.

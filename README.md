@@ -123,12 +123,23 @@ header itself on every request. Without
 at start. Requests with an API token (agents, `gtdtool`) do not use the header.
 
 The web server needs two things for `/gtd/`: the same protection and header as the
-other applications, and a way past the site's sign-in for requests that carry a gtd
-token, since a program cannot fill in a login page. With nginx:
+other applications, and a way past the site's sign-in for what a program sends,
+since a program cannot fill in a login page. Three kinds of request are a
+program's:
+
+- anything with a gtd token in its `Authorization` header: assistants (`/gtd/mcp`),
+  `gtdtool`, capture shortcuts;
+- `POST /gtd/api/v1/link`: what a linked server or an agent's runner sends. It is
+  sealed, with the token inside, so there is no header to go by;
+- `GET /gtd/api/v1/outbox/wake`: the WebSocket a linked server or runner listens
+  on, entered with a one-time ticket.
+
+gtd checks each of them itself, and never looks at the sign-in header for them.
+With nginx:
 
 ```nginx
 location /gtd/ {
-    error_page 418 = @gtd_token;
+    error_page 418 = @gtd_program;
     if ($http_authorization ~ "^Bearer gtd_") { return 418; }   # tokens: no site sign-in
 
     # … here: what protects the other applications, and sets $user …
@@ -138,14 +149,26 @@ location /gtd/ {
     proxy_pass http://127.0.0.1:8640;
     client_max_body_size 500m;
 }
-location @gtd_token {
+location = /gtd/api/v1/link        { error_page 418 = @gtd_program; return 418; }
+location = /gtd/api/v1/outbox/wake { error_page 418 = @gtd_program; return 418; }
+location @gtd_program {
     proxy_set_header User-Name "";
     proxy_set_header Gtd-Proxy-Secret "";
     proxy_set_header Host $host;
+    proxy_http_version 1.1;                       # for the WebSocket
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_read_timeout 300s;
     proxy_pass http://127.0.0.1:8640;
     client_max_body_size 500m;
 }
 ```
+
+(`$connection_upgrade` is the usual `map $http_upgrade $connection_upgrade { default
+upgrade; '' close; }`.) These requests reach gtd from the whole network the web
+server serves, without the site's sign-in in front: what protects them is the
+token, which can be revoked in Settings and, for an assistant, is limited by its
+type and area.
 
 An account that has no gtd password is not asked for one where gtd otherwise asks
 again (Administration, showing a calendar's address); one that has a password is.
