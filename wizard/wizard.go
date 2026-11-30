@@ -106,14 +106,18 @@ type Env struct {
 	// Links are the names of the user's linked servers: a capture can be
 	// sent to the inbox of one of them, and an action can be handed to the
 	// person there.
-	Links     []string
-	User      string
-	Today     string // YYYY-MM-DD
-	Space     *core.Space
-	Projects  []Ref // open projects, by title
-	Areas     []Ref // active areas, by title
-	Contexts  []string
-	Templates []core.Template
+	Links []string
+	// Colleagues are the other users of the server who are not members of
+	// the space: an action can be given to one (they get a copy, and it
+	// waits for them here).
+	Colleagues []Ref
+	User       string
+	Today      string // YYYY-MM-DD
+	Space      *core.Space
+	Projects   []Ref // open projects, by title
+	Areas      []Ref // active areas, by title
+	Contexts   []string
+	Templates  []core.Template
 
 	// Similar and SuggestProjects come from the embedding index, if there is
 	// one. The wizard works the same without them.

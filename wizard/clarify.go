@@ -58,6 +58,7 @@ type Clarify struct {
 	Complete   bool        `json:"complete,omitempty"`  // the project is finished with DoneActions
 	Duplicate  string      `json:"duplicate,omitempty"` // the item this capture is a duplicate of
 	WaitingOn  string      `json:"waiting_on,omitempty"`
+	GiveTo     string      `json:"give_to,omitempty"`  // the user of this server the action is given to; it is then waited for
 	HandTo     string      `json:"hand_to,omitempty"`  // the linked server the action is handed to; it is then waited for
 	Delegate   string      `json:"delegate,omitempty"` // the member who gets the action
 	Context    string      `json:"context,omitempty"`
@@ -136,6 +137,9 @@ func (c Clarify) whoOptions(env Env) []Option {
 	opts := []Option{{Value: "me", Label: "clarify.opt.me"}}
 	for _, m := range env.Members {
 		opts = append(opts, Option{Value: "member:" + m.ID, Text: m.Title})
+	}
+	for _, u := range env.Colleagues {
+		opts = append(opts, Option{Value: "user:" + u.ID, Text: u.Title})
 	}
 	for _, name := range env.Links {
 		opts = append(opts, Option{Value: "link:" + name, Label: "clarify.opt.hand_over", Text: name})
@@ -608,6 +612,12 @@ func (c Clarify) Next(env Env, in Input, newID func() string) (next Clarify, ops
 			c.Delegate = id
 		} else if name, ok := strings.CutPrefix(who, "link:"); ok {
 			c.HandTo, c.WaitingOn = name, name
+		} else if id, ok := strings.CutPrefix(who, "user:"); ok {
+			for _, u := range env.Colleagues {
+				if u.ID == id {
+					c.GiveTo, c.WaitingOn = id, u.Title
+				}
+			}
 		}
 	}
 	if c.Context, err = pick("context"); err != nil {

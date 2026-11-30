@@ -1914,6 +1914,13 @@ func (s *Server) wizardEnv(v *store.View, ws *wizardSession) (wizard.Env, error)
 		for _, l := range s.userLinks(ws.user) {
 			env.Links = append(env.Links, l.Name)
 		}
+		// Whoever else has an account here can be given the action.
+		for id, name := range s.names(ws.user) {
+			if u := s.st.User(id); u != nil && !u.Disabled && !slices.ContainsFunc(env.Members, func(m wizard.Ref) bool { return m.ID == id }) {
+				env.Colleagues = append(env.Colleagues, wizard.Ref{ID: id, Title: name})
+			}
+		}
+		slices.SortFunc(env.Colleagues, func(a, b wizard.Ref) int { return strings.Compare(a.Title, b.Title) })
 		// Where a capture may go: it can stay, or move to a shared space of
 		// the user. Each choice says who will see it there.
 		for _, sp := range v.Spaces() {
@@ -2089,7 +2096,25 @@ func (s *Server) wizardStep(w http.ResponseWriter, r *http.Request, a actor) err
 			return err
 		}
 	}
-	if ws.kind == "clarify" && ws.clarify.HandTo == "" {
+	if ws.kind == "clarify" && ws.clarify.GiveTo != "" {
+		// The action that waits for a colleague is given to them: they get
+		// their copy, as by "Delegate…" on the action's page.
+		if id := handedItem(logged, ws.clarify.WaitingOn); id != "" {
+			it, err := v.Find(id)
+			if err != nil {
+				return err
+			}
+			st, err := v.State(it.Space)
+			to := s.colleague(a.user, ws.clarify.GiveTo)
+			if err != nil || to == nil {
+				return fmt.Errorf("%w: user %q, to give item %s to", core.ErrNotFound, ws.clarify.GiveTo, id)
+			}
+			space := it.Space
+			if err := s.giveTo(a.user, it, st, func(ops ...core.Op) error { _, err := v.Apply(space, ops...); return err }, to); err != nil {
+				return err
+			}
+		}
+	} else if ws.kind == "clarify" && ws.clarify.HandTo == "" {
 		// "Someone else: <an agent's name>" hands over like the chip does.
 		if err := s.handToAgents(v, a.user, logged); err != nil {
 			return err

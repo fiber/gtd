@@ -290,3 +290,51 @@ func TestTakeBackWithNote(t *testing.T) {
 		t.Errorf("jo's thread: %+v", thread)
 	}
 }
+
+// TestClarifyGivesToUser: in Clarify, "Who" offers the other users of the
+// server. Choosing one makes the action wait for them and puts a copy in
+// their inbox, as "Delegate…" on the action's page does.
+func TestClarifyGivesToUser(t *testing.T) {
+	s := newSite(t)
+	robin, jo := s.login("robin"), s.login("jo")
+	area := robin.create("robin", map[string]any{"kind": "area", "title": "Yard"})
+	var cap struct{ ID string }
+	robin.ok("POST", "/api/v1/capture", map[string]any{"text": "the gate latch is loose"}, &cap)
+	var w struct{ Session string }
+	robin.ok("POST", "/api/v1/wizard/clarify/start", map[string]string{}, &w)
+	var r struct {
+		Done bool
+		Step struct {
+			Fields []struct {
+				Key     string
+				Options []struct{ Value, Text string }
+			}
+		}
+	}
+	step := func(choice string, values map[string]string) (int, string) {
+		return robin.do("POST", "/api/v1/wizard/clarify/"+w.Session+"/step", map[string]any{"choice": choice, "values": values}, &r)
+	}
+	step("change", map[string]string{"title": "Fix the gate latch"})
+	offered := false
+	for _, f := range r.Step.Fields {
+		for _, o := range f.Options {
+			offered = offered || f.Key == "who" && o.Value == "user:jo" && o.Text == "Jo"
+		}
+	}
+	if !offered {
+		t.Fatalf("Who does not offer Jo: %+v", r.Step.Fields)
+	}
+	if code, body := step("apply", map[string]string{"title": "Fix the gate latch", "area": area, "who": "user:jo"}); code != 200 || !r.Done {
+		t.Fatalf("apply: %d %s", code, body)
+	}
+	var iv ItemView
+	robin.ok("GET", "/api/v1/items/"+cap.ID, nil, &iv)
+	if iv.State != core.StWaiting || iv.WaitingOn != "Jo" || iv.HandedTo != "@jo" {
+		t.Errorf("robin's action: %s waiting_on=%q handed_to=%q", iv.State, iv.WaitingOn, iv.HandedTo)
+	}
+	var in struct{ Captures []Brief }
+	jo.ok("GET", "/api/v1/inbox", nil, &in)
+	if len(in.Captures) != 1 || !strings.Contains(in.Captures[0].Title, "Fix the gate latch") {
+		t.Errorf("jo's inbox: %+v", in.Captures)
+	}
+}

@@ -796,7 +796,8 @@ func TestDelegationOverHTTP(t *testing.T) {
 		code, _ := robin.do("POST", "/api/v1/wizard/clarify/"+w.Session+"/step", map[string]any{"choice": choice, "values": values}, &r)
 		return code, r
 	}
-	// With the shared space chosen, "Who" offers its other members.
+	// With the shared space chosen, "Who" offers its other members, and
+	// whoever else has an account (they would get a copy).
 	_, r := answer("change", "title", "Fix the export of files over 2 GB", "space", "net")
 	var who []string
 	for _, f := range r.Step.Fields {
@@ -806,7 +807,7 @@ func TestDelegationOverHTTP(t *testing.T) {
 			}
 		}
 	}
-	if r.Step.Key != "clarify" || !slices.Equal(who, []string{"me=clarify.opt.me", "member:dana=Dana", "person=clarify.opt.person"}) {
+	if r.Step.Key != "clarify" || !slices.Equal(who, []string{"me=clarify.opt.me", "member:dana=Dana", "user:jo=Jo", "person=clarify.opt.person"}) {
 		t.Fatalf("who: %s %v", r.Step.Key, who)
 	}
 	if code, _ := answer("apply", "title", "Fix the export of files over 2 GB", "space", "net", "who", "member:jo"); code != 400 {
