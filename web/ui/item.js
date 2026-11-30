@@ -457,7 +457,8 @@ class Note extends View {
     const res = await this.run(() => store.delegate(this.item.id, to));
     if (!res) return;
     this.grow = null;
-    toast(res.owner ? t('grow.delegated_owner', { name: res.owner }) : t('grow.delegated_name', { name: res.waiting_on }));
+    toast(res.owner ? t('grow.delegated_owner', { name: res.owner })
+      : res.given_to ? t('grow.delegated_user', { name: res.given_to }) : t('grow.delegated_name', { name: res.waiting_on }));
     await this.reload();
   }
 
@@ -470,7 +471,7 @@ class Note extends View {
       this.updateComplete.then(() => this.querySelector('form.grow input[type=text]')?.focus());
     };
     const shared = store.space(it.space)?.kind === 'shared';
-    const names = [...new Set([...(shared ? store.space(it.space).members : []), ...(it.options.people || [])])].filter((n) => n !== store.me.user.id);
+    const names = [...new Set([...(shared ? store.space(it.space).members : []), ...(store.me.users || []), ...(it.options.people || [])])].filter((n) => n !== store.me.user.id);
     return html`
       <div class="buttons grow">
         ${open ? html`<button class=${this.grow === 'before' ? 'on' : ''} title=${t('grow.before_hint')} @click=${pick('before')}>${t('grow.before')}</button>` : nothing}
@@ -492,7 +493,7 @@ class Note extends View {
           <datalist id="delegates">${names.map((n) => html`<option value=${n}></option>`)}</datalist>
           <button type="submit" class="primary">${t('grow.delegate_do')}</button>
           <button type="button" @click=${() => { this.grow = null; }}>${t('action.cancel')}</button>
-          <small>${shared ? t('grow.delegate_hint') : t('grow.delegate_hint_personal')}</small>
+          <small>${shared ? t('grow.delegate_hint') : (store.me.users || []).length ? t('grow.delegate_hint_users') : t('grow.delegate_hint_personal')}</small>
         </form>` : nothing}`;
   }
 
@@ -892,12 +893,12 @@ class Note extends View {
           </form>` : nothing}
         ${it.hand_back ? html`
           <form class="notice handback" @submit=${(e) => this.handBackLink(e)}>
-            <span>${t('item.delegated_to_you', { name: it.from_link })}</span>
+            <span>${t('item.delegated_to_you', { name: it.from_link })} ${t('item.handover_thread')}</span>
             <input type="text" name="why" required placeholder=${t('item.handback_why')}>
             <button type="submit">${t('item.handback')}</button>
           </form>` : nothing}
         ${it.from_link && !it.hand_back ? html`<p class="notice">${t('item.delegated_to_you', { name: it.from_link })}</p>` : nothing}
-        ${it.handed_to ? html`<p class="notice">${t('item.delegated_by_you', { name: it.handed_to })}</p>` : nothing}
+        ${it.handed_to ? html`<p class="notice">${t('item.delegated_by_you', { name: it.handed_to })} ${t('item.handover_thread')}</p>` : nothing}
         ${it.delegated_by === store.me.user.id && it.owner !== store.me.user.id ? html`
           <p class="notice">${t('item.delegated_by_you', { name: it.owner })}</p>` : nothing}
         ${editable ? this.coach(it) : nothing}

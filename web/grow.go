@@ -76,10 +76,12 @@ func (s *Server) projectAround(w http.ResponseWriter, r *http.Request, a actor) 
 	return reply(w, map[string]any{"id": ops[0].Item, "moved": len(ops) - 1})
 }
 
-// delegate gives this action to someone: a member of its shared space, by
-// ID or by name, becomes its owner; anyone else is who it waits for.
+// delegate gives this action to someone. A member of its shared space, by
+// ID or by name, becomes its owner. Another user of this server gets a copy
+// in their inbox and the action waits for them (local.go). Anyone else is a
+// name it waits for.
 //
-//	POST /items/{id}/delegate {to} → {owner} or {waiting_on}
+//	POST /items/{id}/delegate {to} → {owner}, {given_to} or {waiting_on}
 func (s *Server) delegate(w http.ResponseWriter, r *http.Request, a actor) error {
 	var in struct {
 		To string `json:"to"`
@@ -96,6 +98,14 @@ func (s *Server) delegate(w http.ResponseWriter, r *http.Request, a actor) error
 		if u := s.st.User(m); u != nil && u.Name != "" && strings.EqualFold(u.Name, to) {
 			to = m
 		}
+	}
+	// Another user of this server who is not a member of the item's space
+	// (or the space is the user's own): they get a copy, and this one waits.
+	if u := s.colleague(a.user, to); u != nil && !(st.Space.Kind == core.SpaceShared && st.Space.HasMember(u.ID)) {
+		if err := s.giveTo(a.user, it, st, apply, u); err != nil {
+			return err
+		}
+		return reply(w, map[string]string{"given_to": cmpOr(u.Name, u.ID)})
 	}
 	ops, member, err := core.Delegate(st, it, a.user, to)
 	if err != nil {

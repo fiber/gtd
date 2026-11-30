@@ -619,6 +619,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request, a actor) error {
 		"presets":  wizard.DatePresets(s.today()),
 		"server":   s.st.Server().Name,
 		"links":    linkNames(s.userLinks(a.user)),
+		"users":    s.colleagues(a.user), // who else is on this server: an action can be given to them
 	})
 }
 

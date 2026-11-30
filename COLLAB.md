@@ -138,6 +138,21 @@ treatment (title shown, text withheld).
   open follow-up with the conversation link as `source_ref`.
 
 
+Built (2026-11-30), `web/local.go`: **giving an action to another user of the same
+server, without a shared space.** `POST /items/{id}/delegate {to}` with the ID or
+name of an active, non-service user who is not a member of the item's shared space
+(or the item is in a personal space): the action stays, waiting for them
+(`waiting_on` their name); they get a capture in their own inbox with its title,
+text and attachments, `source = {via: handover, ref: "@<giver>:<item>"}`. It is the
+hand-over of link.go without a link: `handed[item] = "@<user>"` on the giver's side,
+comments by either on their copy are added to the other's (`via: link`, `from:
+"@<user>"`, notification `link_comment`), and so is what became of the copy (done,
+dropped, handed back with its reason, reopened). Delivery is immediate and
+idempotent (the same op IDs as over a link). Refused: an item that may not be shared
+(`core.ExitShare`), one that was itself handed over, one handed over already. Every
+user of a server can give something to every other: a server is one trust domain.
+`GET /me` lists them (`users`).
+
 Built (2026-11-23), `mcp/` and `web/mcp.go`:
 - The endpoint is `/mcp` under the app's prefix (`/gtd/mcp`), one JSON answer per
   POST, no stream and no session; revision 2025-06-18 of the protocol, with

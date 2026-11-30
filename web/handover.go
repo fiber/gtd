@@ -91,6 +91,10 @@ func (s *Server) outNotes(user string) []linkNote {
 // queueNote puts a note into the outbox for a link. Without that link there
 // is nowhere to send it, and it is dropped.
 func (s *Server) queueNote(user, link string, n linkNote) {
+	if to, ok := localUser(link); ok {
+		s.deliver(user, to, n) // another user of this server (local.go)
+		return
+	}
 	if !slices.ContainsFunc(s.userLinks(user), func(l Link) bool { return l.Name == link }) {
 		return
 	}

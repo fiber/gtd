@@ -226,9 +226,17 @@ can also **hand it back** from the action's page, with a reason that goes into i
 thread; you are told.
 
 Later, from the action's own page, **Delegate…** does the same: type who takes it.
-A member of the space becomes its owner and sees it with everything you wrote in
-it. Anyone else is a name: the action stays yours, notes and all, and goes on your
-Waiting for list under that name. There is no need for a second action "ask Kim to…".
+
+- **Someone with an account here** gets it in their inbox, with your notes and
+  files, marked as coming from you. Your action stays where it is and waits for
+  them. No shared space is needed, and neither of you sees anything else of the
+  other's. What either of you writes in the thread reaches the other, so they can
+  ask and you can answer. When they finish it or hand it back with a reason, your
+  action's thread says so; closing your action is then your step.
+- **Anyone else** is a name: the action stays yours, notes and all, and goes on
+  your Waiting for list under that name.
+
+There is no need for a second action "ask Kim to…".
 
 For someone who is not a user here, choose **Someone else** and type the name: that
 is simply something you are waiting for.

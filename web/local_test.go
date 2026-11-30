@@ -1,0 +1,121 @@
+package web
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/fiber/gtd/core"
+)
+
+// TestGiveToUser: an action is given to another user of the server without
+// any shared space. It waits here; they get a copy; the thread goes both
+// ways; done and handed back come back. Neither sees the other's item.
+func TestGiveToUser(t *testing.T) {
+	s := newSite(t)
+	robin, jo, dana := s.login("robin"), s.login("jo"), s.login("dana")
+	get := func(c *client, id string) ItemView {
+		var iv ItemView
+		c.ok("GET", "/api/v1/items/"+id, nil, &iv)
+		return iv
+	}
+	thread := func(c *client, id string) []string {
+		var list []struct{ From, Outcome, Body string }
+		c.ok("GET", "/api/v1/items/"+id+"/comments", nil, &list)
+		var out []string
+		for _, x := range list {
+			out = append(out, x.From+"|"+x.Outcome+"|"+x.Body)
+		}
+		return out
+	}
+	say := func(c *client, space, id, text string) {
+		t.Helper()
+		c.ok("POST", "/api/v1/ops", map[string]any{"space": space, "ops": []map[string]any{{"type": "comment", "item": id, "payload": map[string]any{"body": text}}}}, nil)
+	}
+	inbox := func(c *client) []Brief {
+		var out struct{ Captures []Brief }
+		c.ok("GET", "/api/v1/inbox", nil, &out)
+		return out.Captures
+	}
+	var me struct{ Users []string }
+	robin.ok("GET", "/api/v1/me", nil, &me)
+	if !slices.Equal(me.Users, []string{"Dana", "Jo"}) {
+		t.Errorf("who robin can give things to: %v", me.Users)
+	}
+
+	a := robin.create("robin", map[string]any{"kind": "action", "title": "Fix the firewall bug", "body": "It drops fragments.\nSeen on fw3."})
+	sha := upload(t, robin, a, "trace.txt", "packet trace")
+	var out map[string]string
+	robin.ok("POST", "/api/v1/items/"+a+"/delegate", map[string]string{"to": "jo"}, &out)
+	if iv := get(robin, a); out["given_to"] != "Jo" || iv.State != core.StWaiting || iv.WaitingOn != "Jo" || iv.HandedTo != "@jo" || iv.Owner != "robin" || iv.Space != "robin" {
+		t.Fatalf("robin's action: %v, %s waiting_on=%q handed_to=%q", out, iv.State, iv.WaitingOn, iv.HandedTo)
+	}
+	got := inbox(jo)
+	if len(got) != 1 || got[0].Title != "Fix the firewall bug" || got[0].FromLink != "@robin" {
+		t.Fatalf("jo's inbox: %+v", got)
+	}
+	cp := got[0].ID
+	if iv := get(jo, cp); !strings.Contains(iv.Body, "It drops fragments.") || iv.Space != "jo" || !iv.HandBack || len(iv.Attachments) != 1 || iv.Attachments[0].SHA256 != sha {
+		t.Errorf("jo's copy: body %q space %s hand_back %v attachments %+v", iv.Body, iv.Space, iv.HandBack, iv.Attachments)
+	}
+	if res, _ := jo.raw("/api/v1/att/" + sha); res.StatusCode != 200 {
+		t.Errorf("jo reads the attachment: %d", res.StatusCode)
+	}
+	// Each sees their own copy only.
+	if code, _ := jo.do("GET", "/api/v1/items/"+a, nil, nil); code != 404 {
+		t.Errorf("jo reads robin's action: %d", code)
+	}
+	if code, _ := robin.do("GET", "/api/v1/items/"+cp, nil, nil); code != 404 {
+		t.Errorf("robin reads jo's copy: %d", code)
+	}
+	if code, body := robin.do("POST", "/api/v1/items/"+a+"/delegate", map[string]string{"to": "Dana"}, nil); code != 409 {
+		t.Errorf("given twice: %d %s", code, body)
+	}
+
+	// Questions and answers in the thread.
+	say(jo, "jo", cp, "Which firmware is fw3 on?")
+	say(robin, "robin", a, "7.2, since Tuesday.")
+	if got := thread(robin, a); !slices.Equal(got, []string{"@jo||Which firmware is fw3 on?", "||7.2, since Tuesday."}) {
+		t.Errorf("robin's thread: %q", got)
+	}
+	if got := thread(jo, cp); !slices.Equal(got, []string{"||Which firmware is fw3 on?", "@robin||7.2, since Tuesday."}) {
+		t.Errorf("jo's thread: %q", got)
+	}
+
+	// Jo makes it an action of theirs and finishes it: robin is told.
+	jo.ok("POST", "/api/v1/ops", map[string]any{"space": "jo", "ops": []map[string]any{{"type": "transition", "item": cp, "base_rev": get(jo, cp).Rev,
+		"changes": []map[string]any{{"field": "kind", "new": "action"}, {"field": "state", "new": "next"}}}}}, nil)
+	jo.ok("POST", "/api/v1/ops", map[string]any{"space": "jo", "ops": []map[string]any{{"type": "transition", "item": cp, "base_rev": get(jo, cp).Rev,
+		"changes": []map[string]any{{"field": "state", "new": "done"}}}}}, nil)
+	if got := thread(robin, a); len(got) != 3 || got[2] != "@jo|done|" {
+		t.Errorf("after jo is done: %q", got)
+	}
+	if iv := get(robin, a); iv.State != core.StWaiting {
+		t.Errorf("robin's action is %s: closing it stays robin's step", iv.State)
+	}
+
+	// Handed back with a reason.
+	b := robin.create("robin", map[string]any{"kind": "action", "title": "Order the spare fan"})
+	robin.ok("POST", "/api/v1/items/"+b+"/delegate", map[string]string{"to": "Dana"}, &out)
+	back := inbox(dana)[0].ID
+	dana.ok("POST", "/api/v1/items/"+back+"/handback", map[string]string{"why": "Not mine: purchasing does that."}, nil)
+	if got := thread(robin, b); len(got) != 1 || got[0] != "@dana|handed_back|Not mine: purchasing does that." {
+		t.Errorf("handed back: %q", got)
+	}
+	if n := len(inbox(dana)); n != 0 {
+		t.Errorf("dana's inbox after handing back: %d", n)
+	}
+
+	// In a shared space a member still becomes the owner; a name that is no
+	// user is still just a name.
+	n := robin.create("net", map[string]any{"kind": "action", "title": "Patch the switch", "owner": "robin"})
+	robin.ok("POST", "/api/v1/items/"+n+"/delegate", map[string]string{"to": "dana"}, &out)
+	if get(robin, n).Owner != "dana" {
+		t.Errorf("a member of the shared space: %v", out)
+	}
+	d := robin.create("robin", map[string]any{"kind": "action", "title": "Quote for the roof"})
+	robin.ok("POST", "/api/v1/items/"+d+"/delegate", map[string]string{"to": "the roofer"}, &out)
+	if iv := get(robin, d); iv.WaitingOn != "the roofer" || iv.HandedTo != "" {
+		t.Errorf("a name: %+v", out)
+	}
+}
