@@ -227,6 +227,39 @@ func (v *View) SyncDocs(source string, in core.DocSync) (core.DocResult, error) 
 			if it.ID == "" {
 				return res, fmt.Errorf("%w: source %q: %q has no item id", core.ErrInvalid, source, n.Path)
 			}
+			// The note may be here already without following anything: it
+			// came with an area carried from another server, where it was
+			// this document's note (the id is made from user, source and
+			// path, so it is the same one). It is taken over: it follows the
+			// file again, and stays where the user has put it.
+			if have, err := v.Item(space, it.ID); err == nil && have != nil {
+				if have.Kind != core.KindNote || have.Tracked != nil {
+					return res, fmt.Errorf("%w: source %q: %q would become item %s, which exists and is not a note free to follow it", core.ErrConflict, source, n.Path, it.ID)
+				}
+				var changes []core.FieldChange
+				change(&changes, "title", have.Title, it.Title)
+				change(&changes, "body", have.Body, it.Body)
+				if len(it.Imported) > 0 || len(have.Imported) > 0 {
+					change(&changes, "imported", have.Imported, it.Imported)
+				}
+				changes = append(changes, core.FieldChange{Field: "tracked", New: mustJSON(t)})
+				marked[have.ID] = &t
+				patch(have, changes...)
+				seen := map[string]bool{}
+				for _, a := range have.Attachments {
+					seen[a.SHA256] = true
+				}
+				for _, a := range it.Attachments {
+					if !seen[a.SHA256] {
+						seen[a.SHA256] = true
+						ops[have.Space] = append(ops[have.Space], core.Op{Via: core.ViaDocs, Type: core.OpAttach, Item: have.ID, Payload: mustJSON(a)})
+						revs[have.ID]++
+					}
+				}
+				byPath[n.Path] = have
+				res.Back++
+				continue
+			}
 			it.Kind, it.Owner, it.State = core.KindNote, v.user, core.StUnsorted
 			it.Project, it.Area, it.Restrict = src.Project, src.Area, src.Restrict
 			if it.Project != "" || it.Area != "" {

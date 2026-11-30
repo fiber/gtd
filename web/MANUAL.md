@@ -382,7 +382,9 @@ your whole work area, from one server to the other:
 - What goes along: sub-areas, projects, actions in every state, notes, their
   threads and files. Links between them keep working.
 - What stays: anything in the trash, anything marked **No sharing**, and the
-  history of changes. A note that followed a document becomes an ordinary note.
+  history of changes. A note that followed a document becomes an ordinary note;
+  when you sync the same source on the other server, with the same source name
+  and user ID, those notes follow their files again.
 - Things outside the area that waited for something inside it stop waiting for it.
 - The receipt proves the other server read exactly the file this one made; without
   it nothing is removed. The removal cannot be taken back on that server, so keep

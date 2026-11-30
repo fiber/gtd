@@ -1521,3 +1521,57 @@ func zipOf(t *testing.T, name, content string) []byte {
 	zw.Close()
 	return buf.Bytes()
 }
+
+// TestSyncAfterCarry: a document's note that came along with a carried
+// area is an ordinary note there. The first sync of the same source on that
+// server takes it over instead of colliding with it: it follows its file
+// again, with the file's text, and stays where it was put.
+func TestSyncAfterCarry(t *testing.T) {
+	open := func(name string) (*Store, *View) {
+		s := must(Create(t.TempDir(), name))
+		t.Cleanup(func() { s.Close() })
+		deterministic(s)
+		check0(s.AddUser(core.User{ID: "robin", Name: "Robin"}))
+		return s, must(s.View("robin"))
+	}
+	_, home := open("home")
+	_, work := open("work")
+	must(home.Apply("robin", core.Op{Via: "web", Type: core.OpCreate, Payload: raw(core.Item{ID: "gtt", Kind: core.KindArea, Title: "GTT"})}))
+	doc := func(body, hash string) core.DocSync {
+		return core.DocSync{Area: "gtt", Notes: []core.DocNote{{Path: "design.md", Hash: hash, File: "f1",
+			Item: core.Item{ID: "docnote1", Title: "Design", Body: body}}}}
+	}
+	if res, err := home.SyncDocs("claude-docs", doc("first text", "h1")); err != nil || res.Created != 1 {
+		t.Fatalf("the sync at home: %+v %v", res, err)
+	}
+	var file bytes.Buffer
+	out, err := home.ExportArea("gtt", &file)
+	check0(err)
+	if out.Items["note"] != 1 {
+		t.Fatalf("exported: %+v", out)
+	}
+	_, err = work.ImportArea(must(ReadBundle(file.Bytes())))
+	check0(err)
+	if n := must(work.Item("robin", "docnote1")); n.Tracked != nil || n.Area != "gtt" {
+		t.Fatalf("the note as it arrived: tracked %+v, area %q", n.Tracked, n.Area)
+	}
+	// The same source, synced on the other server for the first time, with
+	// the file changed meanwhile.
+	res, err := work.SyncDocs("claude-docs", doc("second text", "h2"))
+	if err != nil || res.Created != 0 || res.Back != 1 {
+		t.Fatalf("the first sync at work: %+v %v", res, err)
+	}
+	n := must(work.Item("robin", "docnote1"))
+	if n.Tracked == nil || n.Tracked.Source != "claude-docs" || n.Tracked.Path != "design.md" || n.Body != "second text" || n.Area != "gtt" || n.State != core.StFiled {
+		t.Errorf("the note taken over: %+v, tracked %+v", n, n.Tracked)
+	}
+	if res, err := work.SyncDocs("claude-docs", doc("second text", "h2")); err != nil || res.Unchanged != 1 {
+		t.Errorf("syncing again: %+v %v", res, err)
+	}
+	// Something else under that id is not taken over.
+	must(work.Apply("robin", core.Op{Via: "web", Type: core.OpCreate, Payload: raw(core.Item{ID: "docnote2", Kind: core.KindAction, Title: "An action"})}))
+	clash := core.DocSync{Notes: []core.DocNote{{Path: "other.md", Hash: "h", File: "f2", Item: core.Item{ID: "docnote2", Title: "Other", Body: "x"}}}}
+	if _, err := work.SyncDocs("claude-docs", clash); !errors.Is(err, core.ErrConflict) {
+		t.Errorf("an action under the document's id: %v", err)
+	}
+}
