@@ -187,6 +187,15 @@ func TestPendingFlag(t *testing.T) {
 	if said, _ := os.ReadFile(calls); !strings.Contains(string(said), "gerrit query --format=JSON -- status:open label:Code-Review=+1,user=reviewbot -owner:self") {
 		t.Errorf("ssh was called with: %s", said)
 	}
+	// A second Gerrit under its own name: its flag is named after it, and it
+	// asks gtd for its own signals only.
+	out.Reset()
+	if err := run(append(append([]string{}, base...), "-source", "gerrit-home", "-dry-run"), &out); err != nil || !strings.Contains(out.String(), "gerrit-home:review: 3 pending") {
+		t.Errorf("-source gerrit-home: %v\n%s", err, out.String())
+	}
+	if err := run(append(append([]string{}, base...), "-source", "Not A Name"), &out); err == nil {
+		t.Error("-source \"Not A Name\" is accepted")
+	}
 	// -port 0 leaves the port to ~/.ssh/config: no -p is passed.
 	alias := append([]string{}, base...)
 	alias[2] = "gerrit.gtd"

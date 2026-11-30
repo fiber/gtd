@@ -33,6 +33,9 @@ type gerritWatch struct {
 	server, tokenFile string
 	dry               bool
 	http              *http.Client
+	// source is the name this Gerrit goes by in gtd: actions wait for
+	// "<source>:<change>". With two Gerrits, each watcher has its own.
+	source string
 	// One flag in gtd for everything a Gerrit query finds: "n changes wait".
 	pending, pendingKey, pendingText, pendingURL string
 }
@@ -41,7 +44,8 @@ type gerritWatch struct {
 var sshCommand = "ssh"
 
 var (
-	changeNumber = regexp.MustCompile(`^gerrit:([0-9]{1,12})$`)
+	changeDigits = regexp.MustCompile(`^[0-9]{1,12}$`)
+	sourceName   = regexp.MustCompile(`^[a-z][a-z0-9-]{0,30}$`)
 	sshTarget    = regexp.MustCompile(`^([A-Za-z0-9._-]+@)?[A-Za-z0-9][A-Za-z0-9.-]*$`)
 	// A Gerrit query as it is handed to the remote shell: search operators
 	// and their values, nothing a shell would act on.
@@ -61,6 +65,22 @@ type gerritChange struct {
 func (w *gerritWatch) run(stdout io.Writer) error {
 	if !sshTarget.MatchString(w.gerrit) || w.port < 0 || w.port > 65535 {
 		return fmt.Errorf("watch-gerrit: -gerrit %q -port %d: want the Gerrit SSH server as [user@]host, like robin@gerrit.example.org, and its port (29418; 0 leaves the port to ~/.ssh/config)", w.gerrit, w.port)
+	}
+	if w.source == "" {
+		w.source = "gerrit"
+	}
+	if !sourceName.MatchString(w.source) {
+		return fmt.Errorf("watch-gerrit: -source %q: a short name of lower-case letters, digits and -, like gerrit or gerrit-home", w.source)
+	}
+	if w.pendingKey == "" {
+		w.pendingKey = w.source + ":review"
+	}
+	// change returns the change number a signal of this source names.
+	change := func(key string) []string {
+		if n, ok := strings.CutPrefix(key, w.source+":"); ok && changeDigits.MatchString(n) {
+			return []string{key, n}
+		}
+		return nil
 	}
 	if w.key != "" {
 		if _, err := os.Stat(w.key); err != nil {
@@ -86,12 +106,12 @@ func (w *gerritWatch) run(stdout io.Writer) error {
 			Waiting int    `json:"waiting"`
 		} `json:"signals"`
 	}
-	if err := w.gtd("GET", api+"?source=gerrit", token, nil, &open); err != nil {
+	if err := w.gtd("GET", api+"?source="+w.source, token, nil, &open); err != nil {
 		return err
 	}
 	var numbers []string
 	for _, s := range open.Signals {
-		if m := changeNumber.FindStringSubmatch(s.Key); m != nil {
+		if m := change(s.Key); m != nil {
 			numbers = append(numbers, m[1])
 		}
 	}
@@ -105,9 +125,9 @@ func (w *gerritWatch) run(stdout io.Writer) error {
 	}
 	failed := 0
 	for _, s := range open.Signals {
-		m := changeNumber.FindStringSubmatch(s.Key)
+		m := change(s.Key)
 		if m == nil {
-			fmt.Fprintf(stdout, "%s: skipped, want gerrit:<change number>\n", s.Key)
+			fmt.Fprintf(stdout, "%s: skipped, want %s:<change number>\n", s.Key, w.source)
 			continue
 		}
 		c, ok := changes[m[1]]
