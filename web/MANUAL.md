@@ -354,9 +354,12 @@ servers, on both) is all that connects them.
 - Only one of the two has to be able to reach the other. Over HTTPS everything is
   sealed between the two servers themselves, so a proxy in between that opens
   encrypted connections still cannot read it.
-- **Telling them apart**: give each server a colour in its `config.yaml`
-  (`server: color: "#1f4d3a"`). The title bar takes it and shows the server's name
-  beside the logo.
+- **Telling them apart**: give each server its own colours in its `config.yaml`,
+  under `server:`. `color` is the title bar, `text` the writing and icons on it,
+  `brand` the word "gtd", `logo` the logo's sign and `logo_bg` the square it stands
+  on; each is a value
+  like `"#1f4d3a"`, and what you leave out stays as it is. With a bar colour set,
+  the server's name stands beside the logo.
 - **Switching**: in Settings › Linked servers, give a link the address of that
   server's pages. The title bar then has **⇄ work**, one click to the other server
   (on a wide screen; on a phone, install both and switch apps).

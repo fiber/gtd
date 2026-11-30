@@ -76,8 +76,8 @@ type Server struct {
 	// `admins`): users, spaces, backups. Being listed is not enough: admin
 	// routes also need the SSH-key challenge, not a web session (D-21).
 	Admins []string
-	// Color tints the title bar (config.yaml, server.color), "" for the usual one.
-	Color string
+	// Look is how this server's pages are coloured (config.yaml, server).
+	Look Look
 
 	// Embed answers similarity questions. It may be nil: then everything
 	// works without similarity and says so.
@@ -869,6 +869,16 @@ func (s *Server) repairDissolved(w http.ResponseWriter, r *http.Request, a actor
 		return err
 	}
 	return reply(w, rep)
+}
+
+// Look is a server's own colours: the title bar, the writing on it, and the
+// logo's sign and ground. An empty one means the usual colour.
+type Look struct {
+	Bar    string `json:"bar,omitempty"`
+	Text   string `json:"text,omitempty"`
+	Brand  string `json:"brand,omitempty"`
+	Logo   string `json:"logo,omitempty"`
+	LogoBG string `json:"logo_bg,omitempty"`
 }
 
 // ---- in-process transport ----

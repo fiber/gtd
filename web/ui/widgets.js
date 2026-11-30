@@ -143,6 +143,16 @@ export function fileChips(files, remove) {
       <button type="button" class="x" aria-label=${t('action.remove')} @click=${() => remove(i)}>×</button></span>`);
 }
 
+// The logo, in the server's own colours if it has any (config.yaml).
+export function logo(size) {
+  const look = store.me?.look || {};
+  const fg = look.logo || '#fff';
+  return html`<svg class="logo" viewBox="0 0 32 32" width=${size} height=${size} aria-hidden="true">
+    <rect width="32" height="32" rx="9" fill=${look.logo_bg || '#7c4dff'}></rect>
+    <circle cx="11.2" cy="9.4" r="1.7" fill=${fg}></circle><circle cx="20.8" cy="9.4" r="1.7" fill=${fg}></circle>
+    <path d="M9 18.8l4.6 4.6 9.2-8.8" fill="none" stroke=${fg} stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path></svg>`;
+}
+
 export function toast(message, isError, action) {
   window.dispatchEvent(new CustomEvent('gtd-toast', { detail: { message, isError, action } }));
 }

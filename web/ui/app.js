@@ -4,7 +4,7 @@
 import { LitElement, html, nothing } from 'lit';
 import { store, net } from './store.js';
 import { loadLanguage, t, fmtClock } from './i18n.js';
-import { go, toast, icon, rel, appPath, privacy, pastedFiles, fileChips } from './widgets.js';
+import { go, toast, icon, rel, appPath, privacy, pastedFiles, fileChips, logo } from './widgets.js';
 import { BASE } from './store.js';
 import './capture.js';
 import './inbox.js';
@@ -36,6 +36,15 @@ const NAV = [
   ['/agents', 'nav.agents', 'agents'], ['/review', 'nav.review', 'review'], ['/board', 'nav.board', 'board'],
   ['/settings', 'nav.settings', 'settings'],
 ];
+
+// barStyle is the title bar in the server's own colours, if it has any.
+function barStyle(look) {
+  const out = [];
+  if (look?.bar) out.push('--ink:' + look.bar);
+  if (look?.text) out.push('--on-ink:' + look.text, '--on-ink-muted:color-mix(in srgb, ' + look.text + ' 70%, transparent)');
+  if (look?.brand) out.push('--brand-ink:' + look.brand);
+  return out.join(';');
+}
 
 class App extends LitElement {
   static properties = {
@@ -386,8 +395,8 @@ class App extends LitElement {
         ${href === '/agents' && this.agentsWaiting ? html`<span class="count">${this.agentsWaiting}</span>` : nothing}
       </a>`;
     return html`
-      <nav style=${store.me.color ? '--ink:' + store.me.color : ''}>
-        <a class="brand" href="./" title=${store.me.server || ''}><img src="ui/logo.svg" alt="" width="26" height="26">gtd${store.me.color && store.me.server ? html`<span class="server">${store.me.server}</span>` : nothing}</a>
+      <nav style=${barStyle(store.me.look)}>
+        <a class="brand" href="./" title=${store.me.server || ''}>${logo(26)}gtd${store.me.look?.bar && store.me.server ? html`<span class="server">${store.me.server}</span>` : nothing}</a>
         ${(store.me.switch || []).map((sw) => html`<a class="switch" href=${sw.url} title=${t('links.switch', { name: sw.name })}>⇄ ${sw.name}</a>`)}
         ${NAV.slice(0, BAR).map(item)}
         <div class="nav-more ${this.menu ? 'open' : ''}">

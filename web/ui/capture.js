@@ -2,7 +2,7 @@
 // again, with a brief confirmation and nothing else (D-02).
 import { store } from './store.js';
 import { t } from './i18n.js';
-import { View, html, nothing, icon, stateChip, toast, go, chips, privacy, pastedFiles, fileChips } from './widgets.js';
+import { View, html, nothing, icon, stateChip, toast, go, chips, privacy, pastedFiles, fileChips, logo } from './widgets.js';
 
 class Capture extends View {
   static properties = { files: { state: true }, split: { state: true }, done: { state: true }, busy: { state: true }, similar: { state: true }, private: { state: true }, to: { state: true } };
@@ -169,7 +169,7 @@ class Capture extends View {
 
   render() {
     return html`
-      <p class="capture-brand"><img src="ui/logo.svg" alt="" width="34" height="34">gtd</p>
+      <p class="capture-brand">${logo(34)}gtd</p>
       ${this.places.length > 1 ? html`
         <div class="capture-to" title=${t('capture.to_hint')}>
           ${chips(this.places, [this.to], (v) => { this.to = v; this.field.focus(); })}

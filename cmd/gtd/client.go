@@ -29,9 +29,14 @@ type config struct {
 		Name    string `yaml:"name"`
 		BaseURL string `yaml:"base_url"` // https://… makes the session cookie Secure
 		Listen  string `yaml:"listen"`   // HTTP address, default 127.0.0.1:8640; "off" disables it
-		// Color tints the title bar, to tell this server's pages from another
-		// one's at a glance (work and home): "#1f4d3a".
-		Color string `yaml:"color"`
+		// How this server's pages look, to tell them from another server's at a
+		// glance (work and home) or to wear a company's colours. Each is a
+		// colour like "#1f4d3a"; what is left out stays as it is.
+		Color  string `yaml:"color"`   // the title bar
+		Text   string `yaml:"text"`    // the writing and icons on it
+		Brand  string `yaml:"brand"`   // the word "gtd" beside the logo, if it is to differ from the rest
+		Logo   string `yaml:"logo"`    // the logo's sign
+		LogoBG string `yaml:"logo_bg"` // the square the sign stands on
 	} `yaml:"server"`
 	// Embed selects the embedding adapter (D-24): "internal" runs
 	// EmbeddingGemma in-process from model_dir, "ollama" asks the server at url.
