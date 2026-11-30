@@ -218,7 +218,12 @@ project is flagged.
   Engage's Area choice, Board, Done, and an agent's token.
 - An area can carry a **Restriction** (Local AI only, No AI): everything below it
   follows.
-- **Retire** an area you no longer have.
+- **Merge this area into…** on an area's page makes one area of two: everything in
+  it, sub-areas included, moves into the other, and the emptied one goes to the
+  trash. If the other area lies inside this one, it takes this one's place. Use it
+  when two areas turn out to be the same thing.
+- **Retire** an area you no longer have. An area can go to the trash only when
+  nothing is in it.
 
 ## Notes
 

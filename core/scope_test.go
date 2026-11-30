@@ -196,3 +196,64 @@ func TestRestrictFromArea(t *testing.T) {
 		t.Error("an area behind the PIN is accepted")
 	}
 }
+
+// TestMergeArea: two areas become one. Whatever named the one that goes
+// names the one that stays, sub-areas come along, a stricter mark is kept,
+// and the emptied area is in the trash. An area that holds something cannot
+// be trashed otherwise.
+func TestMergeArea(t *testing.T) {
+	build := func() *world {
+		w := personal(t)
+		mk := func(it Item) {
+			t.Helper()
+			it.Title = it.ID
+			w.must(w.create("robin", it))
+		}
+		mk(Item{ID: "top", Kind: KindArea})
+		mk(Item{ID: "outer", Kind: KindArea, Parent: "top", Restrict: RestrictLocal})
+		mk(Item{ID: "inner", Kind: KindArea, Parent: "outer"})
+		mk(Item{ID: "side", Kind: KindArea, Parent: "outer"})
+		mk(Item{ID: "home", Kind: KindArea})
+		mk(Item{ID: "p-outer", Kind: KindProject, Area: "outer"})
+		mk(Item{ID: "p-inner", Kind: KindProject, Area: "inner"})
+		mk(Item{ID: "a-outer", Kind: KindAction, Area: "outer"})
+		mk(Item{ID: "a-both", Kind: KindAction, Area: "outer", MoreAreas: []string{"inner", "home"}})
+		mk(Item{ID: "n-second", Kind: KindNote, State: StFiled, Area: "home", MoreAreas: []string{"outer"}})
+		mk(Item{ID: "a-home", Kind: KindAction, Area: "home"})
+		return w
+	}
+	shape := func(w *world) string {
+		var out []string
+		for _, id := range []string{"outer", "inner", "side", "p-outer", "p-inner", "a-outer", "a-both", "n-second", "a-home"} {
+			it := w.st.Items[id]
+			s := id + "=" + it.Area + strings.Join(append([]string{""}, it.MoreAreas...), "+")
+			if it.Kind == KindArea {
+				s = id + "<" + it.Parent + "/" + it.State + "/" + it.Restrict
+			}
+			out = append(out, s)
+		}
+		return strings.Join(out, " ")
+	}
+	// The upper one into the lower one: the lower takes its place.
+	w := build()
+	if err := w.move("robin", "outer", StTrashed); err == nil {
+		t.Error("an area that holds things goes to the trash")
+	}
+	ops, err := MergeArea(w.st, "outer", "inner")
+	w.run(t, "robin", ops, err)
+	if got, want := shape(w), "outer<top/trashed/local inner<top/active/local side<inner/active/ p-outer=inner p-inner=inner a-outer=inner a-both=inner+home n-second=home+inner a-home=home"; got != want {
+		t.Errorf("outer into inner:\n got  %s\n want %s", got, want)
+	}
+	// The lower one into the upper one.
+	w = build()
+	ops, err = MergeArea(w.st, "inner", "outer")
+	w.run(t, "robin", ops, err)
+	if got, want := shape(w), "outer<top/active/local inner<outer/trashed/ side<outer/active/ p-outer=outer p-inner=outer a-outer=outer a-both=outer+home n-second=home+outer a-home=home"; got != want {
+		t.Errorf("inner into outer:\n got  %s\n want %s", got, want)
+	}
+	for _, bad := range [][2]string{{"outer", "outer"}, {"outer", "p-outer"}, {"nowhere", "outer"}, {"inner", "outer"}} {
+		if _, err := MergeArea(w.st, bad[0], bad[1]); err == nil {
+			t.Errorf("MergeArea(%s, %s) is accepted", bad[0], bad[1])
+		}
+	}
+}

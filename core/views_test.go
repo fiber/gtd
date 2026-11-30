@@ -212,7 +212,7 @@ func TestContextsAndTransitions(t *testing.T) {
 	if got, want := Contexts(p.st, "robin"), []string{"errands", "calls", "computer", "home", "office", "anywhere", "boat"}; !slices.Equal(got, want) {
 		t.Errorf("personal contexts = %v", got)
 	}
-	if got := Transitions(&Item{Kind: KindArea, State: StActive}); !slices.Equal(got, []string{StRetired}) {
+	if got := Transitions(&Item{Kind: KindArea, State: StActive}); !slices.Equal(got, []string{StRetired, StTrashed}) {
 		t.Errorf("transitions = %v", got)
 	}
 }

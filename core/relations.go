@@ -85,6 +85,72 @@ func AreaPath(st *State, id string) string {
 	return strings.Join(parts, " › ")
 }
 
+// MergeArea returns the ops that make one area of two: everything that is
+// in from (items that name it, and its sub-areas) is put into into, and from,
+// empty then, goes to the trash. If into lies below from, it takes from's
+// place in the tree first. A mark on from about what may leave is kept on
+// into where it is the stricter one, so that nothing gets more exposed.
+func MergeArea(st *State, from, into string) ([]Op, error) {
+	a, b := st.Item(from), st.Item(into)
+	if a == nil || b == nil || a.Kind != KindArea || b.Kind != KindArea || from == into || a.State == StTrashed || b.State == StTrashed {
+		return nil, fmt.Errorf("%w: merging takes two different areas of one space (%s into %s)", ErrInvalid, from, into)
+	}
+	set := func(it *Item, field string, old, new any) Op {
+		c := FieldChange{Field: field}
+		if raw := zeroless(old); raw != nil {
+			c.Old = raw
+		}
+		if raw := zeroless(new); raw != nil {
+			c.New = raw
+		}
+		return Op{Via: "web", Type: OpPatch, Item: it.ID, Changes: []FieldChange{c}}
+	}
+	var ops []Op
+	if AreaWithin(st, into, from) && b.Parent != a.Parent {
+		ops = append(ops, set(b, "parent", b.Parent, a.Parent))
+	}
+	if Stricter(a.Restrict, b.Restrict) {
+		ops = append(ops, set(b, "restrict", b.Restrict, a.Restrict))
+	}
+	var items []*Item
+	st.Each(func(it *Item) { items = append(items, it) })
+	sort.Slice(items, func(i, j int) bool { return items[i].ID < items[j].ID })
+	for _, it := range items {
+		switch {
+		case it.ID == from || it.ID == into:
+		case it.Kind == KindArea && it.Parent == from:
+			ops = append(ops, set(it, "parent", from, into))
+		case it.Kind != KindArea && it.InArea(from):
+			// Its areas with from replaced by into, each once.
+			areas := dedup(append([]string{}, it.Areas()...), "")
+			for i, x := range areas {
+				if x == from {
+					areas[i] = into
+				}
+			}
+			areas = dedup(areas, "")
+			op := Op{Via: "web", Type: OpPatch, Item: it.ID}
+			if areas[0] != it.Area {
+				op.Changes = append(op.Changes, FieldChange{Field: "area", Old: mustJSON(it.Area), New: mustJSON(areas[0])})
+			}
+			if rest := areas[1:]; !slices.Equal(rest, it.MoreAreas) {
+				c := FieldChange{Field: "more_areas"}
+				if len(it.MoreAreas) > 0 {
+					c.Old = mustJSON(it.MoreAreas)
+				}
+				if len(rest) > 0 {
+					c.New = mustJSON(rest)
+				}
+				op.Changes = append(op.Changes, c)
+			}
+			ops = append(ops, op)
+		}
+	}
+	ops = append(ops, Op{Via: "web", Type: OpTransition, Item: from,
+		Changes: []FieldChange{{Field: "state", Old: mustJSON(a.State), New: mustJSON(StTrashed)}}})
+	return ops, nil
+}
+
 // UnderArea reports whether an action or note belongs to an area: it is in
 // it itself, or one of the projects it counts for is, or a project above
 // one of those. A project belongs to it if it or a project above it is in it.

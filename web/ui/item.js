@@ -430,6 +430,17 @@ class Note extends View {
       </div>`;
   }
 
+  // Two areas that are one: this one goes into the other, with everything in it.
+  async mergeInto(e) {
+    e.preventDefault();
+    const into = e.target.into.value;
+    if (!into) return;
+    const res = await this.run(() => store.mergeArea(this.item.id, into));
+    if (!res) return;
+    toast(t('area.merged', { n: res.moved }));
+    go('/i/' + into);
+  }
+
   // What grows out of an action: a step before or after it, a project around
   // it, giving it to someone. The server decides what each means.
   async addStep(e) {
@@ -924,6 +935,14 @@ class Note extends View {
               ${it.about.more ? html`<a class="chip" href=${'p/' + it.about.id}>${t('prep.more', { n: it.about.more })}</a>` : nothing}</div>` : nothing}
           </details>` : nothing}
         ${editable && !this.editing ? this.growing(it) : nothing}
+        ${it.kind === 'area' && it.state !== 'trashed' && it.options.areas.some((x) => x.id !== it.id) ? html`
+          <form class="notice handback merge-area" @submit=${(e) => this.mergeInto(e)}>
+            <span>${t('area.merge')}</span>
+            <select name="into" required><option value="">${t('area.merge_pick')}</option>
+              ${it.options.areas.filter((x) => x.id !== it.id).map((x) => html`<option value=${x.id}>${x.title}</option>`)}</select>
+            <button type="submit">${t('area.merge_do')}</button>
+            <small>${t('area.merge_hint')}</small>
+          </form>` : nothing}
         ${it.kind === 'area' ? html`
           <section class="area-open">
             <h2>${t('area.actions')} <span class="n">${(it.area_actions || []).length}</span>

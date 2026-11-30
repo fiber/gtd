@@ -31,9 +31,12 @@ var transitions = map[string]map[string][]string{
 		StArchived: {StUnsorted, StFiled, StTrashed},
 		StTrashed:  {StUnsorted},
 	},
+	// An area goes to the trash only when nothing is in it (prepareTransition),
+	// as after it was merged into another (MergeArea). It can be taken out again.
 	KindArea: {
-		StActive:  {StRetired},
-		StRetired: {StActive},
+		StActive:  {StRetired, StTrashed},
+		StRetired: {StActive, StTrashed},
+		StTrashed: {StActive},
 	},
 }
 

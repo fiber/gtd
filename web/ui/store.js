@@ -556,6 +556,7 @@ export const store = {
   setAIPolicy: (space, policy) => put(`/spaces/${encodeURIComponent(space)}/ai`, { policy }),
   handOver: (id, link) => post(`/items/${encodeURIComponent(id)}/handover`, { link }),
   stepBeside: (id, where, title, link) => post(`/items/${encodeURIComponent(id)}/step`, { where, title, link: !!link }),
+  mergeArea: (id, into) => post(`/items/${encodeURIComponent(id)}/merge`, { into }),
   projectAround: (id) => post(`/items/${encodeURIComponent(id)}/project`, {}),
   delegate: (id, to) => post(`/items/${encodeURIComponent(id)}/delegate`, { to }),
   handBackLink: (id, why) => post(`/items/${encodeURIComponent(id)}/handback`, { why }),

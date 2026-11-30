@@ -396,6 +396,17 @@ func prepareTransition(ws *State, cur *Item, op *Op) error {
 	if !CanTransition(kind, cur.State, state) {
 		return fmt.Errorf("%w: item %s: %s cannot go from %s to %s", ErrConflict, cur.ID, kind, cur.State, state)
 	}
+	if kind == KindArea && state == StTrashed {
+		inside := 0
+		ws.Each(func(it *Item) {
+			if it.ID != cur.ID && it.State != StTrashed && (it.Kind == KindArea && it.Parent == cur.ID || it.Kind != KindArea && it.InArea(cur.ID)) {
+				inside++
+			}
+		})
+		if inside > 0 {
+			return fmt.Errorf("%w: area %s still holds %d things: an area goes to the trash when it is empty (merge it into another, or move what is in it)", ErrConflict, cur.ID, inside)
+		}
+	}
 	return nil
 }
 

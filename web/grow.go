@@ -119,3 +119,36 @@ func (s *Server) delegate(w http.ResponseWriter, r *http.Request, a actor) error
 	}
 	return reply(w, map[string]string{"waiting_on": to})
 }
+
+// mergeArea makes one area of two (core.MergeArea): this one goes into the
+// other and then to the trash. The user's assistant tokens that were bound
+// to it are bound to the other, so an agent keeps its scope.
+//
+//	POST /items/{id}/merge {into} → {into, moved}
+func (s *Server) mergeArea(w http.ResponseWriter, r *http.Request, a actor) error {
+	var in struct {
+		Into string `json:"into"`
+	}
+	if err := body(r, &in); err != nil {
+		return err
+	}
+	st, it, apply, err := s.growing(r, a)
+	if err != nil {
+		return err
+	}
+	ops, err := core.MergeArea(st, it.ID, in.Into)
+	if err != nil {
+		return err
+	}
+	if err := apply(ops...); err != nil {
+		return err
+	}
+	if toks, err := s.st.Tokens(a.user); err == nil {
+		for _, t := range toks {
+			if t.Area == it.ID {
+				s.st.SetTokenArea(a.user, t.ID, in.Into)
+			}
+		}
+	}
+	return reply(w, map[string]any{"into": in.Into, "moved": len(ops) - 1})
+}

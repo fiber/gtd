@@ -213,6 +213,7 @@ func (s *Server) initApp() {
 	m.HandleFunc("POST /api/v1/items/{id}/handover", s.user(s.handOver))
 	m.HandleFunc("POST /api/v1/items/{id}/step", s.user(s.stepBeside))
 	m.HandleFunc("POST /api/v1/items/{id}/wording", s.user(s.wording))
+	m.HandleFunc("POST /api/v1/items/{id}/merge", s.user(s.mergeArea))
 	m.HandleFunc("GET /api/v1/done", s.user(s.done))
 	m.HandleFunc("POST /api/v1/signals/flags", s.user(s.setFlag))
 	m.HandleFunc("POST /api/v1/items/{id}/project", s.user(s.projectAround))
@@ -1276,7 +1277,7 @@ func (s *Server) areas(w http.ResponseWriter, r *http.Request, a actor) error {
 		}
 		var list []*core.Item
 		st.Each(func(it *core.Item) {
-			if it.Kind == core.KindArea {
+			if it.Kind == core.KindArea && it.State != core.StTrashed {
 				list = append(list, it)
 			}
 		})
