@@ -94,7 +94,7 @@ func (s *Server) handedNow(user string, it *core.Item) string {
 // takenBack ends a hand-over the owner has gone back on: the record goes,
 // and the other copy is told once, in its thread. That copy stays its
 // owner's to do with as they like.
-func (s *Server) takenBack(user string, it *core.Item, opID string) {
+func (s *Server) takenBack(user string, it *core.Item, opID, text string) {
 	s.linkMu.Lock()
 	m := s.handed(user)
 	to := m[it.ID]
@@ -104,7 +104,7 @@ func (s *Server) takenBack(user string, it *core.Item, opID string) {
 	if to == "" || err != nil {
 		return
 	}
-	s.queueNote(user, to, linkNote{ID: "b-" + opID, Origin: it.ID, To: noteToCopy, Kind: noteComment, Text: "← taken back: it no longer waits for you there."})
+	s.queueNote(user, to, linkNote{ID: "b-" + opID, Origin: it.ID, To: noteToCopy, Kind: noteComment, Text: text})
 }
 
 // outNotes are the user's notes that still wait, without the ones that waited
@@ -173,8 +173,16 @@ func (s *Server) onOps(_ string, ops []core.Op, items map[string]*core.Item) {
 		link, origin := fromLink(it)
 		// The owner made a handed-over action their own again (cleared whom
 		// it waits for, or moved it): the hand-over is over.
-		if op.Type != core.OpComment && link == "" && (it.State == core.StNext || it.State == core.StSomeday) && s.handed(op.Actor)[it.ID] != "" {
-			s.takenBack(op.Actor, it, op.ID)
+		if op.Type != core.OpComment && link == "" && s.handed(op.Actor)[it.ID] != "" {
+			switch it.State {
+			case core.StNext, core.StSomeday:
+				s.takenBack(op.Actor, it, op.ID, "← taken back: it no longer waits for you there.")
+			case core.StDropped, core.StTrashed:
+				// The one who asked no longer wants it: the other must hear
+				// that, or goes on working. (Done is not told: it usually
+				// follows the other's own "done".)
+				s.takenBack(op.Actor, it, op.ID, "← dropped there: it is no longer wanted.")
+			}
 		}
 		if op.Type == core.OpComment {
 			var c core.Comment

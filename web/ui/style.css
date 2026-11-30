@@ -915,6 +915,7 @@ svg.map text.off { opacity: .15; }
 .search-filters button.chip.pick:not(.on) { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); }
 .search-filters select { width: auto; min-height: 30px; }
 .hit .row-main { min-width: 0; }
+.notice.from-others { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; }
 .search-options.found { color: var(--text); font-weight: 600; }
 .hits h2.hit-group { margin: 18px 4px 6px; font-size: .95rem; }
 .hits h2.hit-group:first-child { margin-top: 4px; }

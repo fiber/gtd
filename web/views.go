@@ -303,6 +303,9 @@ type ItemView struct {
 	// For an area the user downloaded to carry to another server and has not
 	// removed here yet: when that was.
 	CarriedAt *time.Time `json:"carried_at,omitempty"`
+	// Notices are the user's undismissed "From others" lines about this item:
+	// its page can dismiss them too.
+	Notices []core.Notification `json:"notices,omitempty"`
 	// For an area or a project: what is open in it (core.AreaOpen,
 	// core.ProjectOpen).
 	AreaProjects []Brief         `json:"area_projects,omitempty"`
@@ -573,6 +576,13 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 		}
 		for _, x := range actions {
 			iv.AreaActions = append(iv.AreaActions, brief(st, x, today, nil))
+		}
+	}
+	if all, err := v.Notifications(); err == nil {
+		for _, n := range all {
+			if n.Item == it.ID && !n.Dismissed {
+				iv.Notices = append(iv.Notices, n)
+			}
 		}
 	}
 	if it.Kind == core.KindProject {

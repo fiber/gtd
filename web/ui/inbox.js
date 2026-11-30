@@ -1,7 +1,7 @@
 // Inbox: captures (oldest first) and "From others" (SPEC §5.1).
 import { store } from './store.js';
 import { t, fmtTime } from './i18n.js';
-import { View, html, nothing, row, toast } from './widgets.js';
+import { View, html, nothing, row, toast, who } from './widgets.js';
 
 class Inbox extends View {
   static properties = { data: { state: true } };
@@ -65,7 +65,7 @@ class Inbox extends View {
           <a class="row-main" href=${'i/' + n.item}>
             <span class="title">${n.title}</span>
             <span class="meta"><span class="chip unblocked">${t('notification.' + n.type)}</span>
-              <span class="chip">${n.from}</span><span class="chip">${fmtTime(n.ts)}</span></span>
+              ${n.from ? html`<span class="chip">${who(n.from)}</span>` : nothing}<span class="chip">${fmtTime(n.ts)}</span></span>
           </a>
           <span class="row-actions"><button @click=${() => this.run(() => store.dismiss(n.seq))}>${t('action.dismiss')}</button></span>
         </div>`) : html`<p class="empty">${t('inbox.nothing_from_others')}</p>`}`;

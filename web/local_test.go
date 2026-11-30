@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -163,6 +164,29 @@ func TestTakenBack(t *testing.T) {
 	robin.ok("POST", "/api/v1/items/"+a+"/delegate", map[string]string{"to": "dana"}, &out)
 	if iv := get(robin, a); out["given_to"] != "Dana" || iv.HandedTo != "@dana" || iv.State != core.StWaiting {
 		t.Errorf("given again: %v, %s handed_to=%q", out, iv.State, iv.HandedTo)
+	}
+	// Dana wrote back: robin's page of the action carries the notice, and
+	// dismissing it there takes it out of the inbox too. Robin drops the
+	// action: dana is told, and the hand-over is over.
+	dana := s.login("dana")
+	var din struct{ Captures []Brief }
+	dana.ok("GET", "/api/v1/inbox", nil, &din)
+	dana.ok("POST", "/api/v1/ops", map[string]any{"space": "dana", "ops": []map[string]any{{"type": "comment", "item": din.Captures[0].ID, "payload": map[string]any{"body": "which room?"}}}}, nil)
+	iv = get(robin, a)
+	if len(iv.Notices) != 1 || iv.Notices[0].Type != core.NoteLinkComment || iv.Notices[0].From != "@dana" {
+		t.Fatalf("notices on the page: %+v", iv.Notices)
+	}
+	robin.ok("POST", fmt.Sprintf("/api/v1/notifications/%d/dismiss", iv.Notices[0].Seq), nil, nil)
+	var rin struct{ Notifications []core.Notification }
+	robin.ok("GET", "/api/v1/inbox", nil, &rin)
+	if iv = get(robin, a); len(iv.Notices) != 0 || len(rin.Notifications) != 0 {
+		t.Errorf("after Dismiss: %d on the page, %d in the inbox", len(iv.Notices), len(rin.Notifications))
+	}
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "transition", "item": a, "base_rev": iv.Rev,
+		"changes": []map[string]any{{"field": "state", "old": "waiting", "new": "dropped"}}}}}, nil)
+	dana.ok("GET", "/api/v1/items/"+din.Captures[0].ID+"/comments", nil, &thread)
+	if iv = get(robin, a); iv.HandedTo != "" || len(thread) == 0 || !strings.Contains(thread[len(thread)-1].Body, "dropped there") {
+		t.Errorf("dropped: handed_to=%q, dana's thread %+v", iv.HandedTo, thread)
 	}
 	// /me says what the others are called, for showing "@dana" by name.
 	var me struct{ Names map[string]string }

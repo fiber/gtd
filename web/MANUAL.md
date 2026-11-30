@@ -352,10 +352,21 @@ The same from the **Waiting for** field: write `@` and their user ID or name
 `@` stays a name and sends nobody anything; an `@` that names no account is
 refused.
 
-To **take it back**, empty the Waiting for field (or move the action to Next or
-Someday). It is yours again, the page no longer says it was given away, and the
-other's thread says once that it no longer waits for them; what they do with their
-copy is theirs. You can then give it to someone else.
+**What you can do with an action you gave away.** It is still yours; the other has
+a copy. Every button works, and each means something:
+
+| You | Yours becomes | The other |
+|---|---|---|
+| write in the thread | unchanged | gets the line in their thread |
+| **Take it back** (or Someday, or empty Waiting for) | a next action (or someday) of yours | is told once that it no longer waits for them; their copy stays theirs |
+| **Drop** or **Trash** | dropped or in the trash | is told once that it is no longer wanted |
+| **Done** | done | is not told: it usually follows their own "done" |
+| **Delegate…** to someone else | not possible while it is given away: take it back first | |
+
+What comes back from them (a comment, done, dropped, open again) appears under
+**From others** in your inbox and as a line at the top of the action's page;
+**Dismiss** in either place removes it from both. Dismissing only clears the
+notice: the action and the thread are untouched.
 
 Something given to you says so at the top of its page, with **Hand back** and a
 field for the reason.
