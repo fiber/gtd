@@ -966,6 +966,11 @@ server:
 The buttons and highlights inside the pages keep gtd's own colour, and the icon on
 a phone's home screen stays the standard one.
 
+To move a whole area from one server to the other (your work, when a work server
+is set up), use **Move this area to another server** on the area's page: download
+it as a file there, bring it in on the other server under Areas, and remove it on
+the first with the receipt the second shows. The manual has the steps.
+
 If you have an account on two gtd servers (say home and work), a capture that
 belongs on the other one can be sent there from Clarify ("Send to work"). It leaves
 your inbox here and arrives in your inbox there.

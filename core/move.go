@@ -35,8 +35,16 @@ type Move struct {
 // arrive elsewhere: areas, upper before lower; projects, parents before
 // children; actions, blockers before the blocked; then everything else.
 func WholeSet(st *State) []*Item {
+	var all []*Item
+	st.Each(func(it *Item) { all = append(all, it) })
+	return orderSet(all)
+}
+
+// orderSet puts items in an order in which they can arrive somewhere:
+// what an item refers to comes before it.
+func orderSet(all []*Item) []*Item {
 	var areas, projects, actions, rest []*Item
-	st.Each(func(it *Item) {
+	for _, it := range all {
 		switch it.Kind {
 		case KindArea:
 			areas = append(areas, it)
@@ -47,7 +55,7 @@ func WholeSet(st *State) []*Item {
 		default:
 			rest = append(rest, it)
 		}
-	})
+	}
 	placed := map[string]bool{}
 	var out []*Item
 	// place adds the items whose needs are all placed, round by round. What
@@ -88,6 +96,84 @@ func WholeSet(st *State) []*Item {
 	place(actions, func(it *Item) []string { return it.BlockedBy })
 	place(rest, func(*Item) []string { return nil })
 	return out
+}
+
+// CarrySet returns what is carried when an area goes to another server: the
+// area, its sub-areas, and every project, action and note under them
+// (UnderArea), in an order in which they can arrive. What is in the trash
+// stays, and so does what may not leave the server ("no sharing"): held
+// lists those.
+func CarrySet(st *State, area string) (set, held []*Item) {
+	root := st.Item(area)
+	if root == nil || root.Kind != KindArea || root.State == StTrashed {
+		return nil, nil
+	}
+	var all []*Item
+	st.Each(func(it *Item) {
+		if it.State == StTrashed || it.Kind == KindCapture || !UnderArea(st, it, area) {
+			return
+		}
+		if it.Kind != KindArea && !Effective(st, it).Allows(ExitShare) {
+			held = append(held, it)
+			return
+		}
+		all = append(all, it)
+	})
+	sort.Slice(held, func(i, j int) bool { return held[i].ID < held[j].ID })
+	return orderSet(all), held
+}
+
+// Arrive returns an item as it lives on in a personal space of another
+// server it was carried to. It keeps what it refers to among the things that
+// came with it (in) and lets go of the rest; it is its new user's; a document
+// it followed stays behind, so it is an ordinary note. root, the area that
+// was carried, stands at the top. from is the user who carried it on the
+// server it comes from: what was theirs there is theirs here, under their
+// name here; only what was someone else's waits for that person.
+func Arrive(it *Item, target *State, in map[string]bool, root, from string, name func(user string) string) *Item {
+	mine := *it
+	if mine.Owner == from {
+		mine.Owner = target.Space.Members[0]
+	}
+	n := *RelocateWhole(&mine, target, name)
+	keep := func(id string) string {
+		if in[id] {
+			return id
+		}
+		return ""
+	}
+	list := func(ids []string) []string {
+		var out []string
+		for _, id := range ids {
+			if in[id] {
+				out = append(out, id)
+			}
+		}
+		return out
+	}
+	n.Project, n.Parent, n.Area = keep(it.Project), keep(it.Parent), keep(it.Area)
+	n.MoreAreas, n.AlsoFor, n.BuildsOn = list(it.MoreAreas), list(it.AlsoFor), list(it.BuildsOn)
+	n.BlockedBy, n.DerivedFrom = list(it.BlockedBy), list(it.DerivedFrom)
+	if n.Area == "" && len(n.MoreAreas) > 0 {
+		n.Area, n.MoreAreas = n.MoreAreas[0], n.MoreAreas[1:]
+	}
+	if n.Project == "" && len(n.AlsoFor) > 0 {
+		n.Project, n.AlsoFor = n.AlsoFor[0], n.AlsoFor[1:]
+	}
+	if len(n.MoreAreas) == 0 {
+		n.MoreAreas = nil
+	}
+	if len(n.AlsoFor) == 0 {
+		n.AlsoFor = nil
+	}
+	if it.ID == root {
+		n.Parent = ""
+	}
+	if n.Kind == KindAction && n.State == StPlanned && len(n.BlockedBy) == 0 {
+		n.State = StNext
+	}
+	n.Tracked = nil
+	return &n
 }
 
 // RelocateWhole returns an item as it lives on in the personal space its

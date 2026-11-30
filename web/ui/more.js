@@ -8,7 +8,7 @@ import { whoChips, editButton, whenOf } from './appoint.js';
 
 class Areas extends View {
   static keep = ['space'];
-  static properties = { list: { state: true }, space: { state: true } };
+  static properties = { list: { state: true }, space: { state: true }, brought: { state: true } };
   constructor() {
     super();
     this.space = store.me.user.id;
@@ -16,6 +16,17 @@ class Areas extends View {
   async reload() {
     this.list = await this.run(() => store.areas());
   }
+  // An area carried over from another server, as the file that server made.
+  async carryIn(e) {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    const res = await this.run(() => store.carryIn(file));
+    if (!res) return;
+    this.brought = res;
+    await this.reload();
+  }
+
   async add(e) {
     e.preventDefault();
     const input = e.target.querySelector('input');
@@ -52,7 +63,14 @@ class Areas extends View {
               ${t(a.state === 'active' ? 'transition.retired' : 'transition.active')}</button>
           </span>
         </div>`)}
-      ${this.list.length ? nothing : html`<p class="empty">${t('areas.empty')}</p>`}`;
+      ${this.list.length ? nothing : html`<p class="empty">${t('areas.empty')}</p>`}
+      <details class="carry">
+        <summary>${t('carry.in_title')}</summary>
+        <p><small>${t('carry.in_about')}</small></p>
+        <label class="button">${t('carry.in_pick')}<input type="file" accept=".zip,application/zip" hidden @change=${(e) => this.carryIn(e)}></label>
+        ${this.brought ? html`<p class="notice">${t('carry.in_done', { title: this.brought.title, n: Object.values(this.brought.items).reduce((a, b) => a + b, 0), files: this.brought.files })}<br>
+          ${t('carry.in_receipt')} <code class="token">${this.brought.receipt}</code></p>` : nothing}
+      </details>`;
   }
 }
 customElements.define('gtd-areas', Areas);

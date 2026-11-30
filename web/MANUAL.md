@@ -23,6 +23,7 @@ and buttons are the English ones; German is in Settings.
 | let an AI agent work for me | A token for it, limited to an area. See *Agents*. |
 | have an agent's Markdown files as notes | `gtdtool docs sync`. See *Documents that live elsewhere*. |
 | keep work and private life on two servers | Link them. See *Two servers: work and home*. |
+| move an area with everything in it to another server | **Move this area to another server** on the area. See *Two servers: work and home*. |
 | keep something away from AI | **Restriction** on the item, project or area. See *What may leave*. |
 | find something again | **Search**. See *Search*. |
 | stop the wording hints | **Settings › Learning the method**. |
@@ -366,6 +367,28 @@ servers, on both) is all that connects them.
 - **When one server is out of your reach** (a work server behind a VPN): capture on
   the one you can reach, and choose **Send to work** in Clarify. It is delivered as
   soon as the two servers next talk, which does not depend on your own connection.
+
+**Moving an area to the other server.** To take everything under an area, such as
+your whole work area, from one server to the other:
+
+1. On the server it is on, open the area and **Move this area to another server**,
+   then **Download the area as a file**.
+2. On the other server, open **Areas** and **Bring in an area from another
+   server**; choose the file. The area arrives at the top of your areas, and the
+   page shows a **receipt**, twelve characters.
+3. Back on the first server, enter the receipt on the area's page and press
+   **Remove it here**.
+
+- What goes along: sub-areas, projects, actions in every state, notes, their
+  threads and files. Links between them keep working.
+- What stays: anything in the trash, anything marked **No sharing**, and the
+  history of changes. A note that followed a document becomes an ordinary note.
+- Things outside the area that waited for something inside it stop waiting for it.
+- The receipt proves the other server read exactly the file this one made; without
+  it nothing is removed. The removal cannot be taken back on that server, so keep
+  the file until you have looked at the result.
+- Your browser carries the file. The two servers do not have to reach each other
+  for this.
 
 ## Calendar
 

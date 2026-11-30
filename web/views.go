@@ -300,6 +300,9 @@ type ItemView struct {
 	// For an action in a project: what the project says, so that "talk to
 	// Megan" can be read with what it is about.
 	About *ProjectAbout `json:"about,omitempty"`
+	// For an area the user downloaded to carry to another server and has not
+	// removed here yet: when that was.
+	CarriedAt *time.Time `json:"carried_at,omitempty"`
 	// For an area: what is open in it (core.AreaOpen).
 	AreaProjects []Brief         `json:"area_projects,omitempty"`
 	AreaActions  []Brief         `json:"area_actions,omitempty"`
@@ -560,6 +563,9 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 		}
 	}
 	if it.Kind == core.KindArea {
+		if out, ok := s.carriedState(v.User())[it.ID]; ok {
+			iv.CarriedAt = &out.At
+		}
 		projects, actions := core.AreaOpen(st, it.ID)
 		for _, p := range projects {
 			iv.AreaProjects = append(iv.AreaProjects, brief(st, p, today, nil))

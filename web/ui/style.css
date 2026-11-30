@@ -1035,3 +1035,11 @@ nav a.switch { display: none; }
   nav a.switch:hover { background: color-mix(in srgb, var(--on-ink) 14%, transparent); color: var(--on-ink); }
 }
 .row input.link-web { display: block; margin-top: 6px; width: min(100%, 420px); min-height: 32px; font-size: .85rem; }
+
+/* Carrying an area to another server */
+details.carry { margin: 16px 0; padding: 8px 12px; border: 1px dashed var(--line); border-radius: var(--r-m); }
+details.carry > summary { cursor: pointer; color: var(--muted); font-size: .9rem; }
+details.carry ol { margin: 8px 0 4px; padding-left: 0; list-style: none; display: grid; gap: 10px; }
+details.carry form.inline { display: flex; flex-wrap: wrap; gap: 8px; }
+details.carry form.inline input { width: auto; flex: 1 1 180px; }
+details.carry small { display: block; color: var(--muted); margin-top: 4px; }

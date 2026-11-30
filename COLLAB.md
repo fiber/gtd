@@ -138,6 +138,26 @@ treatment (title shown, text withheld).
   open follow-up with the conversation link as `source_ref`.
 
 
+Built (2026-11-30), `store/carry.go`, `web/carry.go`: **an area is carried to another
+server** by the user's browser, in three steps. (1) `GET /items/{id}/carry` on the
+server it is on answers a zip: `bundle.json` (`store.Bundle`: the items of
+`core.CarrySet`, that is the area, its sub-areas and all that is `UnderArea`,
+without what is trashed and what may not leave by `ExitShare`; and their comments)
+and `blobs/<sha256>`. The server remembers the bundle's receipt (the first six
+bytes of the SHA-256 of `bundle.json`, hex) and the item IDs under the user's
+state `carried`. (2) `POST /carry` on the other server reads the file, stores the
+blobs, and lets every item arrive in the user's personal space by a `move` op
+(`whole: true`, `from: "server:<name>"`), relocated by `core.Arrive`: references
+are kept among what came along and dropped otherwise, the root area stands at the
+top, what was the carrying user's is the importing user's, an open action of
+someone else waits for them, `tracked` is cleared. Agendas and places the actions
+name are added to the space and user. One batch: all or nothing; an item that
+exists already refuses the whole file. The answer carries the receipt. (3) `POST
+/items/{id}/carried {receipt, to}` on the first server compares the receipt and
+then removes the remembered items that are still there by leaving `move` ops
+(`to: "server:<name>"`), after patching what stays and referred to them. Item IDs
+are kept, so links in texts stay valid. The op history is not carried.
+
 Built (2026-11-30), `store.Dissolve`: **a shared space is dissolved into one
 member's personal space** (`POST /admin/spaces/{id}/dissolve {into, dry_run}`,
 `gtd space dissolve`, Settings › Administration). In one batch every item leaves

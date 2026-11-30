@@ -430,6 +430,17 @@ class Note extends View {
       </div>`;
   }
 
+  // The last step of carrying an area to another server: with the receipt
+  // shown there, it is removed here.
+  async carriedAway(e) {
+    e.preventDefault();
+    const f = e.target;
+    const res = await this.run(() => store.carriedAway(this.item.id, f.receipt.value.trim(), f.to.value.trim()));
+    if (!res) return;
+    toast(t('carry.removed', { n: res.removed }));
+    go('/areas');
+  }
+
   // Two areas that are one: this one goes into the other, with everything in it.
   async mergeInto(e) {
     e.preventDefault();
@@ -943,6 +954,20 @@ class Note extends View {
             <button type="submit">${t('area.merge_do')}</button>
             <small>${t('area.merge_hint')}</small>
           </form>` : nothing}
+        ${it.kind === 'area' && it.state !== 'trashed' ? html`
+          <details class="carry" ?open=${!!it.carried_at}>
+            <summary>${t('carry.title')}</summary>
+            <p><small>${t('carry.about')}</small></p>
+            <ol>
+              <li><a class="button" href=${'api/v1/items/' + it.id + '/carry'} @click=${() => setTimeout(() => this.reload(), 2500)}>${t('carry.download')}</a></li>
+              <li>${t('carry.there')}</li>
+              <li><form class="inline" @submit=${(e) => this.carriedAway(e)}>
+                <input type="text" name="receipt" required pattern="[0-9a-fA-F]{12}" maxlength="12" placeholder=${t('carry.receipt')} aria-label=${t('carry.receipt')} ?disabled=${!it.carried_at}>
+                <input type="text" name="to" maxlength="60" placeholder=${t('carry.to')} aria-label=${t('carry.to')} ?disabled=${!it.carried_at}>
+                <button type="submit" ?disabled=${!it.carried_at}>${t('carry.remove')}</button></form>
+                <small>${it.carried_at ? t('carry.remove_hint') : t('carry.remove_first')}</small></li>
+            </ol>
+          </details>` : nothing}
         ${it.kind === 'area' ? html`
           <section class="area-open">
             <h2>${t('area.actions')} <span class="n">${(it.area_actions || []).length}</span>

@@ -1,6 +1,7 @@
 package store
 
 import (
+	"archive/zip"
 	"bytes"
 	"encoding/json"
 	"errors"
@@ -449,10 +450,16 @@ func TestIsolation(t *testing.T) {
 			_, err := v.Apply(sp, createOp(core.Item{ID: v.s.NewID(), Kind: core.KindNote, Title: "intruder"}))
 			return err
 		},
+		"RemoveCarried": func(v *View, sp string) error { // nothing of these is there: a member removes nothing
+			_, err := v.RemoveCarried(sp, []string{"no-such-item"}, "elsewhere")
+			return err
+		},
 	}
 	// Methods that take no space: they must only ever return the user's own data.
 	unscoped := []string{"User", "Spaces", "Grep", "Notifications", "Capture", "CaptureOnce", "Find", "Blob", "Dismiss",
-		"DocSources", "DocEntries", "RemoveDocs"} // a user's own sources, found through the spaces they are a member of
+		"DocSources", "DocEntries", "RemoveDocs", // a user's own sources, found through the spaces they are a member of
+		"ExportArea", // an area found like Find finds it: in the user's spaces only
+		"ImportArea"} // always into the user's own personal space
 	typ := reflect.TypeOf(&View{})
 	for i := 0; i < typ.NumMethod(); i++ {
 		name := typ.Method(i).Name
@@ -1386,4 +1393,131 @@ func TestDissolve(t *testing.T) {
 	if it := must(must(s.View("robin")).Item("robin", "a2")); it.WaitingOn != "Dana" {
 		t.Errorf("after reopening: %+v", it)
 	}
+}
+
+// TestCarryArea: an area is downloaded from one server, brought in on
+// another under another user, and removed where it was. Everything under it
+// arrives as it was, with threads and files; what it referred to outside is
+// let go on both sides; both logs replay to what is stored.
+func TestCarryArea(t *testing.T) {
+	open := func(name, user string) (*Store, *View) {
+		s := must(Create(t.TempDir(), name))
+		t.Cleanup(func() { s.Close() })
+		deterministic(s)
+		check0(s.AddUser(core.User{ID: user, Name: strings.ToUpper(user[:1]) + user[1:]}))
+		return s, must(s.View(user))
+	}
+	home, robin := open("home", "robin")
+	work, rw := open("work", "robin-work")
+	n := 0
+	mk := func(it core.Item) string {
+		t.Helper()
+		n++
+		if it.ID == "" {
+			it.ID = fmt.Sprintf("carry%02d", n)
+		}
+		if it.Title == "" {
+			it.Title = it.ID
+		}
+		must(robin.Apply("robin", core.Op{Via: "web", Type: core.OpCreate, Payload: raw(it)}))
+		return it.ID
+	}
+	check0(home.UpdateSpace("robin", func(r *core.Space) error { r.People = []string{"Kim"}; return nil }))
+	gtt := mk(core.Item{ID: "gtt", Kind: core.KindArea})
+	nis := mk(core.Item{ID: "nis", Kind: core.KindArea, Parent: gtt})
+	personal := mk(core.Item{ID: "personal", Kind: core.KindArea})
+	p := mk(core.Item{ID: "p", Kind: core.KindProject, Area: nis})
+	mk(core.Item{ID: "a1", Kind: core.KindAction, Project: p, Context: "agenda:Kim"})
+	mk(core.Item{ID: "a2", Kind: core.KindAction, Project: p, BlockedBy: []string{"a1"}})
+	mk(core.Item{ID: "a3", Kind: core.KindAction, Area: gtt})
+	must(robin.Apply("robin", core.Op{Via: "web", Type: core.OpTransition, Item: "a3", BaseRev: 1, Changes: []core.FieldChange{{Field: "state", New: raw("done")}}}))
+	sha, size, err := home.PutBlob(strings.NewReader("a diagram"))
+	check0(err)
+	mk(core.Item{ID: "n1", Kind: core.KindNote, State: core.StFiled, Project: p, Body: "see [[a1]] and [[att:" + sha + "]]",
+		Attachments: []core.Attachment{{SHA256: sha, Name: "d.txt", MIME: "text/plain", Size: size}}})
+	must(robin.Apply("robin", core.Op{Via: "web", Type: core.OpComment, Item: "a1", Payload: raw(core.Comment{Body: "asked Kim on Monday"})}))
+	// Outside the area, and tied to it from there.
+	mk(core.Item{ID: "own", Kind: core.KindAction, Area: personal, BlockedBy: []string{"a1"}})
+	mk(core.Item{ID: "binned", Kind: core.KindAction, Area: gtt})
+	must(robin.Apply("robin", core.Op{Via: "web", Type: core.OpTransition, Item: "binned", BaseRev: 1, Changes: []core.FieldChange{{Field: "state", New: raw("trashed")}}}))
+
+	var file bytes.Buffer
+	out, err := robin.ExportArea(gtt, &file)
+	check0(err)
+	if out.Items["area"] != 2 || out.Items["project"] != 1 || out.Items["action"] != 3 || out.Items["note"] != 1 || out.Comments != 1 || out.Files != 1 || out.Receipt == "" {
+		t.Fatalf("exported: %+v", out)
+	}
+	if _, err := robin.ExportArea(p, &bytes.Buffer{}); err == nil {
+		t.Error("a project is exported as an area")
+	}
+	zr := must(ReadBundle(file.Bytes()))
+	in, err := rw.ImportArea(zr)
+	check0(err)
+	if in.Receipt != out.Receipt || in.Items["action"] != 3 || in.Comments != 1 || in.Files != 1 {
+		t.Errorf("imported: %+v, exported: %+v", in, out)
+	}
+	get := func(id string) *core.Item { return must(rw.Item("robin-work", id)) }
+	if g, ns, pp := get("gtt"), get("nis"), get("p"); g.Parent != "" || ns.Parent != "gtt" || pp.Area != "nis" || pp.Space != "robin-work" {
+		t.Errorf("the tree there: gtt<%q nis<%q p@%q in %q", g.Parent, ns.Parent, pp.Area, pp.Space)
+	}
+	if a1, a2, a3, n1 := get("a1"), get("a2"), get("a3"), get("n1"); a1.Owner != "robin-work" || a1.Context != "agenda:Kim" || a1.State != core.StNext ||
+		a2.State != core.StPlanned || len(a2.BlockedBy) != 1 || a3.State != core.StDone || a3.Area != "gtt" ||
+		n1.Project != "p" || len(n1.Attachments) != 1 || !strings.Contains(n1.Body, "[[a1]]") {
+		t.Errorf("the items there:\n%+v\n%+v\n%+v\n%+v", a1, a2, a3, n1)
+	}
+	if cs := must(rw.Comments("robin-work", "a1")); len(cs) != 1 || cs[0].Body != "asked Kim on Monday" {
+		t.Errorf("the thread there: %+v", cs)
+	}
+	if data, err := os.ReadFile(work.BlobPath(sha)); err != nil || string(data) != "a diagram" {
+		t.Errorf("the file there: %q %v", data, err)
+	}
+	if _, err := rw.Item("robin-work", "own"); err == nil {
+		t.Error("something outside the area arrived")
+	}
+	if _, err := rw.Item("robin-work", "binned"); err == nil {
+		t.Error("something from the trash arrived")
+	}
+	// Bringing the same file in again changes nothing and says why.
+	if _, err := rw.ImportArea(must(ReadBundle(file.Bytes()))); err == nil {
+		t.Error("the same area is brought in twice")
+	}
+	if _, err := rw.ImportArea(must(ReadBundle(zipOf(t, "other.txt", "x")))); err == nil {
+		t.Error("a file that is no bundle is brought in")
+	}
+
+	// Removing it where it was: only what was carried, and what stays lets go.
+	removed, err := robin.RemoveCarried("robin", out.IDs, "work")
+	check0(err)
+	if removed != 7 {
+		t.Errorf("removed %d, want 7", removed)
+	}
+	for _, id := range []string{"gtt", "nis", "p", "a1", "a2", "a3", "n1"} {
+		if _, err := robin.Item("robin", id); err == nil {
+			t.Errorf("%s is still on home", id)
+		}
+	}
+	if own := must(robin.Item("robin", "own")); len(own.BlockedBy) != 0 || own.State != core.StNext || own.Area != "personal" {
+		t.Errorf("what stayed: %+v", own)
+	}
+	if b := must(robin.Item("robin", "binned")); b.Area != "" {
+		t.Errorf("what stayed in the trash still names the area: %+v", b)
+	}
+	if again, err := robin.RemoveCarried("robin", out.IDs, "work"); err != nil || again != 0 {
+		t.Errorf("removing twice: %d %v", again, err)
+	}
+	for name, s := range map[string]*Store{"home": home, "work": work} {
+		if problems := check(s); len(problems) > 0 {
+			t.Errorf("%s after the move: %s", name, strings.Join(problems, "\n"))
+		}
+	}
+}
+
+func zipOf(t *testing.T, name, content string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	f, _ := zw.Create(name)
+	f.Write([]byte(content))
+	zw.Close()
+	return buf.Bytes()
 }
