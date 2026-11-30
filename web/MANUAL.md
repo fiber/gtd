@@ -160,6 +160,13 @@ Open any action to see and change everything about it.
 - **From the project** shows the project's own text and up to eight of its notes.
 - **Write** (or **Edit**) opens the action's own text. It is Markdown, like a note.
 - **Details** on the right holds every field. Changes are stored as you make them.
+- **Thread**: lines you add over time. With an AI model, **✦ Ask AI** beside Add (or
+  a line that begins with `@ai`) puts your question to the model. It is given this
+  item, its project's text, the thread and up to five related notes, each only if
+  its restriction allows that model; an item that may not go to the model is
+  refused before anything is written. The answer arrives in the thread, marked ✦
+  with the model's name, and as a line under **From others**; you need not wait on
+  the page. It is text: it changes nothing.
 - The **thread** at the bottom is the running commentary. Each entry has **Make
   this an action**.
 - Short hints may appear under the title: see *Learning the method*.

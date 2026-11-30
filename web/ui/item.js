@@ -16,7 +16,7 @@ class Note extends View {
   static properties = {
     itemId: {}, item: { state: true }, comments: { state: true }, editing: { state: true },
     preview: { state: true }, picks: { state: true }, showOriginal: { state: true }, more: { state: true },
-    showPreview: { state: true }, saveState: { state: true }, saved: { state: true }, moving: { state: true }, proposals: { state: true }, asking: { state: true }, grow: { state: true }, wording: { state: true }, taking: { state: true },
+    showPreview: { state: true }, saveState: { state: true }, saved: { state: true }, moving: { state: true }, proposals: { state: true }, asking: { state: true }, grow: { state: true }, wording: { state: true }, taking: { state: true }, aiWait: { state: true },
   };
 
   willUpdate(changed) {
@@ -546,7 +546,7 @@ class Note extends View {
 
   comment(c) {
     return html`
-      <div class="comment">
+      <div class="comment ${c.ai ? 'by-ai' : ''}">
         <div class="comment-head"><b>${who(c.from) || c.author_name}</b> <span>${fmtTime(c.ts)}</span>
           ${c.outcome ? html`<span class="chip unblocked">${t('link.outcome.' + c.outcome)}</span>` : nothing}
           ${c.status ? html`<span class="chip agent-status" data-status=${c.status}>${t('agents.status.' + c.status)}</span>` : nothing}
@@ -594,10 +594,32 @@ class Note extends View {
     });
   }
 
+  // A question to the model, in the thread: by the ✦ button, or by a comment
+  // that begins with "@ai". The question is stored at once; the answer comes
+  // when the model has it, and the page looks for it meanwhile.
+  async askAI(input) {
+    const text = input.value.trim();
+    if (!text || this.aiWait) return;
+    const id = this.item.id;
+    const started = Date.now() - 2000;
+    const res = await this.run(() => store.askAI(id, text));
+    if (!res) return;
+    input.value = '';
+    this.aiWait = res.model;
+    await this.reload();
+    for (let i = 0; i < 70 && this.aiWait && this.isConnected && this.itemId === id; i++) {
+      await new Promise((r) => setTimeout(r, 2500));
+      await this.reload();
+      if ((this.comments || []).some((c) => c.ai && new Date(c.ts) > started)) break;
+    }
+    this.aiWait = '';
+  }
+
   async addComment(e) {
     e.preventDefault();
     const input = e.target.querySelector('textarea');
     if (!input.value.trim()) return;
+    if (/^@ai\b/i.test(input.value.trim()) && store.me.ai?.on) return this.askAI(input);
     await this.run(async () => {
       await store.comment(this.item, input.value.trim());
       input.value = '';
@@ -1038,7 +1060,10 @@ class Note extends View {
             <textarea rows="1" placeholder=${t('thread.add')}
               @keydown=${(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.target.form.requestSubmit(); } }}></textarea>
             <button>${t('action.add')}</button>
+            ${store.me.ai?.on ? html`<button type="button" ?disabled=${!!this.aiWait} title=${t('thread.ask_ai_hint', { model: store.me.ai.name })}
+              @click=${(e) => this.askAI(e.target.form.querySelector('textarea'))}>✦ ${t('thread.ask_ai')}</button>` : nothing}
           </form>
+          ${this.aiWait ? html`<p class="ai-wait"><small>✦ ${t('thread.ai_wait', { model: this.aiWait })}</small></p>` : nothing}
         </section>
         </div>
         <aside class="item-side">

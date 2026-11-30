@@ -223,6 +223,7 @@ func (s *Server) initApp() {
 	m.HandleFunc("POST /api/v1/items/{id}/project", s.user(s.projectAround))
 	m.HandleFunc("POST /api/v1/items/{id}/delegate", s.user(s.delegate))
 	m.HandleFunc("POST /api/v1/items/{id}/takeback", s.user(s.takeBack))
+	m.HandleFunc("POST /api/v1/items/{id}/ai", s.user(s.askInThread))
 	m.HandleFunc("POST /api/v1/items/{id}/handback", s.user(s.handBack))
 	m.HandleFunc("GET /api/v1/agents", s.user(s.agents))
 	m.HandleFunc("GET /api/v1/day", s.user(s.day))

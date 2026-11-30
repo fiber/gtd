@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"github.com/fiber/gtd/core"
 	"strings"
 	"testing"
 	"time"
@@ -145,5 +146,53 @@ func TestAskSkipsSameText(t *testing.T) {
 	robin.ok("POST", "/api/v1/ask", map[string]string{"question": "When is the van booked?"}, &a)
 	if a.Same != 1 || len(a.Sources) == 0 || m.calls() != 1 || strings.Count(strings.ToLower(m.asked[0]), "pick up at eight") != 1 || !strings.Contains(m.asked[0], "sixty a day") {
 		t.Errorf("same %d, sources %+v, sent: %s", a.Same, a.Sources, m.asked)
+	}
+}
+
+// TestAskInThread: a question to the model in an item's thread. The question
+// is the user's comment; the answer is a comment marked as the model's, with
+// a notice. The model gets the item, its project, the thread and related
+// notes, but nothing its restriction keeps from it; a restricted item is
+// refused before anything is written.
+func TestAskInThread(t *testing.T) {
+	s := newSite(t)
+	robin := s.login("robin")
+	m := &script{answers: []string{"Use the long ladder; the note 'Ladders' says it is in the shed."}}
+	s.srv.AI = m
+	robin.ok("PUT", "/api/v1/spaces/robin/ai", map[string]string{"policy": "any"}, nil)
+	p := robin.create("robin", map[string]any{"kind": "project", "title": "Gutters", "body": "Both sides before winter."})
+	a := robin.create("robin", map[string]any{"kind": "action", "title": "Clean the north gutter", "project": p})
+	robin.create("robin", map[string]any{"kind": "note", "title": "Ladders", "body": "The long ladder for the gutter is in the shed."})
+	robin.create("robin", map[string]any{"kind": "note", "title": "Secret ladder", "body": "The gutter ladder code is 4711.", "restrict": "no_ai"})
+	secret := robin.create("robin", map[string]any{"kind": "action", "title": "Private thing", "restrict": "no_ai"})
+	s.index(5)
+	if code, body := robin.do("POST", "/api/v1/items/"+secret+"/ai", map[string]string{"question": "what now?"}, nil); code != 403 || m.calls() != 0 {
+		t.Errorf("a no-AI item: %d %s, %d calls", code, body, m.calls())
+	}
+	robin.ok("POST", "/api/v1/items/"+a+"/ai", map[string]string{"question": "@ai which ladder do I need?"}, nil)
+	var thread []struct {
+		Body, From string
+		AI         bool `json:"ai"`
+	}
+	for deadline := time.Now().Add(5 * time.Second); len(thread) < 2 && time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		thread = nil
+		robin.ok("GET", "/api/v1/items/"+a+"/comments", nil, &thread)
+	}
+	if len(thread) != 2 || thread[0].Body != "@ai which ladder do I need?" || thread[0].AI || !thread[1].AI || thread[1].From != "✦ test-model" || !strings.Contains(thread[1].Body, "long ladder") {
+		t.Fatalf("thread: %+v", thread)
+	}
+	sent := m.asked[0]
+	for _, want := range []string{"The item (action): Clean the north gutter", "Both sides before winter.", `From the note "Ladders"`, "The question: which ladder do I need?"} {
+		if !strings.Contains(sent, want) {
+			t.Errorf("the model was not given %q: %s", want, sent)
+		}
+	}
+	if strings.Contains(sent, "4711") || strings.Contains(sent, "Secret") {
+		t.Errorf("the model was given a no-AI note: %s", sent)
+	}
+	var iv ItemView
+	robin.ok("GET", "/api/v1/items/"+a, nil, &iv)
+	if len(iv.Notices) != 1 || iv.Notices[0].From != "✦ test-model" || iv.State != core.StNext {
+		t.Errorf("notice %+v, state %s", iv.Notices, iv.State)
 	}
 }
