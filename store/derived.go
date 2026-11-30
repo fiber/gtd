@@ -181,6 +181,37 @@ func (s *Store) Tickle(today string) (int, error) {
 	return n, nil
 }
 
+// FileLoose files, in every personal space, the notes that have a project
+// or an area and are still marked unsorted (core.FileLoose): notes from
+// before giving a note a place filed it. The ops are the space's user's, by
+// the rule, so that nothing looks as if it had come back from the tickler.
+// It returns how many notes that were.
+func (s *Store) FileLoose() (int, error) {
+	s.mu.RLock()
+	spaces := make(map[string]*space, len(s.spaces))
+	for id, sp := range s.spaces {
+		if sp.rec.Kind == core.SpacePersonal && len(sp.rec.Members) == 1 {
+			spaces[id] = sp
+		}
+	}
+	s.mu.RUnlock()
+	n := 0
+	for id, sp := range spaces {
+		s.mu.RLock()
+		st := &core.State{Space: sp.rec, Items: maps.Clone(sp.items)}
+		s.mu.RUnlock()
+		ops := core.FileLoose(st)
+		if len(ops) == 0 {
+			continue
+		}
+		if _, err := s.apply(sp, id, sp.rec.Members[0], ops); err != nil {
+			return n, fmt.Errorf("filing notes in space %q: %w", id, err)
+		}
+		n += len(ops)
+	}
+	return n, nil
+}
+
 // Signal reports a signal of user as over (core/signal.go): in every space
 // user is a member of, their actions that wait for it get a line in their
 // thread (said) and become next, by the system actor. It returns how many

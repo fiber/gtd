@@ -51,7 +51,7 @@ renovated" is a project. "Home" is an area.
 | | **Someday** | Maybe, one day. Not a commitment. |
 | | **Done**, **Dropped**, **Trashed** | Finished; decided against; a mistake. Nothing is deleted for good. |
 | Project | **Active**, **Someday**, finished | An active project without a next action is **stuck** and flagged. |
-| Note | **Unsorted**, **Filed**, **Archived** | Unsorted until it has a project or area. |
+| Note | **Unsorted**, **Filed**, **Archived** | Unsorted means it belongs nowhere yet. Giving it a project or an area files it; taking both away makes it unsorted again. |
 | Area | **Active**, **Retired** | |
 
 ### The details of an action

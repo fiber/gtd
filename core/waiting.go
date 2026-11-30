@@ -1,5 +1,7 @@
 package core
 
+import "sort"
+
 // waitRule keeps an action's state and its "waiting for" in step, so that
 // naming who you wait for is enough (it used to leave the action among the
 // next actions):
@@ -40,4 +42,54 @@ func waitRule(cur *Item, op *Op) {
 			op.Changes = append(op.Changes, FieldChange{Field: "waiting_on", Old: mustJSON(cur.WaitingOn)})
 		}
 	}
+}
+
+// fileRule keeps a note's state and its place in step, as waitRule does for
+// waiting: a note that is given a project or an area is filed with that, and
+// a filed note that loses both is unsorted again. "Unsorted" then means what
+// it says: the note belongs nowhere yet. An op that sets the state itself is
+// left alone, and so is an archived note.
+func fileRule(cur *Item, op *Op) {
+	if cur == nil || cur.Kind != KindNote || op.Type != OpPatch {
+		return
+	}
+	project, area, touched := cur.Project, cur.Area, false
+	for _, c := range op.Changes {
+		switch c.Field {
+		case "state":
+			return
+		case "project":
+			project, touched = str(c.New), true
+		case "area":
+			area, touched = str(c.New), true
+		}
+	}
+	if !touched {
+		return
+	}
+	placed := project != "" || area != ""
+	switch {
+	case placed && cur.State == StUnsorted:
+		op.Changes = append(op.Changes, FieldChange{Field: "state", Old: mustJSON(StUnsorted), New: mustJSON(StFiled)})
+	case !placed && cur.State == StFiled && len(cur.MoreAreas) == 0 && len(cur.AlsoFor) == 0:
+		op.Changes = append(op.Changes, FieldChange{Field: "state", Old: mustJSON(StFiled), New: mustJSON(StUnsorted)})
+	}
+}
+
+// FileLoose returns the ops that file the notes that have a place and are
+// still marked unsorted, from before fileRule existed.
+func FileLoose(st *State) []Op {
+	var loose []*Item
+	st.Each(func(it *Item) {
+		if it.Kind == KindNote && it.State == StUnsorted && (it.Project != "" || it.Area != "") {
+			loose = append(loose, it)
+		}
+	})
+	sort.Slice(loose, func(i, j int) bool { return loose[i].ID < loose[j].ID })
+	ops := make([]Op, 0, len(loose))
+	for _, it := range loose {
+		ops = append(ops, Op{Via: "rule", Type: OpTransition, Item: it.ID, BaseRev: it.Rev,
+			Changes: []FieldChange{{Field: "state", Old: mustJSON(StUnsorted), New: mustJSON(StFiled)}}})
+	}
+	return ops
 }

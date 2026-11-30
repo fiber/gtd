@@ -135,6 +135,7 @@ func Apply(st *State, op Op, newID func() string) (*Result, error) {
 		delegatePatch(ws, before, &op)
 	}
 	waitRule(before, &op)
+	fileRule(before, &op)
 	after, err := replayItem(before, op)
 	if err != nil {
 		return nil, err

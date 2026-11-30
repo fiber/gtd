@@ -52,3 +52,37 @@ func TestWaitRule(t *testing.T) {
 		})
 	}
 }
+
+// TestFileRule: a note's state follows whether it has a place.
+func TestFileRule(t *testing.T) {
+	w := personal(t)
+	w.must(w.create("robin", Item{ID: "ar", Kind: KindArea, Title: "Knowledge"}))
+	w.must(w.create("robin", Item{ID: "p", Kind: KindProject, Title: "p"}))
+	w.must(w.create("robin", Item{ID: "n", Kind: KindNote, Title: "n"}))
+	step := func(field string, value any, want string) {
+		t.Helper()
+		w.must(w.patch("robin", "n", field, value))
+		if got := w.state("n"); got != want {
+			t.Errorf("after %s=%v: %s, want %s", field, value, got, want)
+		}
+	}
+	step("title", "LLM theory", StUnsorted) // another field changes nothing
+	step("area", "ar", StFiled)
+	step("project", "p", StFiled)
+	step("area", "", StFiled) // the project is still its place
+	step("project", "", StUnsorted)
+	step("project", "p", StFiled)
+	w.must(w.move("robin", "n", StArchived))
+	step("project", "", StArchived) // an archived note stays archived
+	// A note that had a place before the rule: the catch-up files it, once.
+	w.st.Items["old"] = &Item{V: Version, ID: "old", Space: "robin", Kind: KindNote, State: StUnsorted, Title: "old", Area: "ar", Rev: 1}
+	w.must(w.create("robin", Item{ID: "loose", Kind: KindNote, Title: "loose"}))
+	ops := FileLoose(w.st)
+	if len(ops) != 1 || ops[0].Item != "old" {
+		t.Fatalf("catch-up: %+v", ops)
+	}
+	w.run(t, "robin", ops, nil)
+	if w.state("old") != StFiled || w.state("loose") != StUnsorted || len(FileLoose(w.st)) != 0 {
+		t.Errorf("after the catch-up: old %s, loose %s", w.state("old"), w.state("loose"))
+	}
+}

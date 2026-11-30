@@ -83,6 +83,14 @@ func serve(g globals, stdout, stderr io.Writer) error {
 		}()
 	}
 
+	// Notes that have a place and still say "unsorted", from before a place
+	// filed a note: put right once, at start.
+	if n, err := st.FileLoose(); err != nil {
+		fmt.Fprintf(stderr, "gtd: filing notes: %v\n", err)
+	} else if n > 0 {
+		fmt.Fprintf(stdout, "gtd: %d notes that had a project or area are filed now\n", n)
+	}
+
 	// The tickler (SPEC §5.6): at start and whenever the local date changes.
 	go func() {
 		day := ""
