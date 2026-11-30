@@ -66,10 +66,26 @@ const usage = `usage: gtdtool <command>
           -timeout      how long one task may run (default 30m)
           -every        how often it looks besides being told (default 1m)
           -once         one round, then leave: for a timer
+
+  gtdtool wait -on name [options]
+        Wait until you have something in gtd for an agent you call by a name: an action
+        whose "Waiting for" is that name, new or with a new line of yours in its thread.
+        Then print it and leave. An interactive Claude Code session that runs this in
+        the background is woken by it; the same state of an action wakes nobody twice.
+          -on           the agent's name, as you write it into "Waiting for"
+          -server       the gtd server (default http://127.0.0.1:8640)
+          -token-file   a file with the agent's assistant token (Settings › Tokens); or $GTD_TOKEN
+          -every        how often it looks (default 30s)
+          -once         look once: exit status 0 with news, 3 with none. For a cron line
+                        that starts an agent only when there is work
+          -seen         the file that remembers what was handed out
+                        (default ~/.gtd-wait/<name>.json)
 `
 
 func main() {
-	if err := run(os.Args[1:], os.Stdout); err != nil {
+	if err := run(os.Args[1:], os.Stdout); errors.Is(err, errNothing) {
+		os.Exit(3) // wait -once: nothing new, said by the status alone
+	} else if err != nil {
 		fmt.Fprintln(os.Stderr, "gtdtool:", err)
 		os.Exit(1)
 	}
@@ -85,6 +101,8 @@ func run(args []string, stdout io.Writer) error {
 		return docs(args[1:], stdout, os.Stderr)
 	case "agent":
 		return cmdAgent(args[1:], stdout, os.Stderr)
+	case "wait":
+		return cmdWait(args[1:], stdout, os.Stderr)
 	case "watch-gerrit":
 		var w gerritWatch
 		fs := flag.NewFlagSet("watch-gerrit", flag.ContinueOnError)
