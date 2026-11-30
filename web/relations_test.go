@@ -251,6 +251,20 @@ func TestRelationsOverHTTP(t *testing.T) {
 	if strings.Join(mine, " ") != "Home Work Aardvarks" {
 		t.Errorf("the order of areas: %v", mine)
 	}
+	// A sub-area follows its area, also when another area's name merely
+	// begins with the same word.
+	mk(map[string]any{"kind": "area", "title": "Work - team"})
+	mk(map[string]any{"kind": "area", "title": "Atlas", "parent": work})
+	areas, mine = nil, nil
+	robin.ok("GET", "/api/v1/areas", nil, &areas)
+	for _, a := range areas {
+		if strings.HasPrefix(a.Title, "Work") || a.Title == "Atlas" {
+			mine = append(mine, a.Title)
+		}
+	}
+	if strings.Join(mine, " | ") != "Work | Atlas | Work - team" {
+		t.Errorf("an area, its sub-area, then its namesake: %v", mine)
+	}
 	// An area counts what is in its projects too (core.AreaOpen).
 	if counts["Work"] != [2]int{1, 3} || counts["Home"] != [2]int{0, 1} {
 		t.Errorf("area counts: %v", counts)

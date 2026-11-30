@@ -114,6 +114,9 @@ func (c Clarify) home(env Env) string {
 	return env.Space.ID
 }
 
+// placeless is the answer to saving something that would belong nowhere.
+func placeless() error { return &InputError{"area", "err.placeless"} }
+
 func (c Clarify) kind() string { return among(c.Values["kind"], kinds, "action") }
 
 // actionKey is the field that holds the next action: the title, unless the
@@ -293,7 +296,10 @@ func (c Clarify) Step(env Env) Step {
 	// The two-minute rule holds for Clarify itself: what it is, what it is
 	// called, which project, and who does it are asked. The rest can be
 	// said now, under "More", or later on the item's page.
-	asked := []string{"kind", "title", "action", "project", "new_project", "space", "who", "waiting_on", "duplicate", "send_to"}
+	// Everything has a place in the tree (owner, 2026-11-30): an action or
+	// note is in a project or an area, a new project in an area or under a
+	// project. So the area is asked too, wherever the space has areas.
+	asked := []string{"kind", "title", "action", "project", "new_project", "area", "space", "who", "waiting_on", "duplicate", "send_to"}
 	for i := range s.Fields {
 		s.Fields[i].More = !slices.Contains(asked, s.Fields[i].Key)
 	}
@@ -518,6 +524,9 @@ func (c Clarify) Next(env Env, in Input, newID func() string) (next Clarify, ops
 			// "New project" for a reference note: the note is filed into it.
 			c.Project, c.NewProject = "", &NewProject{Title: t, Area: c.Area}
 		}
+		if c.Project == "" && c.Area == "" && len(env.Areas) > 0 {
+			return fail(placeless())
+		}
 		return finish()
 	}
 
@@ -544,8 +553,13 @@ func (c Clarify) Next(env Env, in Input, newID func() string) (next Clarify, ops
 			if np.Target, err = date(in, "project_target"); err != nil {
 				return fail(err)
 			}
+			if np.Area == "" && np.Parent == "" && len(env.Areas) > 0 {
+				return fail(placeless())
+			}
 			c.NewProject = np
 		}
+	} else if c.Area == "" && len(env.Areas) > 0 {
+		return fail(placeless())
 	}
 	if in.Choice == "complete" {
 		// The project is finished with what was done in two minutes.

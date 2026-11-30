@@ -104,7 +104,7 @@ class Board extends View {
         <h1>${t('nav.board')}</h1>
         <div class="filters">
           ${spaces.length > 2 ? chips(spaces, this.space === ALL ? [ALL, ...this.picked] : this.picked, (v) => this.toggle(v)) : nothing}
-          ${all ? nothing : select(d.options.areas, this.area, (v) => this.filter('area', v), t('board.all_areas'))}
+          ${all ? nothing : select([...d.options.areas, { id: 'none', title: t('done.no_area') }], this.area, (v) => this.filter('area', v), t('board.all_areas'))}
           ${all ? nothing : select(d.options.projects, this.project, (v) => this.filter('project', v), t('board.all_projects'))}
           ${this.field ? html`<button class="chip badge on" @click=${() => this.filter('field', '')}>${this.field.replace(':', ' = ')} ×</button>` : nothing}
         </div>

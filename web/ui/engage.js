@@ -170,7 +170,7 @@ class Engage extends View {
           <div><label>${t('engage.time')}</label>${chips(TIMES, this.answers.time, (v) => this.answer('time', v), d?.active?.time || [])}</div>
           <div><label>${t('engage.energy')}</label>${chips(ENERGIES, this.answers.energy, (v) => this.answer('energy', v), d?.active?.energy || [])}</div>
           ${d?.areas?.length || this.answers.area ? html`<div class=${this.answers.area ? 'narrowed' : ''}><label>${t('field.area')}</label>
-            ${select(d?.areas || [], this.answers.area, (v) => this.answer('area', v), t('board.all_areas'))}</div>` : nothing}
+            ${select([...(d?.areas || []), { id: 'none', title: t('done.no_area') }], this.answers.area, (v) => this.answer('area', v), t('board.all_areas'))}</div>` : nothing}
         </div>
         ${this.answers.context.filter((c) => c.startsWith('agenda:')).map((c) => html`
           <a class="button agenda-link" href=${'people/' + encodeURIComponent(c.slice(7))}>${t('people.open', { name: c.slice(7) })}</a>`)}

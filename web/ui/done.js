@@ -79,7 +79,7 @@ class Done extends View {
       </div>
       <div class="filters done-filters">
         ${o.spaces.length > 1 ? select(o.spaces, this.space, (v) => this.set('space', v), t('done.all_spaces')) : nothing}
-        ${o.areas.length ? select(o.areas, this.area, (v) => this.set('area', v), t('board.all_areas')) : nothing}
+        ${o.areas.length ? select([...o.areas, { id: 'none', title: t('done.no_area') }], this.area, (v) => this.set('area', v), t('board.all_areas')) : nothing}
         ${select(o.projects, this.project, (v) => this.set('project', v), t('board.all_projects'))}
         ${o.who.length > 1 || this.who ? select([...new Set([...o.who, this.who].filter(Boolean))].map((w) => ({ id: w, title: w })), this.who, (v) => this.set('who', v), t('done.anyone')) : nothing}
         <label class="check"><input type="checkbox" .checked=${this.dropped} @change=${(e) => this.set('dropped', e.target.checked)}> <span>${t('done.with_dropped')}</span></label>

@@ -122,9 +122,10 @@ it comes up again after those. Alt+1, Alt+2, … press the buttons from the keyb
 Leaving in the middle is fine. Nothing is saved until you press a button, and the
 capture stays at the head of the inbox.
 
-Clarify asks four things: what it becomes, what it is called, which project it
-belongs to (for a project), and who does it. Press Enter and it is saved. Notes,
-area, place, time, energy, dates and the restriction are under **More**, which
+Clarify asks five things: what it becomes, what it is called, which project it
+belongs to (for a project), its area, and who does it. Everything needs a place: it
+does not save an action without an area, or a note without a project or area. Notes,
+place, time, energy, dates and the restriction are under **More**, which
 stays open or closed as you left it and says how many of them are set. Everything
 there can also be said later on the item's page.
 

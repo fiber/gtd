@@ -151,12 +151,45 @@ func MergeArea(st *State, from, into string) ([]Op, error) {
 	return ops, nil
 }
 
+// NoArea, where an area is asked for, stands for "in no area at all": what
+// has no area of its own and is in no project that has one. A filter by it
+// finds what still needs a place.
+const NoArea = "none"
+
+// hasArea reports whether the item is in some area, itself or through a
+// project it counts for or a project above one of those.
+func hasArea(st *State, it *Item) bool {
+	if it.Kind == KindArea || len(it.Areas()) > 0 {
+		return true
+	}
+	up := it.Projects()
+	if it.Kind == KindProject {
+		up = []string{it.Parent}
+	}
+	for _, id := range up {
+		for n := 0; id != "" && n < 50; n++ {
+			p := st.Item(id)
+			if p == nil {
+				break
+			}
+			if len(p.Areas()) > 0 {
+				return true
+			}
+			id = p.Parent
+		}
+	}
+	return false
+}
+
 // UnderArea reports whether an action or note belongs to an area: it is in
 // it itself, or one of the projects it counts for is, or a project above
 // one of those. A project belongs to it if it or a project above it is in it.
 func UnderArea(st *State, it *Item, area string) bool {
 	if area == "" || it == nil {
 		return false
+	}
+	if area == NoArea {
+		return !hasArea(st, it)
 	}
 	if inAreaTree(st, it, area) {
 		return true

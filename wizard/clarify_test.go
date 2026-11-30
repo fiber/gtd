@@ -17,6 +17,19 @@ var title = []string{"title", "Boat engine: clarify reset semantics"}
 // panel is the panel applied as it stands: Clarify's one answer.
 func panel(kv ...string) Input { return in("apply", kv...) }
 
+// placed is the env for a test that is not about where things belong: unless
+// one of its answers names an area, the space has none, and Clarify then does
+// not ask for one (TestClarifyNeedsAPlace is about the rule).
+func placed(env Env, answers ...Input) Env {
+	for _, a := range answers {
+		if a.Values["area"] != "" {
+			return env
+		}
+	}
+	env.Areas = nil
+	return env
+}
+
 func keys(s Step) string {
 	var out []string
 	for _, f := range s.Fields {
@@ -133,7 +146,7 @@ func TestClarifyPaths(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			w := newWorld(t)
-			env := NewEnv(w.st, "robin", today)
+			env := placed(NewEnv(w.st, "robin", today), c.answers...)
 			cl := StartClarify(w.st.Items["c"])
 			var ops []core.Op
 			done := false
@@ -210,7 +223,7 @@ func TestClarifyRejectsBadAnswers(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			w := newWorld(t)
-			env := NewEnv(w.st, "robin", today)
+			env := placed(NewEnv(w.st, "robin", today), append(slices.Clone(c.path), c.bad)...)
 			cl := StartClarify(w.st.Items["c"])
 			for _, a := range c.path {
 				var err error
@@ -448,7 +461,7 @@ func TestClarifyWithSimilarItems(t *testing.T) {
 // the capture belongs, preset to "stays" (SPEC §5.2 step 2).
 func TestClarifySpace(t *testing.T) {
 	w := newWorld(t)
-	env := NewEnv(w.st, "robin", today)
+	env := placed(NewEnv(w.st, "robin", today))
 	if s := StartClarify(w.st.Items["c"]).Step(env); strings.Contains(keys(s), "space") {
 		t.Fatalf("without shared spaces the panel asks for one: %s", keys(s))
 	}
@@ -591,7 +604,7 @@ func TestClarifyLater(t *testing.T) {
 // handed to; the capture is not sent away.
 func TestClarifyHandOver(t *testing.T) {
 	w := newWorld(t)
-	env := NewEnv(w.st, "robin", today)
+	env := placed(NewEnv(w.st, "robin", today))
 	who := func() []string {
 		var offered []string
 		for _, o := range fieldOf(t, StartClarify(w.st.Items["c"]).Step(env), "who").Options {
@@ -700,5 +713,50 @@ func TestClarifyTake(t *testing.T) {
 	v := c.Take(env, map[string]string{"title": "plumber"})
 	if v["title"] != "Call the plumber" || v["energy"] != "low" || v["kind"] != "action" || v["action"] != "" {
 		t.Errorf("a single action: %v", v)
+	}
+}
+
+// TestClarifyNeedsAPlace: where the space has areas, nothing is saved that
+// belongs nowhere. An action needs an area; a note a project or an area; a
+// new project an area or a project above it; a step for an existing project
+// has its place already. Someday items and the trash are not asked.
+func TestClarifyNeedsAPlace(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		in   Input
+		ok   bool
+	}{
+		{"an action nowhere", panel("title", "Call Kim"), false},
+		{"an action in an area", panel("title", "Call Kim", "area", "area"), true},
+		{"done in two minutes, nowhere", in("done", "title", "Call Kim"), false},
+		{"a note nowhere", panel("kind", "reference", "title", "Reset semantics"), false},
+		{"a note in an area", panel("kind", "reference", "title", "Reset semantics", "area", "area"), true},
+		{"a note in a project", panel("kind", "reference", "title", "Reset semantics", "project", "p1"), true},
+		{"a new project nowhere", panel("kind", "project", "title", "Engine rebuilt", "action", "Order parts"), false},
+		{"a new project in an area", panel("kind", "project", "title", "Engine rebuilt", "action", "Order parts", "area", "area"), true},
+		{"a new project under a project", panel("kind", "project", "title", "Engine rebuilt", "action", "Order parts", "parent", "p1"), true},
+		{"a step for an existing project", panel("kind", "project", "project", "p1", "title", "Order parts"), true},
+		{"someday", panel("kind", "someday", "title", "Learn to juggle"), true},
+	} {
+		w := newWorld(t)
+		env := NewEnv(w.st, "robin", today)
+		if len(env.Areas) == 0 {
+			t.Fatal("the test world has no area")
+		}
+		_, _, done, err := StartClarify(w.st.Items["c"]).Next(env, c.in, w.newID)
+		var ie *InputError
+		switch {
+		case c.ok && (err != nil || !done):
+			t.Errorf("%s: %v", c.name, err)
+		case !c.ok && (!errors.As(err, &ie) || ie.Field != "area" || ie.Key != "err.placeless"):
+			t.Errorf("%s: saved, or refused for another reason: %v", c.name, err)
+		}
+	}
+	// The area is among what the panel asks, not folded away.
+	w := newWorld(t)
+	for _, f := range StartClarify(w.st.Items["c"]).Step(NewEnv(w.st, "robin", today)).Fields {
+		if f.Key == "area" && f.More {
+			t.Error("the area is under More")
+		}
 	}
 }

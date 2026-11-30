@@ -90,17 +90,18 @@ Open gtd, type, press Enter. Nothing else happens, on purpose.
 **Inbox › Process inbox** shows one capture at a time, oldest first. The capture is
 on the left, your decisions on the right.
 
-It asks four things:
+It asks five things:
 
 | Field | What you decide |
 |---|---|
 | **Becomes** | Action, Project, Reference (a note) or Someday. |
 | **Title** | For an action, what you will do, starting with a verb. For a project, the finished result. |
 | **Project** | Only when it becomes a project: a new one, or an existing one to add a step to. A new project also asks for its next action. |
+| **Area** | Where it belongs. Everything needs a place: an action or a note is in a project or an area, a new project in an area or under another project. Clarify does not save without one (once you have any areas). |
 | **Who does it** | You, or someone else: then name them. |
 
-Everything else is under **More**: notes, area, context, time, energy, the three
-dates, restriction. More stays open or closed as you left it and says how many
+Everything else is under **More**: notes, context, time, energy, the three dates,
+restriction. More stays open or closed as you left it and says how many
 fields are set. All of it can be set later on the item's page.
 
 - **Save and next** (Enter) saves and shows the next capture.
@@ -118,7 +119,7 @@ fields are set. All of it can be set later on the item's page.
 **Engage** shows what you could do now.
 
 - **The questions**: where you are, how much time, how much energy, and optionally
-  which **Area**. The answers are remembered on the device. Picking a place shows
+  which **Area** (or **Without an area**, for what still needs a place). The answers are remembered on the device. Picking a place shows
   actions for that place plus those marked Anywhere.
 - At most seven actions are shown; **Show all** lifts that.
 - Of each project only its first action is listed; "+2" says two more wait there.
@@ -202,7 +203,8 @@ sorts itself: what waits for nothing on top. There is no manual order.
   commitment. Themes are on **Notes › Ideas**.
 
 **Board** shows actions as columns (Inbox, Next, Planned, Waiting, Deferred,
-Someday, Done), narrowed to an area or a project. It is for an overview.
+Someday, Done), narrowed to an area (or to what has none) or a project. It is for
+an overview.
 
 ## Areas
 
@@ -340,8 +342,8 @@ older than two days. **✦ Propose decisions** adds a proposal to each.
 **What got done**, above the review: everything finished in the last 7, 14, 30 or
 90 days, or between two dates, grouped by project with a count per week.
 
-- Filters: area, project (sub-projects included), who finished it, and optionally
-  what was dropped.
+- Filters: area (or **Without an area**), project (sub-projects included), who
+  finished it, and optionally what was dropped.
 - The day shown is the day it was finished, even if it was edited later.
 - **Copy as text** gives a status report.
 

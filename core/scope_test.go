@@ -111,6 +111,15 @@ func TestAreaOpen(t *testing.T) {
 	if n := len(Engage(w.st, "robin", "2026-11-30", EngageFilter{})); n != 5 {
 		t.Errorf("Engage without an area: %d, want 5", n)
 	}
+	// "No area" finds what is in none, itself or through its projects.
+	if got, want := ids(Engage(w.st, "robin", "2026-11-30", EngageFilter{Area: NoArea})), "i-none"; got != want {
+		t.Errorf("Engage in no area: %s, want %s", got, want)
+	}
+	for id, want := range map[string]bool{"i-none": true, "h-other": false, "a-direct": false, "c-sub": false, "q": false, "read": false} {
+		if got := UnderArea(w.st, w.st.Items[id], NoArea); got != want {
+			t.Errorf("%s in no area: %v", id, got)
+		}
+	}
 }
 
 // TestSubAreas: an area may lie in another; what is in the lower one is in
