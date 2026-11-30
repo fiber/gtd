@@ -187,6 +187,16 @@ func TestPendingFlag(t *testing.T) {
 	if said, _ := os.ReadFile(calls); !strings.Contains(string(said), "gerrit query --format=JSON -- status:open label:Code-Review=+1,user=reviewbot -owner:self") {
 		t.Errorf("ssh was called with: %s", said)
 	}
+	// -port 0 leaves the port to ~/.ssh/config: no -p is passed.
+	alias := append([]string{}, base...)
+	alias[2] = "gerrit.gtd"
+	os.Remove(calls)
+	if err := run(append(alias, "-port", "0", "-dry-run"), &out); err != nil {
+		t.Errorf("a Host alias with -port 0: %v", err)
+	}
+	if said, _ := os.ReadFile(calls); strings.Contains(string(said), "-p ") || !strings.Contains(string(said), " gerrit.gtd gerrit query") {
+		t.Errorf("with -port 0 ssh was called with: %s", said)
+	}
 	// Nothing found: the flag goes down.
 	fakeSSH(t, `{"type":"stats","rowCount":0}`+"\n", 0)
 	if err := run(base, &out); err != nil || flags[len(flags)-1]["count"] != float64(0) {

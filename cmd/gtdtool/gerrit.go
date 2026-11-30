@@ -59,8 +59,8 @@ type gerritChange struct {
 }
 
 func (w *gerritWatch) run(stdout io.Writer) error {
-	if !sshTarget.MatchString(w.gerrit) || w.port < 1 || w.port > 65535 {
-		return fmt.Errorf("watch-gerrit: -gerrit %q -port %d: want the Gerrit SSH server as [user@]host, like robin@gerrit.example.org, and its port (29418)", w.gerrit, w.port)
+	if !sshTarget.MatchString(w.gerrit) || w.port < 0 || w.port > 65535 {
+		return fmt.Errorf("watch-gerrit: -gerrit %q -port %d: want the Gerrit SSH server as [user@]host, like robin@gerrit.example.org, and its port (29418; 0 leaves the port to ~/.ssh/config)", w.gerrit, w.port)
 	}
 	if w.key != "" {
 		if _, err := os.Stat(w.key); err != nil {
@@ -188,7 +188,12 @@ func (w *gerritWatch) ask(query string, changes map[string]gerritChange) error {
 	// BatchMode: never ask for a password or passphrase; a job from cron
 	// has nobody to answer. The remote command is one argument for sshd's
 	// shell; it holds digits and fixed words only.
-	args := []string{"-p", strconv.Itoa(w.port), "-o", "BatchMode=yes", "-o", "ConnectTimeout=20"}
+	args := []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=20"}
+	if w.port != 0 {
+		// A port on the command line wins over ~/.ssh/config; 0 leaves it
+		// to the Host entry there.
+		args = append([]string{"-p", strconv.Itoa(w.port)}, args...)
+	}
 	if w.key != "" {
 		// This key and no other: not the agent's, not the account's default ones.
 		args = append(args, "-i", w.key, "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none")

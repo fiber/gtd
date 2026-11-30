@@ -23,7 +23,8 @@ const usage = `usage: gtdtool <command>
           -gerrit       the Gerrit SSH server, e.g. robin@gerrit.example.org. It is asked with
                         this machine's ssh ("gerrit query"): your key, agent and ~/.ssh/config
                         apply, and it must work without a prompt
-          -port         its SSH port (default 29418)
+          -port         its SSH port (default 29418). 0: leave it to ~/.ssh/config, for a
+                        Host entry there that names the port
           -key          a private key file to use for Gerrit, and no other key: one made for
                         this job, without a passphrase, registered in Gerrit
           -server       the gtd server (default http://127.0.0.1:8640)
