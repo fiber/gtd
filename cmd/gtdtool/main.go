@@ -53,6 +53,19 @@ const usage = `usage: gtdtool <command>
           -server       the gtd server (default http://127.0.0.1:8640)
           -token-file   a file with a gtd token for documents (Settings › Tokens); or $GTD_TOKEN
           -dry-run      say what would happen, write nothing
+
+  gtdtool agent -url server -code-file file [options] [-- command...]
+        Work on the actions handed over to a link of yours (Settings › Linked servers:
+        a link without an address; its code goes into the file). For each action the
+        command runs with the action's text and thread as its input, and what it prints
+        comes back into the action's thread. The default command is Claude Code without
+        a terminal (claude -p), with web search and file tools and no shell.
+          -url          the gtd server, e.g. https://example.org/gtd/
+          -code-file    a file with the link's code (chmod 600); or $GTD_AGENT_CODE
+          -state        where its key and its tasks' directories are kept (default ~/.gtd-agent)
+          -timeout      how long one task may run (default 30m)
+          -every        how often it looks besides being told (default 1m)
+          -once         one round, then leave: for a timer
 `
 
 func main() {
@@ -70,6 +83,8 @@ func run(args []string, stdout io.Writer) error {
 	switch args[0] {
 	case "docs":
 		return docs(args[1:], stdout, os.Stderr)
+	case "agent":
+		return cmdAgent(args[1:], stdout, os.Stderr)
 	case "watch-gerrit":
 		var w gerritWatch
 		fs := flag.NewFlagSet("watch-gerrit", flag.ContinueOnError)

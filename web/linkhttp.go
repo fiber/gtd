@@ -4,28 +4,22 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"crypto/ecdh"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/tls"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	"golang.org/x/crypto/nacl/box"
 	"golang.org/x/net/websocket"
 
 	"github.com/fiber/gtd/core"
+	"github.com/fiber/gtd/web/linkc"
 )
 
 // Links over HTTPS. A link's address is either an SSH address (links.go) or
@@ -55,27 +49,15 @@ import (
 // The WebSocket carries nothing else, and nothing depends on it: where it
 // cannot be opened (a proxy that does not pass it on), the minute remains.
 
-const wakePing = 25 * time.Second // keeps the WebSocket alive through proxies
+const wakePing = linkc.WakePing
 
-// cleanLinkURL checks a link's URL and returns its base, without a trailing
-// slash: https, or http to this machine only (a token must not travel in the
-// clear).
+// cleanLinkURL checks a link's URL and returns its base (linkc.CleanURL).
 func cleanLinkURL(raw string) (string, error) {
-	bad := &keyError{http.StatusBadRequest, "link.url", "ssh"}
-	u, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
-		return "", bad
+	u, err := linkc.CleanURL(raw)
+	if err != nil {
+		return "", &keyError{http.StatusBadRequest, "link.url", "ssh"}
 	}
-	host := u.Hostname()
-	local := host == "localhost" || net.ParseIP(host).IsLoopback()
-	if u.Scheme != "https" && !(u.Scheme == "http" && local) {
-		return "", bad
-	}
-	path := strings.TrimRight(u.Path, "/")
-	if path == "" {
-		path = Prefix
-	}
-	return u.Scheme + "://" + u.Host + path, nil
+	return u, nil
 }
 
 // ---- the seal ----
@@ -90,39 +72,20 @@ func keyPrint(key []byte) string {
 	return "SHA256:" + base64.RawStdEncoding.EncodeToString(sum[:])[:27]
 }
 
-var errSealed = errors.New("the sealed message cannot be opened")
+var errSealed = linkc.ErrSealed
 
 // sealTime is how far the clocks of two linked servers may differ. A sealed
 // request older than this is not accepted again.
 const sealTime = 10 * time.Minute
 
-const maxSealed = 64 << 20
+const maxSealed = linkc.MaxSealed
 
-func seal(msg []byte, peer, priv *[32]byte) []byte {
-	var nonce [24]byte
-	rand.Read(nonce[:])
-	return box.Seal(nonce[:], msg, &nonce, peer, priv)
-}
+func seal(msg []byte, peer, priv *[32]byte) []byte { return linkc.Seal(msg, peer, priv) }
 
-func unseal(data []byte, peer, priv *[32]byte) ([]byte, error) {
-	if len(data) < 24+box.Overhead {
-		return nil, errSealed
-	}
-	msg, ok := box.Open(nil, data[24:], (*[24]byte)(data[:24]), peer, priv)
-	if !ok {
-		return nil, errSealed
-	}
-	return msg, nil
-}
+func unseal(data []byte, peer, priv *[32]byte) ([]byte, error) { return linkc.Unseal(data, peer, priv) }
 
 // BoxPublic is the public half of a server's sealing key.
-func BoxPublic(priv *[32]byte) *[32]byte {
-	k, err := ecdh.X25519().NewPrivateKey(priv[:])
-	if err != nil {
-		panic(err) // 32 bytes are always a key
-	}
-	return (*[32]byte)(k.PublicKey().Bytes())
-}
+func BoxPublic(priv *[32]byte) *[32]byte { return linkc.BoxPublic(priv) }
 
 // linkCode is what the reachable side hands out: the token and, if this
 // server can seal, its public key.
@@ -134,51 +97,7 @@ func (s *Server) linkCode(token string) string {
 }
 
 // splitCode takes a code apart. The key is empty for a bare token.
-func splitCode(code string) (token, key string) {
-	token, key, _ = strings.Cut(strings.TrimSpace(code), "~")
-	return token, key
-}
-
-// sealedTransport sends each request sealed to the other gtd.
-type sealedTransport struct {
-	url  string // the other gtd, with its path
-	peer *[32]byte
-	priv *[32]byte
-	next http.RoundTripper
-}
-
-func (t *sealedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	req.Header.Set("X-Link-Time", strconv.FormatInt(time.Now().Unix(), 10))
-	var plain bytes.Buffer
-	if err := req.Write(&plain); err != nil {
-		return nil, err
-	}
-	body := append(BoxPublic(t.priv)[:], seal(plain.Bytes(), t.peer, t.priv)...)
-	out, err := http.NewRequestWithContext(req.Context(), "POST", t.url+"/api/v1/link", bytes.NewReader(body))
-	if err != nil {
-		return nil, err
-	}
-	out.Header.Set("Content-Type", "application/octet-stream")
-	resp, err := t.next.RoundTrip(out)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxSealed))
-	if err != nil {
-		return nil, err
-	}
-	if resp.StatusCode != http.StatusOK {
-		// Not from gtd's sealed door: a proxy's page, a wrong path. It is
-		// reported by its status and trusted for nothing else.
-		return &http.Response{StatusCode: resp.StatusCode, Header: http.Header{}, Body: io.NopCloser(bytes.NewReader(data)), Request: req}, nil
-	}
-	answer, err := unseal(data, t.peer, t.priv)
-	if err != nil {
-		return nil, err
-	}
-	return http.ReadResponse(bufio.NewReader(bytes.NewReader(answer)), req)
-}
+func splitCode(code string) (token, key string) { return linkc.SplitCode(code) }
 
 // dialHTTP returns a client for a link that is reached by its URL. Proxies
 // are taken from the environment (HTTPS_PROXY, NO_PROXY).
@@ -192,14 +111,11 @@ func (s *Server) dialHTTP(link *Link) (*linkConn, error) {
 // sealedConn is a client that reaches a link by its URL and seals every
 // request with key.
 func sealedConn(link *Link, key *[32]byte) (*linkConn, error) {
-	peer, err := base64.RawURLEncoding.DecodeString(link.PeerKey)
-	if err != nil || len(peer) != 32 {
+	client, closeIdle, err := linkc.Sealed(link.URL, link.PeerKey, key)
+	if err != nil {
 		return nil, &keyError{http.StatusBadRequest, "link.code", "token"}
 	}
-	tr := http.DefaultTransport.(*http.Transport).Clone()
-	st := &sealedTransport{url: link.URL, peer: (*[32]byte)(peer), priv: key, next: tr}
-	return &linkConn{link: link, base: "http://gtd", http: &http.Client{Transport: st, Timeout: 2 * time.Minute},
-		close: tr.CloseIdleConnections}, nil
+	return &linkConn{link: link, base: "http://gtd", http: client, close: closeIdle}, nil
 }
 
 // recorder takes the answer of a sealed request, to be sealed in turn.
@@ -455,118 +371,5 @@ func (s *Server) dialWake(ctx context.Context, link Link) (*websocket.Conn, erro
 
 // openWake fetches a ticket over c and opens the link's WebSocket with it.
 func openWake(ctx context.Context, c *linkConn, link Link) (*websocket.Conn, error) {
-	data, err := c.do("POST", "/api/v1/outbox/ticket", "", nil)
-	if err != nil {
-		return nil, err
-	}
-	var t struct{ Ticket string }
-	if err := json.Unmarshal(data, &t); err != nil || t.Ticket == "" {
-		return nil, fmt.Errorf("link %q: no ticket for the WebSocket", link.Name)
-	}
-	u, err := url.Parse(link.URL)
-	if err != nil {
-		return nil, err
-	}
-	proxy, err := http.ProxyFromEnvironment(&http.Request{URL: u})
-	if err != nil {
-		return nil, err
-	}
-	conn, err := dialThrough(ctx, proxy, u)
-	if err != nil {
-		return nil, err
-	}
-	ws := "ws" + strings.TrimPrefix(link.URL, "http") + "/api/v1/outbox/wake?ticket=" + t.Ticket // http → ws, https → wss
-	cfg, err := websocket.NewConfig(ws, u.Scheme+"://"+u.Host)
-	if err != nil {
-		conn.Close()
-		return nil, err
-	}
-	conn.SetDeadline(time.Now().Add(20 * time.Second))
-	sock, err := websocket.NewClient(cfg, conn)
-	if err != nil {
-		conn.Close()
-		return nil, err
-	}
-	conn.SetDeadline(time.Time{})
-	return sock, nil
-}
-
-// dialThrough connects to the host of u, directly or through an HTTP proxy
-// (CONNECT), and starts TLS for https.
-func dialThrough(ctx context.Context, proxy, u *url.URL) (net.Conn, error) {
-	target := u.Host
-	if u.Port() == "" {
-		target = net.JoinHostPort(u.Hostname(), map[string]string{"https": "443", "http": "80"}[u.Scheme])
-	}
-	// Dialled as the sealed requests are: with the default transport's
-	// dialer and TLS settings, where it has its own.
-	d := struct {
-		DialContext func(context.Context, string, string) (net.Conn, error)
-	}{(&net.Dialer{Timeout: 15 * time.Second}).DialContext}
-	tlsCfg := &tls.Config{}
-	if tr, ok := http.DefaultTransport.(*http.Transport); ok {
-		if tr.DialContext != nil {
-			d.DialContext = tr.DialContext
-		}
-		if tr.TLSClientConfig != nil {
-			tlsCfg = tr.TLSClientConfig.Clone()
-		}
-	}
-	var conn net.Conn
-	var err error
-	if proxy == nil {
-		conn, err = d.DialContext(ctx, "tcp", target)
-	} else {
-		if proxy.Scheme != "http" {
-			return nil, fmt.Errorf("proxy %s: only http proxies are supported for the WebSocket", proxy.Redacted())
-		}
-		addr := proxy.Host
-		if proxy.Port() == "" {
-			addr = net.JoinHostPort(proxy.Hostname(), "80")
-		}
-		if conn, err = d.DialContext(ctx, "tcp", addr); err == nil {
-			err = connect(conn, proxy, target)
-		}
-	}
-	if err != nil {
-		if conn != nil {
-			conn.Close()
-		}
-		return nil, err
-	}
-	if u.Scheme == "https" {
-		tlsCfg.ServerName, tlsCfg.NextProtos = u.Hostname(), nil // HTTP/1.1: a WebSocket follows
-		tc := tls.Client(conn, tlsCfg)
-		if err := tc.HandshakeContext(ctx); err != nil {
-			conn.Close()
-			return nil, err
-		}
-		conn = tc
-	}
-	return conn, nil
-}
-
-// connect asks an HTTP proxy for a tunnel to target.
-func connect(conn net.Conn, proxy *url.URL, target string) error {
-	conn.SetDeadline(time.Now().Add(15 * time.Second))
-	defer conn.SetDeadline(time.Time{})
-	req := "CONNECT " + target + " HTTP/1.1\r\nHost: " + target + "\r\n"
-	if proxy.User != nil {
-		pass, _ := proxy.User.Password()
-		req += "Proxy-Authorization: Basic " + base64.StdEncoding.EncodeToString([]byte(proxy.User.Username()+":"+pass)) + "\r\n"
-	}
-	if _, err := io.WriteString(conn, req+"\r\n"); err != nil {
-		return err
-	}
-	// Nothing follows the proxy's answer until this side speaks, so the
-	// reader's buffer holds nothing of the tunnel.
-	resp, err := http.ReadResponse(bufio.NewReader(conn), &http.Request{Method: "CONNECT"})
-	if err != nil {
-		return err
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("proxy %s: CONNECT %s: %s", proxy.Host, target, resp.Status)
-	}
-	return nil
+	return linkc.OpenWake(ctx, c.do, link.URL, link.Name)
 }

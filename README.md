@@ -832,7 +832,7 @@ Follow-ups I should do later (not part of this task): `capture` each one, one pe
 Do not report every step.
 ```
 
-**Handing an action to an agent** (`gtd agent`). An action can also be given to an
+**Handing an action to an agent** (`gtdtool agent`). An action can also be given to an
 agent the way it is given to a person on another server (see Linked servers): it
 stays on your Waiting for list, and the agent's answer comes back into its thread.
 The runner is the other end of a link:
@@ -852,7 +852,7 @@ connected through MCP can ask what waits for it by name (`list_waiting_for` with
 2. Where the agent shall run:
 
    ```sh
-   gtd agent -url https://example.org/gtd/ -code-file ~/.gtd-agent/code
+   gtdtool agent -url https://example.org/gtd/ -code-file ~/.gtd-agent/code
    ```
 
    It collects at once when you hand something over (WebSocket), and looks every
@@ -879,7 +879,7 @@ claude -p --tools WebSearch,WebFetch,Read,Write,Edit,Glob,Grep \
 
 That is: it may search and read the web and work with files; it has no shell; and
 whatever it would have to ask for is refused. Another command goes after `--`
-(`gtd agent -url … -- my-agent --flag`): it gets the prompt on standard input and
+(`gtdtool agent -url … -- my-agent --flag`): it gets the prompt on standard input and
 prints its answer.
 
 What to know before you run it:

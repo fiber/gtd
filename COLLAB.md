@@ -247,6 +247,6 @@ Built (2026-11-23), `mcp/` and `web/mcp.go`:
   later ones are comments on that item, wherever it is now. Statuses: `working`,
   `needs_you`, `done`, `failed`; the last three notify the token's owner
   (`agent_needs_you`, `agent_done`, `agent_failed`). `GET /agents` and the Agents
-  page list this work, together with actions handed to a link that `gtd agent`
+  page list this work, together with actions handed to a link that `gtdtool agent`
   collects from, ordered by what it asks of the user (`core.AgentState`,
   `core.SortAgentRuns`).

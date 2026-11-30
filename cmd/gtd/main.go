@@ -44,8 +44,6 @@ const usage = `usage: gtd [-data dir] [-user id] [-key pubkey-file] <command>
                                             what is restricted to local AI)
                                             (-signal: for a watcher such as "gtdtool watch-gerrit")
                                             (add prints the token once)
-  agent -url <server> -code-file <f> [-state dir] [-timeout 30m] [-every 1m] [-once] [-- command...]
-                                            work on actions handed over to a link (default command: claude -p)
   key                                       print this server's SSH public key (for a gateway or a linked server)
   gateway [-dir d]                          run a gateway for servers behind a home router (gtd gateway -h)
   capture-mail [-server url] [-token-file f]
@@ -110,8 +108,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		return cmdGateway(args[1:], stdout, stderr)
 	}
 	if args[0] == "agent" {
-		// It talks to a server with a link's code, from anywhere.
-		return cmdAgent(args[1:], stdout, stderr)
+		return errors.New("gtd agent: the runner is part of gtdtool now: gtdtool agent, with the same options and the same state directory")
 	}
 	if args[0] == "docs" && g.data == "" && len(args) > 1 {
 		// With a token it syncs from a machine that has the files and no data directory.

@@ -25,6 +25,7 @@ import (
 
 	"github.com/fiber/gtd/core"
 	"github.com/fiber/gtd/store"
+	"github.com/fiber/gtd/web/linkc"
 )
 
 // Linked servers (Q-9). A user links their account on another gtd server, and
@@ -508,17 +509,16 @@ func (c *linkConn) do(method, path, contentType string, body io.Reader) ([]byte,
 	if err != nil {
 		return nil, err
 	}
-	switch {
-	case resp.StatusCode == http.StatusForbidden && strings.Contains(string(data), "link.pinned"):
-		return nil, &keyError{http.StatusBadGateway, "link.pinned", "token"} // the code is in use by another server
-	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
-		return nil, &keyError{http.StatusBadGateway, "link.token", "token"}
-	case c.link.URL != "" && resp.StatusCode == http.StatusBadRequest && strings.Contains(string(data), errSealed.Error()):
-		return nil, &keyError{http.StatusBadGateway, "link.sealed", "ssh"} // the other gtd could not open what we sent
-	case c.link.URL != "" && (resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusMethodNotAllowed):
-		return nil, &keyError{http.StatusBadGateway, "link.no_gtd", "ssh"} // a web server, but no gtd at this path
-	case resp.StatusCode != http.StatusOK:
-		return nil, fmt.Errorf("linked server %q: %s %s: status %d: %s", c.link.Name, method, path, resp.StatusCode, bytes.TrimSpace(data))
+	if err := linkc.Check(c.link.Name, c.link.URL != "", method, path, resp.StatusCode, data); err != nil {
+		var le *linkc.Error
+		if errors.As(err, &le) {
+			field := "token" // the code is refused, or in use by another server
+			if le.Key == "link.sealed" || le.Key == "link.no_gtd" {
+				field = "ssh" // the address: not the gtd the code came from, or no gtd at all
+			}
+			return nil, &keyError{http.StatusBadGateway, le.Key, field}
+		}
+		return nil, err
 	}
 	return data, nil
 }

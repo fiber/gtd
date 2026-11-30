@@ -15,7 +15,7 @@ import (
 //   - a session that reports through MCP (mcp.go): its first report made a
 //     capture, later ones are comments on it, wherever it is filed now;
 //   - an action handed over to a link that an agent's runner collects from
-//     (`gtd agent`, handover.go): the runner's answers arrive as comments
+//     (`gtdtool agent`, handover.go): the runner's answers arrive as comments
 //     over the link.
 //
 // Either way the item is the user's own, to give a context, a date or a

@@ -20,6 +20,7 @@ import (
 	"github.com/fiber/gtd/core"
 	"github.com/fiber/gtd/store"
 	"github.com/fiber/gtd/web"
+	"github.com/fiber/gtd/web/linkc"
 )
 
 // agentStub stands in for the agent's command. It never is the real one: it
@@ -158,11 +159,11 @@ func TestAgentRunner(t *testing.T) {
 	var log bytes.Buffer
 	start := func(state string) *agentRunner {
 		t.Helper()
-		key, err := boxKey(state)
+		key, err := sealKey(state)
 		if err != nil {
 			t.Fatal(err)
 		}
-		link, err := web.NewLinkClient(s.url, code, key)
+		link, err := linkc.NewClient(s.url, code, key)
 		if err != nil {
 			t.Fatal(err)
 		}

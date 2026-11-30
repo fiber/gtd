@@ -27,6 +27,7 @@ import (
 	"github.com/fiber/gtd/core"
 	"github.com/fiber/gtd/embed"
 	"github.com/fiber/gtd/store"
+	"github.com/fiber/gtd/web/linkc"
 )
 
 // maxAttachment is the per-file limit (SPEC §3.2). It becomes configurable
@@ -161,7 +162,7 @@ func New(st *store.Store) *Server {
 // files and the API (/gtd/api/v1/…). A reverse proxy forwards this one path,
 // so gtd can share a host name with other things. The shell's <base href> and
 // the session cookie's path carry the same value.
-const Prefix = "/gtd"
+const Prefix = linkc.Prefix
 
 // Handler serves the web UI and the API under Prefix, to browsers (session
 // cookies) and API clients (bearer tokens). "/" redirects to the app.

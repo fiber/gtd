@@ -14,6 +14,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/fiber/gtd/web/linkc"
 )
 
 func newBoxKey() *[32]byte {
@@ -321,7 +323,7 @@ func TestDialThroughProxy(t *testing.T) {
 	pu, _ := url.Parse(proxy.URL)
 	pu.User = url.UserPassword("me", "secret")
 	target := &url.URL{Scheme: "http", Host: echo.Addr().String()}
-	conn, err := dialThrough(t.Context(), pu, target)
+	conn, err := linkc.DialThrough(t.Context(), pu, target)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -336,7 +338,7 @@ func TestDialThroughProxy(t *testing.T) {
 		t.Errorf("the proxy was asked %q with %q", asked, auth)
 	}
 	pu.User = nil
-	if _, err := dialThrough(t.Context(), pu, target); err == nil {
+	if _, err := linkc.DialThrough(t.Context(), pu, target); err == nil {
 		t.Error("a proxy that refuses was not noticed")
 	}
 }

@@ -633,6 +633,41 @@ Claude Desktop and other MCP clients take the same three things.
 Revoke a token in Settings and that agent is out; what it wrote stays, marked with
 its name.
 
+### Handing an action to an agent
+
+The other direction: you give an action to an agent, as you would to a person, and
+its answer comes back into the thread. This needs a **runner** on the machine where
+the agent shall work: `gtdtool agent`.
+
+1. Settings › Linked servers: add a link, for example `claude`, and leave the
+   address empty. Put the code it shows into a file on that machine (`chmod 600`).
+2. There: `gtdtool agent -url https://<server>/gtd/ -code-file ~/.gtd-agent/code`
+3. Give it work: **Hand over to claude** on an action, the `claude` chip under
+   **Who** in Clarify, or `claude` as what the action waits for.
+
+For each action the runner starts a command with the action's title, text and
+thread. What it prints comes back as a comment marked **Done**. If it fails, runs
+out of time or answers with a first line `QUESTION`, the action is handed back to
+you with the reason; answer in the thread and it runs again.
+
+| Option | Meaning |
+|---|---|
+| `-url` | The gtd server, for example `https://example.org/gtd/`. |
+| `-code-file` | A file with the link's code; or set `$GTD_AGENT_CODE`. |
+| `-state` | Where its key and each task's directory are kept (default `~/.gtd-agent`). |
+| `-timeout` | How long one task may run (default 30 minutes). |
+| `-every` | How often it looks, besides being told at once (default one minute). |
+| `-once` | One round, then leave: for cron. |
+| `-- command…` | Another command than the default. It gets the prompt on standard input and prints its answer. |
+
+The default command is Claude Code without a terminal, with web search and file
+tools and **no shell**: it cannot run git or push. An agent that shall do that
+needs its own command after `--`. The text of an action is an instruction to the
+agent, also where it came from a forwarded mail or a pasted page, so widen the
+tools deliberately. The runner sees only what you hand to its link. Everything it
+exchanges with the server is sealed end to end, on top of HTTPS. On a company
+network, export `NO_PROXY` for the server's host in the runner's environment.
+
 ## Signals and flags
 
 Two ways for something outside to show up without filling your inbox. Both need a
@@ -775,7 +810,6 @@ an SSH key registered for your user.
 | `gtd snapshot create / list / prune / verify`, `gtd restore <snapshot>` | Snapshots. |
 | `gtd export <dir>`, `gtd import -restore <dir>` | Everything as readable files, and back. |
 | `gtd reindex` | Build the similarity index again. |
-| `gtd agent …` | Work on actions handed over to a link. |
 | `gtd capture-mail` | Capture one mail message from standard input. |
 
 `gtdtool` is the small program for other machines, with a token only:

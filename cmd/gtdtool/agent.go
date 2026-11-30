@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -19,10 +20,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/fiber/gtd/web"
+	"github.com/fiber/gtd/web/linkc"
 )
 
-// gtd agent: a runner that works on actions handed over to it.
+// gtdtool agent: a runner that works on actions handed over to it.
 //
 // It sits at the other end of a link where a second gtd server would be
 // (web/handover.go). The user makes a link on their server, gives its code
@@ -92,7 +93,7 @@ type agentState struct {
 }
 
 type agentRunner struct {
-	link    *web.LinkClient
+	link    *linkc.Client
 	dir     string // state.json and tasks/<id>/
 	command []string
 	timeout time.Duration
@@ -107,32 +108,33 @@ func cmdAgent(args []string, stdout, stderr io.Writer) error {
 		timeout, every     time.Duration
 		once               bool
 	)
-	rest, err := flags("agent", args, func(fs *flag.FlagSet) {
-		fs.StringVar(&url, "url", os.Getenv("GTD_AGENT_URL"), "")
-		fs.StringVar(&codeFile, "code-file", "", "")
-		fs.StringVar(&dir, "state", os.Getenv("GTD_AGENT_STATE"), "")
-		fs.DurationVar(&timeout, "timeout", 30*time.Minute, "")
-		fs.DurationVar(&every, "every", time.Minute, "")
-		fs.BoolVar(&once, "once", false, "")
-	})
-	if err != nil {
-		return err
+	fs := flag.NewFlagSet("gtdtool agent", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	fs.StringVar(&url, "url", os.Getenv("GTD_AGENT_URL"), "")
+	fs.StringVar(&codeFile, "code-file", "", "")
+	fs.StringVar(&dir, "state", os.Getenv("GTD_AGENT_STATE"), "")
+	fs.DurationVar(&timeout, "timeout", 30*time.Minute, "")
+	fs.DurationVar(&every, "every", time.Minute, "")
+	fs.BoolVar(&once, "once", false, "")
+	if err := fs.Parse(args); err != nil {
+		return fmt.Errorf("agent: want -url server -code-file file [-state dir] [-timeout 30m] [-every 1m] [-once] [-- command...] (%v)", err)
 	}
+	rest := fs.Args()
 	code := os.Getenv("GTD_AGENT_CODE")
 	if codeFile != "" {
 		data, err := os.ReadFile(codeFile)
 		if err != nil {
-			return fmt.Errorf("gtd agent: the link's code: %w", err)
+			return fmt.Errorf("gtdtool agent: the link's code: %w", err)
 		}
 		code = string(data)
 	}
 	if url == "" || strings.TrimSpace(code) == "" {
-		return errors.New("gtd agent: want -url <the gtd server's address> and the link's code in -code-file <file> or $GTD_AGENT_CODE")
+		return errors.New("gtdtool agent: want -url <the gtd server's address> and the link's code in -code-file <file> or $GTD_AGENT_CODE")
 	}
 	if dir == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
-			return fmt.Errorf("gtd agent: no -state directory given and no home directory: %w", err)
+			return fmt.Errorf("gtdtool agent: no -state directory given and no home directory: %w", err)
 		}
 		dir = filepath.Join(home, ".gtd-agent")
 	}
@@ -141,13 +143,13 @@ func cmdAgent(args []string, stdout, stderr io.Writer) error {
 	}
 	// The key this runner seals with. The server takes the code from the
 	// first key that uses it, so it stays with the state.
-	key, err := boxKey(dir)
+	key, err := sealKey(dir)
 	if err != nil {
 		return err
 	}
-	link, err := web.NewLinkClient(url, code, key)
+	link, err := linkc.NewClient(url, code, key)
 	if err != nil {
-		return fmt.Errorf("gtd agent: %s", agentWhy(err))
+		return fmt.Errorf("gtdtool agent: %s", agentWhy(err))
 	}
 	defer link.Close()
 	r := &agentRunner{link: link, dir: dir, command: rest, timeout: timeout, log: stderr, now: time.Now}
@@ -161,15 +163,15 @@ func cmdAgent(args []string, stdout, stderr io.Writer) error {
 	defer stop()
 	if once {
 		if err := r.cycle(ctx); err != nil {
-			return fmt.Errorf("gtd agent: %s", agentWhy(err))
+			return fmt.Errorf("gtdtool agent: %s", agentWhy(err))
 		}
 		return nil
 	}
-	fmt.Fprintf(stdout, "gtd agent: collecting from %s, state in %s, running %q\n", url, dir, r.command[0])
+	fmt.Fprintf(stdout, "gtdtool agent: collecting from %s, state in %s, running %q\n", url, dir, r.command[0])
 	wake := link.Wake(ctx)
 	for {
 		if err := r.cycle(ctx); err != nil && ctx.Err() == nil {
-			fmt.Fprintf(stderr, "gtd agent: %s\n", agentWhy(err))
+			fmt.Fprintf(stderr, "gtdtool agent: %s\n", agentWhy(err))
 		}
 		select {
 		case <-ctx.Done():
@@ -207,7 +209,7 @@ func (r *agentRunner) load() error {
 		return err
 	}
 	if err := json.Unmarshal(data, &r.st); err != nil {
-		return fmt.Errorf("gtd agent: %s: %v", filepath.Join(r.dir, "state.json"), err)
+		return fmt.Errorf("gtdtool agent: %s: %v", filepath.Join(r.dir, "state.json"), err)
 	}
 	if r.st.Tasks == nil {
 		r.st.Tasks = map[string]*agentTask{}
@@ -320,7 +322,7 @@ func (r *agentRunner) collect() error {
 	for _, o := range waiting {
 		if r.st.Tasks[o.ID] == nil {
 			r.st.Tasks[o.ID] = &agentTask{ID: o.ID, Plain: !o.Hand, Text: o.Text, Pending: true}
-			fmt.Fprintf(r.log, "gtd agent: new task %s: %s\n", o.ID, firstLineOf(o.Text))
+			fmt.Fprintf(r.log, "gtdtool agent: new task %s: %s\n", o.ID, firstLineOf(o.Text))
 		}
 		if err := r.save(); err != nil {
 			return err
@@ -349,7 +351,7 @@ func (r *agentRunner) collect() error {
 		}
 		t.Thread = append(t.Thread, agentTurn{Who: "user", Text: n.Text, At: r.now()})
 		t.Pending = true
-		fmt.Fprintf(r.log, "gtd agent: the user answered on task %s\n", t.ID)
+		fmt.Fprintf(r.log, "gtdtool agent: the user answered on task %s\n", t.ID)
 	}
 	if len(seen) == 0 {
 		return nil
@@ -368,7 +370,7 @@ func (r *agentRunner) work(ctx context.Context, t *agentTask) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	fmt.Fprintf(r.log, "gtd agent: working on task %s (run %d)\n", t.ID, t.Runs+1)
+	fmt.Fprintf(r.log, "gtdtool agent: working on task %s (run %d)\n", t.ID, t.Runs+1)
 	answer, failure := r.run(ctx, dir, agentPrompt(t))
 	if ctx.Err() != nil {
 		return nil // stopped: the task waits for the next start
@@ -392,7 +394,7 @@ func (r *agentRunner) work(ctx context.Context, t *agentTask) error {
 		note = agentNote{ID: note.ID, Origin: t.ID, Kind: "capture", Text: "Re: " + firstLineOf(t.Text) + "\n\n" + note.Text}
 	}
 	r.st.Out = append(r.st.Out, note)
-	fmt.Fprintf(r.log, "gtd agent: task %s: %s\n", t.ID, map[bool]string{true: "answered", false: "handed back"}[note.Outcome != "handed_back"])
+	fmt.Fprintf(r.log, "gtdtool agent: task %s: %s\n", t.ID, map[bool]string{true: "answered", false: "handed back"}[note.Outcome != "handed_back"])
 	return r.save()
 }
 
@@ -480,4 +482,23 @@ func safeName(id string) string {
 		}
 		return '_'
 	}, id)
+}
+
+// sealKey reads this runner's sealing key from its state directory, or
+// makes it on the first run. It is the same file and form as a server's.
+func sealKey(dir string) (*[32]byte, error) {
+	path := filepath.Join(dir, "link_box.key")
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		data = make([]byte, 32)
+		rand.Read(data)
+		err = os.WriteFile(path, data, 0o600)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(data) != 32 {
+		return nil, fmt.Errorf("%s: want 32 bytes, found %d", path, len(data))
+	}
+	return (*[32]byte)(data), nil
 }

@@ -79,9 +79,11 @@ Read before writing any code, in this order:
 
 ```
 cmd/gtd/     main: serve (daemon) and CLI subcommands
-cmd/gtdtool/ helpers that run beside gtd on other machines, with a token only
-             (watch-gerrit, docs sync). No storage: of gtd it imports only the
-             pure packages core and importer.
+cmd/gtdtool/ helpers that run beside gtd on other machines, with a token or a
+             link's code only (watch-gerrit, docs sync, agent). No storage: of
+             gtd it imports only the pure packages core, importer and
+             web/linkc (the connecting side of a link); its tests may start a
+             server.
 core/        types, state machine, op application (Apply), dependency rules,
              permission checks, text merge wrapper. Pure.
 wizard/      Clarify / Engage / Review / Sweep step machines. Pure.
