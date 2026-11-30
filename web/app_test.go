@@ -1737,3 +1737,31 @@ func TestNoteFromAction(t *testing.T) {
 		t.Errorf("the action afterwards: body %q, attachments %+v", src.Body, src.Attachments)
 	}
 }
+
+// TestNoMethodTwice: no class of the UI defines a method twice. JavaScript
+// takes the later one without a word, and what called the earlier one then
+// does nothing (the chips of "Give actions a place" did not, for a while).
+func TestNoMethodTwice(t *testing.T) {
+	files, err := filepath.Glob("ui/*.js")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no UI files: %v", err)
+	}
+	class := regexp.MustCompile(`(?ms)^class (\w+)[^\n]*\{\n(.*?)^\}`)
+	method := regexp.MustCompile(`(?m)^  (static )?(?:async )?(get |set )?\*?(\w+)\(`)
+	for _, f := range files {
+		src, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range class.FindAllStringSubmatch(string(src), -1) {
+			seen := map[string]bool{}
+			for _, m := range method.FindAllStringSubmatch(c[2], -1) {
+				key := m[1] + m[2] + m[3]
+				if seen[key] {
+					t.Errorf("%s: class %s defines %q twice", f, c[1], key)
+				}
+				seen[key] = true
+			}
+		}
+	}
+}

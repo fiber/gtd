@@ -3,7 +3,7 @@
 import { store } from './store.js';
 import { t, fmtAgo } from './i18n.js';
 import './day.js';
-import { View, html, nothing, row, chips, select, toast, shown } from './widgets.js';
+import { View, html, nothing, row, chips, select, toast, shown, go } from './widgets.js';
 import { contactCard } from './contacts.js';
 
 const KEY = 'gtd.engage';
@@ -112,7 +112,7 @@ class Engage extends View {
           <button class="primary" @click=${() => this.setTab('')}>${t('engage.place_done')}</button></span></header>
       <p class="notice">${t(this.proposed && Object.keys(this.proposed).length ? 'engage.place_proposed' : 'engage.place_why')}</p>
       ${!d ? nothing : d.items.length ? d.items.map((b) => html`
-        <div class="row placing" data-id=${b.id}>
+        <div class="row placing" data-id=${b.id} @click=${(e) => { if (!e.target.closest('button, a, input, select, label')) go('/i/' + b.id); }}>
           <a class="row-main" href=${'i/' + b.id}><span class="title">${shown(b)}</span>
             ${b.project_title ? html`<span class="meta"><span class="chip project">${b.project_title}</span></span>` : nothing}</a>
           <div class="questions">
@@ -150,7 +150,7 @@ class Engage extends View {
   // whom each entry waits for and keeps a person's entries together.
   // The heading of a group of next actions: the area, and the project if
   // they are in one. The server has put what belongs together together.
-  place(b, list, i) {
+  heading(b, list, i) {
     const key = (x) => (x.place_area || '') + '\u0000' + (x.place_project || '');
     if (i > 0 && key(list[i - 1]) === key(b)) return nothing;
     return html`<h2 class="whom place">
@@ -194,7 +194,7 @@ class Engage extends View {
         <p class="notice flag"><span>⚑ <b>${f.count}</b> ${f.key.startsWith('link:') ? t('flags.link_next', { name: f.text }) : f.text || f.key} <small>${f.text && !f.key.startsWith('link:') ? f.key + ' · ' : ''}${t('flags.as_of', { time: fmtAgo(f.at) })}</small></span>
           ${f.url ? html`<a class="button" href=${f.url} target="_blank" rel="noopener">${t('flags.open')}</a>` : nothing}</p>`) : nothing}
       ${this.tab === 'today' ? html`<gtd-day></gtd-day>` : nothing}
-      ${!d ? nothing : shown.length ? shown.map((b, i) => html`${this.tab === 'waiting' ? this.whom(b, shown, i) : this.tab === '' ? this.place(b, shown, i) : nothing}${row(b, { state: !!this.tab, noProject: this.tab === '', noWhom: this.tab === 'waiting' && !b.signal, actions: this.tab && this.tab !== 'today' ? null : this.actions(b) })}`)
+      ${!d ? nothing : shown.length ? shown.map((b, i) => html`${this.tab === 'waiting' ? this.whom(b, shown, i) : this.tab === '' ? this.heading(b, shown, i) : nothing}${row(b, { state: !!this.tab, noProject: this.tab === '', noWhom: this.tab === 'waiting' && !b.signal, actions: this.tab && this.tab !== 'today' ? null : this.actions(b) })}`)
         : html`<p class="empty">${t(this.tab === 'today' ? 'engage.empty_today' : this.tab ? 'engage.empty_tab' : 'engage.empty')}</p>`}
       ${!this.tab && d?.rest ? html`
         <button class="show-more" @click=${() => { this.all = true; this.reload(); }}>${t('engage.more', { n: d.rest })}</button>` : nothing}
