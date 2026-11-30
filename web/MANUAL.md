@@ -222,8 +222,8 @@ project is flagged.
   it, sub-areas included, moves into the other, and the emptied one goes to the
   trash. If the other area lies inside this one, it takes this one's place. Use it
   when two areas turn out to be the same thing.
-- **Retire** an area you no longer have. An area can go to the trash only when
-  nothing is in it.
+- **Retire** an area you no longer have; retired areas are listed last on their
+  level. An area can go to the trash only when nothing is in it.
 
 ## Notes
 

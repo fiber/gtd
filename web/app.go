@@ -1281,10 +1281,23 @@ func (s *Server) areas(w http.ResponseWriter, r *http.Request, a actor) error {
 				list = append(list, it)
 			}
 		})
-		// As a tree: each area followed by its sub-areas, by title.
+		// As a tree: each area followed by its sub-areas, by title, and
+		// among the areas of one level the retired ones last.
 		path := map[string]string{}
+		var key func(it *core.Item, depth int) string
+		key = func(it *core.Item, depth int) string {
+			own := "0"
+			if it.State != core.StActive {
+				own = "1"
+			}
+			own += strings.ToLower(it.Title) + "\x00" + it.ID
+			if p := st.Item(it.Parent); p != nil && p.Kind == core.KindArea && depth < 50 {
+				return key(p, depth+1) + "\x01" + own
+			}
+			return own
+		}
 		for _, it := range list {
-			path[it.ID] = strings.ToLower(core.AreaPath(st, it.ID))
+			path[it.ID] = key(it, 0)
 		}
 		sort.Slice(list, func(i, j int) bool { return path[list[i].ID] < path[list[j].ID] })
 		for _, it := range list {

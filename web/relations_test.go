@@ -234,6 +234,23 @@ func TestRelationsOverHTTP(t *testing.T) {
 	for _, a := range areas {
 		counts[a.Title] = [2]int{a.Projects, a.Actions}
 	}
+	// Retired areas come last among the areas of their level.
+	late := robin.create("robin", map[string]any{"kind": "area", "title": "Aardvarks"})
+	var lv ItemView
+	robin.ok("GET", "/api/v1/items/"+late, nil, &lv)
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "transition", "item": late, "base_rev": lv.Rev,
+		"changes": []map[string]any{{"field": "state", "new": "retired"}}}}}, nil)
+	areas = nil
+	robin.ok("GET", "/api/v1/areas", nil, &areas)
+	var mine []string
+	for _, a := range areas {
+		if a.Title == "Aardvarks" || a.Title == "Home" || a.Title == "Work" {
+			mine = append(mine, a.Title)
+		}
+	}
+	if strings.Join(mine, " ") != "Home Work Aardvarks" {
+		t.Errorf("the order of areas: %v", mine)
+	}
 	// An area counts what is in its projects too (core.AreaOpen).
 	if counts["Work"] != [2]int{1, 3} || counts["Home"] != [2]int{0, 1} {
 		t.Errorf("area counts: %v", counts)
