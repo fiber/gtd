@@ -99,8 +99,8 @@ It asks five things:
 |---|---|
 | **Becomes** | Action, Project, Reference (a note) or Someday. |
 | **Title** | For an action, what you will do, starting with a verb. For a project, the finished result. |
-| **Project** | Only when it becomes a project: a new one, or an existing one to add a step to. A new project also asks for its next action. |
-| **Area** | Where it belongs. Everything needs a place: an action or a note is in a project or an area, a new project in an area or under another project. Clarify does not save without one (once you have any areas). |
+| **Project** | For an action: the project it is a step of, if any. When it becomes a project: a new one (which also asks for its next action), or an existing one to add a step to. |
+| **Area** | Where it belongs, unless a project already says so. Everything needs a place: an action or a note is in a project or an area, a new project in an area or under another project. Clarify does not save without one (once you have any areas). |
 | **Who does it** | You, or someone else: then name them. |
 
 Everything else is under **More**: notes, context, time, energy, the three dates,

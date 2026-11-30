@@ -269,6 +269,13 @@ func (c Clarify) Step(env Env) Step {
 		}
 	default: // an action, alone or as the next step of a project
 		who := c.whoOptions(env)
+		if kind != "project" && len(env.Projects) > 0 {
+			// A single action may be a step of a project that exists: said
+			// here, without going by way of "Project" above. Its place is
+			// then the project, and no area has to be named.
+			projects := refOptions("option.no_project", env.Projects)
+			add(Field{Key: "project", Type: "select", Label: "field.project", Value: among(v["project"], projects, ""), Options: projects, Suggest: env.suggest()})
+		}
 		add(Field{Key: "area", Type: "select", Label: "field.area", Value: among(v["area"], areas, ""), Options: areas},
 			Field{Key: "who", Type: "chips", Label: "field.who", Value: among(v["who"], who, "me"), Options: who, Live: true})
 		if v["who"] == "person" {
@@ -558,8 +565,13 @@ func (c Clarify) Next(env Env, in Input, newID func() string) (next Clarify, ops
 			}
 			c.NewProject = np
 		}
-	} else if c.Area == "" && len(env.Areas) > 0 {
-		return fail(placeless())
+	} else {
+		if c.Project, err = pick("project"); err != nil {
+			return fail(err)
+		}
+		if c.Area == "" && c.Project == "" && len(env.Areas) > 0 {
+			return fail(placeless())
+		}
 	}
 	if in.Choice == "complete" {
 		// The project is finished with what was done in two minutes.

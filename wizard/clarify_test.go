@@ -259,7 +259,7 @@ func TestClarifyPanel(t *testing.T) {
 		live          string // the fields other fields depend on
 		titleRequired bool
 	}{
-		{"as it opens: an action", nil, "kind title body " + action + " restrict", "apply done trash", "field.single_action", "kind who", true},
+		{"as it opens: an action", nil, "kind title body project " + action + " restrict", "apply done trash", "field.single_action", "kind who", true},
 		{"someday", []string{"kind", "someday"}, "kind title body defer_until restrict", "apply trash", "field.title", "kind", true},
 		{"reference", []string{"kind", "reference"}, "kind title body project new_project area template restrict", "apply trash", "field.title", "kind", true},
 		{"a new project", []string{"kind", "project"}, "kind project title action body parent project_target " + action + " restrict followup followup_target",
@@ -268,9 +268,9 @@ func TestClarifyPanel(t *testing.T) {
 			"apply done add trash", "field.action", "kind project who", true},
 		{"a project that is not one: a new project", []string{"kind", "project", "project", "pdone"},
 			"kind project title action body parent project_target " + action + " restrict followup followup_target", "apply done add trash", "field.outcome", "kind project who", true},
-		{"waiting for someone", []string{"who", "person"}, "kind title body area who waiting_on context time energy defer_until target due restrict",
+		{"waiting for someone", []string{"who", "person"}, "kind title body project area who waiting_on context time energy defer_until target due restrict",
 			"apply done trash", "field.single_action", "kind who", true},
-		{"a kind that is not one: an action", []string{"kind", "wish"}, "kind title body " + action + " restrict", "apply done trash", "field.single_action", "kind who", true},
+		{"a kind that is not one: an action", []string{"kind", "wish"}, "kind title body project " + action + " restrict", "apply done trash", "field.single_action", "kind who", true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			cl, ops, done, err := start.Next(env, in(ChoiceChange, append([]string{"title", "typed so far"}, c.values...)...), w.newID)
@@ -758,5 +758,34 @@ func TestClarifyNeedsAPlace(t *testing.T) {
 		if f.Key == "area" && f.More {
 			t.Error("the area is under More")
 		}
+	}
+}
+
+// TestClarifyIntoProject: a single action can be made a step of an existing
+// project on the action panel itself. The project is then its place: no
+// area is asked for.
+func TestClarifyIntoProject(t *testing.T) {
+	w := newWorld(t)
+	env := NewEnv(w.st, "robin", today)
+	cl := StartClarify(w.st.Items["c"])
+	offered := false
+	for _, f := range cl.Step(env).Fields {
+		offered = offered || f.Key == "project" && !f.More
+	}
+	if !offered {
+		t.Fatal("the action panel does not offer the project")
+	}
+	_, ops, done, err := cl.Next(env, panel("title", "Order parts", "project", "p1"), w.newID)
+	if err != nil || !done {
+		t.Fatalf("an action into a project, without an area: %v", err)
+	}
+	if err := w.apply(ops); err != nil {
+		t.Fatalf("Apply refuses the ops: %v", err)
+	}
+	if it := w.st.Items["c"]; it.Kind != core.KindAction || it.Project != "p1" || it.Area != "" || it.State != core.StNext {
+		t.Errorf("the action: %s in %q area %q, %s", it.Kind, it.Project, it.Area, it.State)
+	}
+	if _, _, _, err := StartClarify(w.st.Items["c"]).Next(env, panel("title", "x", "project", "no-such-project"), w.newID); err == nil {
+		t.Error("a project that does not exist is accepted")
 	}
 }

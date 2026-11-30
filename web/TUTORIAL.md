@@ -123,7 +123,7 @@ Leaving in the middle is fine. Nothing is saved until you press a button, and th
 capture stays at the head of the inbox.
 
 Clarify asks five things: what it becomes, what it is called, which project it
-belongs to (for a project), its area, and who does it. Everything needs a place: it
+belongs to, its area (if no project says where it belongs), and who does it. Everything needs a place: it
 does not save an action without an area, or a note without a project or area. Notes,
 place, time, energy, dates and the restriction are under **More**, which
 stays open or closed as you left it and says how many of them are set. Everything
