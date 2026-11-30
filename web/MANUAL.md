@@ -659,8 +659,12 @@ Every item has a **Restriction** in its details:
 | **No sharing** | It also never leaves the server or reaches another person; its text needs your PIN. |
 
 What holds for an item is the strictest of: its own mark, its project and the
-projects above, its area and the areas above, a protected term it mentions, and the
-AI setting of your space (Settings › AI). The page says which one applies and why.
+projects above, its area and the areas above, a protected term it mentions, and
+your default (Settings › AI and what may leave). The page says which one applies
+and why. The default starts as **Only a model on our own machines**: with a cloud
+model, every ✦ button then leaves everything out and says so, until you set the
+default to **Also a cloud model**. An area, project or item can be stricter than
+the default, never looser.
 
 AI is only ever used when you press a ✦ button, and only on what the tier allows.
 Assistants connected with a token are held to the same tiers.
@@ -699,7 +703,7 @@ remembered on the device. For an admin, **Administration** is at the top right.
   hints), your own **contexts**, your names in notes, and **People** who have no
   account here.
 - **This device**: theme, and **Offline**: what this device keeps.
-- **AI and what may leave**: your model, and what your space allows (off, local
+- **AI and what may leave**: your model, and the default for what may go to it (off, local
   only, any). Protected terms raise whatever mentions them to a stricter tier.
 - **Calendars** and **Contacts**.
 - **Tokens**: capture-only (a phone shortcut, a mail rule), assistant, document

@@ -103,7 +103,7 @@ func TestRestrictionOnPages(t *testing.T) {
 	// and no veil under the Privacy switch (that is for what was restricted
 	// for itself); the reason is said on the page.
 	shared := rs.robin.create("net", map[string]any{"kind": "action", "title": "A shared thing", "owner": "robin"})
-	if iv := rs.item(shared); iv.Restriction.Tier != "local" || iv.Restriction.Reason != "Local AI only, because of the space's setting" || iv.Veil {
+	if iv := rs.item(shared); iv.Restriction.Tier != "local" || iv.Restriction.Reason != "Local AI only, because of the default under Settings › AI and what may leave" || iv.Veil {
 		t.Errorf("an item of a space that says local: %+v", iv.Restriction)
 	}
 	var sharedList []Brief
@@ -459,8 +459,8 @@ func TestRestrictionAndLinks(t *testing.T) {
 	refused("inherits", "helper", "because of the project Data store")
 	refused("term", "helper", "because it mentions Northwind")
 	refused("term", "our-helper", "It does not go to any AI")
-	refused("private", "our-helper", "No sharing. It stays in this space")
-	refused("private", "kim-server", "No sharing. It stays in this space")
+	refused("private", "our-helper", "No sharing. It stays with you")
+	refused("private", "kim-server", "No sharing. It stays with you")
 	for _, c := range [][2]string{{"open", "helper"}, {"local", "our-helper"}, {"term", "kim-server"}} {
 		if code, body := hand(c[0], c[1]); code != 200 {
 			t.Errorf("handing %s to %s: %d %s", c[0], c[1], code, body)
@@ -505,7 +505,7 @@ func TestRestrictionAndLinks(t *testing.T) {
 		t.Errorf("sending it to a person: %d %s", code, body)
 	}
 	robin.ok("PUT", "/api/v1/spaces/robin/terms", map[string]any{"terms": []string{"Northwind"}, "tier": "private"}, nil)
-	if code, body := robin.do("POST", "/api/v1/capture", map[string]any{"text": "Northwind called again", "link": "kim-server"}, nil); code != 403 || !strings.Contains(body, "It stays in this space") {
+	if code, body := robin.do("POST", "/api/v1/capture", map[string]any{"text": "Northwind called again", "link": "kim-server"}, nil); code != 403 || !strings.Contains(body, "It stays with you") {
 		t.Errorf("sending a capture that is no sharing by a term: %d %s", code, body)
 	}
 	robin.ok("PUT", "/api/v1/spaces/robin/terms", map[string]any{"terms": []string{"Northwind"}, "tier": "no_ai"}, nil)
@@ -514,7 +514,7 @@ func TestRestrictionAndLinks(t *testing.T) {
 	move := func(id string) (int, string) {
 		return robin.do("POST", "/api/v1/items/"+id+"/move", map[string]any{"space": "net", "confirm": true}, nil)
 	}
-	if code, body := move(rs.ids["private"]); code != 403 || !strings.Contains(body, "No sharing. It stays in this space") {
+	if code, body := move(rs.ids["private"]); code != 403 || !strings.Contains(body, "No sharing. It stays with you") {
 		t.Errorf("moving a no-sharing item: %d %s", code, body)
 	}
 	if iv := rs.item(rs.ids["private"]); iv.Space != "robin" {
