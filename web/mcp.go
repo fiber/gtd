@@ -76,8 +76,23 @@ func (s *Server) mcpServe(w http.ResponseWriter, r *http.Request) {
 	}
 	u := s.st.User(user)
 	if !valid || u == nil || u.Disabled || tok.Link != "" {
+		// Said precisely: whoever sets a client up must be able to tell a
+		// header that never arrived from a token this server does not know.
+		why := "an API token is needed: Authorization: Bearer gtd_…"
+		switch here := s.st.Server().Name; {
+		case r.Header.Get("Authorization") == "":
+			why += " (no Authorization header arrived here: the client did not send one, or a web server or proxy in front removed it)"
+		case !bearer || !strings.HasPrefix(token, "gtd_"):
+			why += " (an Authorization header arrived, but it is not \"Bearer gtd_…\")"
+		case !valid:
+			why += fmt.Sprintf(" (a token arrived, but server %q does not know it: it was revoked, is incomplete, or was made on another gtd server)", here)
+		case tok.Link != "":
+			why += " (this is a linked server's token, not an assistant's)"
+		default:
+			why += " (the token's user is deactivated)"
+		}
 		w.Header().Set("WWW-Authenticate", `Bearer realm="gtd"`)
-		http.Error(w, "an API token is needed: Authorization: Bearer gtd_…", http.StatusUnauthorized)
+		http.Error(w, why, http.StatusUnauthorized)
 		return
 	}
 	full := slices.Contains(tok.Scopes, store.ScopeMCP)

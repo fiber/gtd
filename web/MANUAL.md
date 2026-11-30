@@ -591,7 +591,15 @@ done."
 
 **If it does not connect**
 
-- *401*: the token is mistyped, revoked, or not of the type "An assistant or agent".
+- *401*: the answer says which it is: no header arrived (a proxy or web server in
+  front removed it), or the token is not known to this server. With two servers the
+  usual cause is a token made on the other one: a token only works on the server
+  whose Settings page made it. Settings › Tokens shows when each token was last
+  used; "never" after a try means the server has not seen it.
+- *An old entry wins*: a connection added for one project (scope `local`) takes
+  precedence over one added with `-s user` under the same name. `claude mcp get gtd`
+  shows which one is in effect; remove the old one with `claude mcp remove gtd -s local`
+  in that project.
 - *It hangs or times out* on a company network: the request went to the web proxy.
   Start Claude Code with `NO_PROXY=<server>` for a server inside the network.
 - *A login page comes back* where the site signs users in itself: the web server
