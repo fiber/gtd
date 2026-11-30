@@ -3,6 +3,7 @@ package core
 import (
 	"fmt"
 	"slices"
+	"sort"
 	"strings"
 )
 
@@ -36,6 +37,62 @@ func (it *Item) Areas() []string {
 // InArea reports whether the item is in the area.
 func (it *Item) InArea(area string) bool {
 	return area != "" && (it.Area == area || slices.Contains(it.MoreAreas, area))
+}
+
+// UnderArea reports whether an action or note belongs to an area: it is in
+// it itself, or one of the projects it counts for is, or a project above
+// one of those. A project belongs to it if it or a project above it is in it.
+func UnderArea(st *State, it *Item, area string) bool {
+	if area == "" || it == nil {
+		return false
+	}
+	if it.InArea(area) {
+		return true
+	}
+	up := it.Projects()
+	if it.Kind == KindProject {
+		up = []string{it.Parent}
+	}
+	for _, id := range up {
+		for n := 0; id != "" && n < 50; n++ {
+			p := st.Item(id)
+			if p == nil {
+				break
+			}
+			if p.InArea(area) {
+				return true
+			}
+			id = p.Parent
+		}
+	}
+	return false
+}
+
+// AreaOpen returns what is open in an area: its projects (active or
+// someday, sub-projects included) and its actions that are not finished,
+// those to do now first, then waiting, planned and someday, each oldest first.
+func AreaOpen(st *State, area string) (projects, actions []*Item) {
+	rank := map[string]int{StNext: 0, StWaiting: 1, StPlanned: 2, StSomeday: 3}
+	st.Each(func(it *Item) {
+		if resolved(it.State) || it.State == StTrashed || !UnderArea(st, it, area) {
+			return
+		}
+		switch it.Kind {
+		case KindProject:
+			projects = append(projects, it)
+		case KindAction:
+			actions = append(actions, it)
+		}
+	})
+	sort.Slice(projects, func(i, j int) bool { return projects[i].ID < projects[j].ID })
+	sort.Slice(actions, func(i, j int) bool {
+		a, b := actions[i], actions[j]
+		if rank[a.State] != rank[b.State] {
+			return rank[a.State] < rank[b.State]
+		}
+		return a.ID < b.ID
+	})
+	return projects, actions
 }
 
 // ForProject reports whether an action or note belongs to the project: it

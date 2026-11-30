@@ -89,7 +89,7 @@ func TestDoneOverHTTP(t *testing.T) {
 		"days=2":                        "Paint bought!: Order the paint/done/robin@11-25 | : Renew the passport/done/robin@11-25 Patch the switch/done/dana@11-25",
 		"project=" + house:              "Paint bought!: Order the paint/done/robin@11-25 | House painted: Pick the colour/done/robin@11-22",
 		"project=" + sub:                "Paint bought!: Order the paint/done/robin@11-25",
-		"area=" + area:                  "House painted: Pick the colour/done/robin@11-22",
+		"area=" + area:                  "Paint bought!: Order the paint/done/robin@11-25 | House painted: Pick the colour/done/robin@11-22",
 		"space=net":                     ": Patch the switch/done/dana@11-25",
 		"who=dana":                      ": Patch the switch/done/dana@11-25",
 		"days=2&dropped=1&who=robin":    "Paint bought!: Order the paint/done/robin@11-25 | : Renew the passport/done/robin@11-25 Learn to juggle/dropped/robin@11-25",

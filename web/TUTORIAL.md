@@ -394,7 +394,9 @@ belongs to.
 **Board** shows the same actions as columns (Inbox, Next, Planned, Waiting, Deferred,
 Someday, Done) and can be narrowed to an area or a project. It is for an overview and
 quick fixes. **Areas** are your areas of focus (Home, Health, Finances); an area
-with no active project is flagged.
+with no active project is flagged. Open an area to see its open actions and
+projects in one list; in **Engage**, the **Area** choice narrows your next actions to
+one area.
 
 ## Notes
 

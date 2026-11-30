@@ -61,3 +61,54 @@ func TestAreaScope(t *testing.T) {
 		t.Errorf("an area that does not exist: %d items in scope", n)
 	}
 }
+
+// TestAreaOpen: what belongs to an area (itself, through a project, through
+// a project above), what is open in it, and Engage narrowed to it.
+func TestAreaOpen(t *testing.T) {
+	w := personal(t)
+	mk := func(it Item) {
+		t.Helper()
+		it.Title = it.ID
+		w.must(w.create("robin", it))
+	}
+	mk(Item{ID: "read", Kind: KindArea})
+	mk(Item{ID: "home", Kind: KindArea})
+	mk(Item{ID: "p", Kind: KindProject, Area: "read"})
+	mk(Item{ID: "sub", Kind: KindProject, Parent: "p"})
+	mk(Item{ID: "idea", Kind: KindProject, Area: "read", State: StSomeday})
+	mk(Item{ID: "q", Kind: KindProject, Area: "home"})
+	mk(Item{ID: "a-direct", Kind: KindAction, Area: "read"})
+	mk(Item{ID: "b-project", Kind: KindAction, Project: "p"})
+	mk(Item{ID: "c-sub", Kind: KindAction, Project: "sub", BlockedBy: []string{"b-project"}})
+	mk(Item{ID: "d-waiting", Kind: KindAction, Area: "read", State: StWaiting, WaitingOn: "Kim"})
+	mk(Item{ID: "e-someday", Kind: KindAction, Area: "read", State: StSomeday})
+	mk(Item{ID: "f-done", Kind: KindAction, Area: "read"})
+	w.must(w.move("robin", "f-done", StDone))
+	mk(Item{ID: "g-also", Kind: KindAction, Project: "q", AlsoFor: []string{"sub"}})
+	mk(Item{ID: "h-other", Kind: KindAction, Project: "q"})
+	mk(Item{ID: "i-none", Kind: KindAction})
+	ids := func(list []*Item) string {
+		var out []string
+		for _, it := range list {
+			out = append(out, it.ID)
+		}
+		return strings.Join(out, " ")
+	}
+	projects, actions := AreaOpen(w.st, "read")
+	if got, want := ids(projects), "idea p sub"; got != want {
+		t.Errorf("projects: %s, want %s", got, want)
+	}
+	if got, want := ids(actions), "a-direct b-project g-also d-waiting c-sub e-someday"; got != want {
+		t.Errorf("actions: %s, want %s", got, want)
+	}
+	got := ids(Engage(w.st, "robin", "2026-11-30", EngageFilter{Area: "read"}))
+	if want := "a-direct b-project g-also"; got != want {
+		t.Errorf("Engage in the area: %s, want %s", got, want)
+	}
+	if n := len(Engage(w.st, "robin", "2026-11-30", EngageFilter{Area: "elsewhere"})); n != 0 {
+		t.Errorf("Engage in an area of another space: %d", n)
+	}
+	if n := len(Engage(w.st, "robin", "2026-11-30", EngageFilter{})); n != 5 {
+		t.Errorf("Engage without an area: %d, want 5", n)
+	}
+}

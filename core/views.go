@@ -18,6 +18,7 @@ type EngageFilter struct {
 	Contexts []string // where are you?
 	Time     string   // how much time?
 	Energy   string   // energy?
+	Area     string   // only what belongs to this area (UnderArea); another space has nothing of it
 }
 
 // Deferred reports whether the item is hidden from working views today.
@@ -45,6 +46,9 @@ func Engage(st *State, user, today string, f EngageFilter) []*Item {
 			return
 		}
 		if f.Energy != "" && energyRank[it.Energy] > energyRank[f.Energy] {
+			return
+		}
+		if f.Area != "" && !UnderArea(st, it, f.Area) {
 			return
 		}
 		out = append(out, it)

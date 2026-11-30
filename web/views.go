@@ -261,26 +261,29 @@ func editForm(body string, tk tokens) (string, []Ref) {
 // ItemView is one item with everything its page shows.
 type ItemView struct {
 	*core.Item
-	BodyHTML     string          `json:"body_html"`
-	BodyEdit     string          `json:"body_edit"`
-	Refs         []Ref           `json:"refs"`
-	Transitions  []string        `json:"transitions"`
-	SpaceName    string          `json:"space_name"`
-	Signal       bool            `json:"signal,omitempty"` // what it waits for is a signal (core/signal.go), not a person
-	ProjectTitle string          `json:"project_title,omitempty"`
-	AreaTitle    string          `json:"area_title,omitempty"`
-	ParentTitle  string          `json:"parent_title,omitempty"`
-	Blockers     []Named         `json:"blockers"`
-	Dependents   []Named         `json:"dependents"`
-	Backlinks    []Named         `json:"backlinks"`
-	Derived      []Named         `json:"derived"` // items created from this one
-	Sources      []Named         `json:"sources"` // derived_from
-	Comments     int             `json:"comments"`
-	Tasks        int             `json:"tasks"` // open task lines, for "Process note"
-	Deferred     bool            `json:"deferred"`
-	Rollup       *core.Rollup    `json:"rollup,omitempty"`
-	Warnings     []ItemWarning   `json:"warnings"`
-	Hints        []string        `json:"hints,omitempty"` // how the title is put (core/coach.go), unless the user turned hints off
+	BodyHTML     string        `json:"body_html"`
+	BodyEdit     string        `json:"body_edit"`
+	Refs         []Ref         `json:"refs"`
+	Transitions  []string      `json:"transitions"`
+	SpaceName    string        `json:"space_name"`
+	Signal       bool          `json:"signal,omitempty"` // what it waits for is a signal (core/signal.go), not a person
+	ProjectTitle string        `json:"project_title,omitempty"`
+	AreaTitle    string        `json:"area_title,omitempty"`
+	ParentTitle  string        `json:"parent_title,omitempty"`
+	Blockers     []Named       `json:"blockers"`
+	Dependents   []Named       `json:"dependents"`
+	Backlinks    []Named       `json:"backlinks"`
+	Derived      []Named       `json:"derived"` // items created from this one
+	Sources      []Named       `json:"sources"` // derived_from
+	Comments     int           `json:"comments"`
+	Tasks        int           `json:"tasks"` // open task lines, for "Process note"
+	Deferred     bool          `json:"deferred"`
+	Rollup       *core.Rollup  `json:"rollup,omitempty"`
+	Warnings     []ItemWarning `json:"warnings"`
+	Hints        []string      `json:"hints,omitempty"` // how the title is put (core/coach.go), unless the user turned hints off
+	// For an area: what is open in it (core.AreaOpen).
+	AreaProjects []Brief         `json:"area_projects,omitempty"`
+	AreaActions  []Brief         `json:"area_actions,omitempty"`
 	TemplateDef  *core.Template  `json:"template_def,omitempty"`
 	Templates    []core.Template `json:"templates"` // the space's templates for this kind
 	// Related are the items most similar in meaning, from all the viewer's
@@ -513,6 +516,15 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 	if u := s.st.User(v.User()); u != nil && !u.NoCoach {
 		iv.Hints = core.TitleHints(st, it)
 	}
+	if it.Kind == core.KindArea {
+		projects, actions := core.AreaOpen(st, it.ID)
+		for _, p := range projects {
+			iv.AreaProjects = append(iv.AreaProjects, brief(st, p, today, nil))
+		}
+		for _, x := range actions {
+			iv.AreaActions = append(iv.AreaActions, brief(st, x, today, nil))
+		}
+	}
 	for _, w := range core.Warnings(st, today) {
 		if w.Item == it.ID {
 			iw := ItemWarning{Warning: w}
@@ -585,7 +597,7 @@ func board(st *core.State, today string, now time.Time, area, project, field str
 			return
 		}
 		inProject := slices.ContainsFunc(it.Projects(), func(p string) bool { return inSubtree[p] })
-		if area != "" && !it.InArea(area) || project != "" && !inProject || field != "" && it.Fields[fk] != fv {
+		if area != "" && !core.UnderArea(st, it, area) || project != "" && !inProject || field != "" && it.Fields[fk] != fv {
 			return
 		}
 		key := it.State

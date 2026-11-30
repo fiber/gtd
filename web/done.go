@@ -129,7 +129,7 @@ func (s *Server) done(w http.ResponseWriter, r *http.Request, a actor) error {
 			case it.State == core.StDropped && !dropped,
 				who != "" && c.By != who,
 				project != "" && !under(home) && !slices.ContainsFunc(it.AlsoFor, under),
-				area != "" && !it.InArea(area) && (st.Item(home) == nil || !st.Item(home).InArea(area)):
+				area != "" && !core.UnderArea(st, it, area):
 				continue
 			}
 			d := DoneItem{ID: it.ID, Title: it.Title, State: it.State, At: c.At, By: c.By, Space: sp.ID}

@@ -24,6 +24,12 @@ class Board extends View {
     const kept = last.split(',').filter((id) => mine.includes(id));
     this.space = last === ALL ? ALL : kept.join(',') || store.me.user.id;
     this.area = this.project = this.field = '';
+    // An area's page links here with its area (and the space it is in).
+    const q = new URLSearchParams(location.search);
+    if (q.get('area') && mine.includes(q.get('space'))) {
+      this.space = q.get('space');
+      this.area = q.get('area');
+    }
   }
 
   async reload() {

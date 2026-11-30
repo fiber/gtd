@@ -1026,7 +1026,8 @@ func (s *Server) engage(w http.ResponseWriter, r *http.Request, a actor) error {
 	q := r.URL.Query()
 	today := s.today()
 	until := s.st.Now().AddDate(0, 0, 14).Format(time.DateOnly)
-	f := core.EngageFilter{Contexts: q["context"], Time: q.Get("time"), Energy: q.Get("energy")}
+	f := core.EngageFilter{Contexts: q["context"], Time: q.Get("time"), Energy: q.Get("energy"), Area: q.Get("area")}
+	areas := []Named{}
 	type entry struct {
 		it *core.Item
 		st *core.State
@@ -1041,6 +1042,11 @@ func (s *Server) engage(w http.ResponseWriter, r *http.Request, a actor) error {
 		if err != nil {
 			return err
 		}
+		st.Each(func(it *core.Item) {
+			if it.Kind == core.KindArea && it.State == core.StActive {
+				areas = append(areas, Named{ID: it.ID, Title: it.Title})
+			}
+		})
 		mine := core.Engage(st, a.user, today, core.EngageFilter{})
 		core.EngageActive(mine, f, &active)
 		unplaced += len(core.Unplaced(mine))
@@ -1119,7 +1125,8 @@ func (s *Server) engage(w http.ResponseWriter, r *http.Request, a actor) error {
 	slices.Sort(active.Contexts)
 	slices.Sort(active.Time)
 	slices.Sort(active.Energy)
-	return reply(w, map[string]any{"items": out, "contexts": contexts, "active": active, "unplaced": unplaced, "places": places})
+	slices.SortFunc(areas, func(x, y Named) int { return strings.Compare(strings.ToLower(x.Title), strings.ToLower(y.Title)) })
+	return reply(w, map[string]any{"items": out, "contexts": contexts, "active": active, "unplaced": unplaced, "places": places, "areas": areas})
 }
 
 // byWhom orders the Waiting for list by who is waited for: one group per

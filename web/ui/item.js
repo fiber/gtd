@@ -5,7 +5,7 @@
 // ![[name.png]]) and maps them back to tokens on save.
 import { store } from './store.js';
 import { t, fmtTime, fmtDate, fmtAgo } from './i18n.js';
-import { View, html, nothing, stateChip, chips, dateField, select, go, back, toast, icon, rests, veiled, shown } from './widgets.js';
+import { View, html, nothing, stateChip, chips, dateField, select, go, back, toast, icon, rests, veiled, shown, row } from './widgets.js';
 import { whenOf } from './appoint.js';
 import { contactCard } from './contacts.js';
 
@@ -910,6 +910,16 @@ class Note extends View {
         <div class="item-main">
         ${this.body()}
         ${editable && !this.editing ? this.growing(it) : nothing}
+        ${it.kind === 'area' ? html`
+          <section class="area-open">
+            <h2>${t('area.actions')} <span class="n">${(it.area_actions || []).length}</span>
+              <a class="button" href=${'board?space=' + encodeURIComponent(it.space) + '&area=' + it.id}>${t('nav.board')}</a></h2>
+            ${(it.area_actions || []).map((b) => row(b, { state: true }))}
+            ${(it.area_actions || []).length ? nothing : html`<p class="empty">${t('area.no_actions')}</p>`}
+            <h2>${t('area.projects')} <span class="n">${(it.area_projects || []).length}</span></h2>
+            ${(it.area_projects || []).map((b) => row(b, { href: '/p/' + b.id, state: true }))}
+            ${(it.area_projects || []).length ? nothing : html`<p class="empty">${t('areas.no_projects')}</p>`}
+          </section>` : nothing}
 
         ${(it.attachments || []).length ? html`<div class="related"><label>${t('item.attachments')}</label>
           ${it.attachments.map((a) => html`<span class="chip file"><a href=${'api/v1/att/' + a.sha256} target="_blank" rel="noopener">${a.name}</a>
