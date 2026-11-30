@@ -196,6 +196,10 @@ open. To stop, drop it or set Repeat to "Does not repeat".
 - its appointments of the next two weeks, if any are linked;
 - its notes, and a thread.
 
+**Project details** (top right of the plan) is the project's own page: its
+outcome and notes, its details, the thread, and below them its **open actions**
+(those of its sub-projects included) and its **sub-projects**. **Plan** leads back.
+
 **Dependencies.** Drag action A onto action B and A waits for B. On a phone, use
 "Waits for" in A's details, or + Before / + After on the action. Lines beside the
 list show who waits for whom; point at an action and its lines light up. The list

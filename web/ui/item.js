@@ -978,6 +978,15 @@ class Note extends View {
             ${(it.area_projects || []).map((b) => row(b, { href: '/p/' + b.id, state: true }))}
             ${(it.area_projects || []).length ? nothing : html`<p class="empty">${t('areas.no_projects')}</p>`}
           </section>` : nothing}
+        ${it.kind === 'project' ? html`
+          <section class="area-open">
+            <h2>${t('area.actions')} <span class="n">${(it.area_actions || []).length}</span></h2>
+            ${(it.area_actions || []).map((b) => row(b, { state: true }))}
+            ${(it.area_actions || []).length ? nothing : html`<p class="empty">${t('project.no_actions')}</p>`}
+            ${(it.area_projects || []).length ? html`
+              <h2>${t('project.subprojects')} <span class="n">${it.area_projects.length}</span></h2>
+              ${it.area_projects.map((b) => row(b, { href: '/p/' + b.id, state: true }))}` : nothing}
+          </section>` : nothing}
 
         ${(it.attachments || []).length ? html`<div class="related"><label>${t('item.attachments')}</label>
           ${it.attachments.map((a) => html`<span class="chip file"><a href=${'api/v1/att/' + a.sha256} target="_blank" rel="noopener">${a.name}</a>

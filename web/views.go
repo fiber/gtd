@@ -303,7 +303,8 @@ type ItemView struct {
 	// For an area the user downloaded to carry to another server and has not
 	// removed here yet: when that was.
 	CarriedAt *time.Time `json:"carried_at,omitempty"`
-	// For an area: what is open in it (core.AreaOpen).
+	// For an area or a project: what is open in it (core.AreaOpen,
+	// core.ProjectOpen).
 	AreaProjects []Brief         `json:"area_projects,omitempty"`
 	AreaActions  []Brief         `json:"area_actions,omitempty"`
 	TemplateDef  *core.Template  `json:"template_def,omitempty"`
@@ -567,6 +568,15 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 			iv.CarriedAt = &out.At
 		}
 		projects, actions := core.AreaOpen(st, it.ID)
+		for _, p := range projects {
+			iv.AreaProjects = append(iv.AreaProjects, brief(st, p, today, nil))
+		}
+		for _, x := range actions {
+			iv.AreaActions = append(iv.AreaActions, brief(st, x, today, nil))
+		}
+	}
+	if it.Kind == core.KindProject {
+		projects, actions := core.ProjectOpen(st, it.ID)
 		for _, p := range projects {
 			iv.AreaProjects = append(iv.AreaProjects, brief(st, p, today, nil))
 		}

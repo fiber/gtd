@@ -264,6 +264,46 @@ func AreaOpen(st *State, area string) (projects, actions []*Item) {
 	return projects, actions
 }
 
+// ProjectOpen returns what is open in a project: its sub-projects at any
+// depth (active or someday) and the unfinished actions of the project and of
+// those, in the order of AreaOpen.
+func ProjectOpen(st *State, project string) (projects, actions []*Item) {
+	under := func(id string) bool { // the project itself or one below it
+		for n := 0; id != "" && n < 50; n++ {
+			if id == project {
+				return true
+			}
+			x := st.Item(id)
+			if x == nil {
+				return false
+			}
+			id = x.Parent
+		}
+		return false
+	}
+	rank := map[string]int{StNext: 0, StWaiting: 1, StPlanned: 2, StSomeday: 3}
+	st.Each(func(it *Item) {
+		if resolved(it.State) || it.State == StTrashed {
+			return
+		}
+		switch {
+		case it.Kind == KindProject && it.ID != project && under(it.Parent):
+			projects = append(projects, it)
+		case it.Kind == KindAction && slices.ContainsFunc(it.Projects(), under):
+			actions = append(actions, it)
+		}
+	})
+	sort.Slice(projects, func(i, j int) bool { return projects[i].ID < projects[j].ID })
+	sort.Slice(actions, func(i, j int) bool {
+		a, b := actions[i], actions[j]
+		if rank[a.State] != rank[b.State] {
+			return rank[a.State] < rank[b.State]
+		}
+		return a.ID < b.ID
+	})
+	return projects, actions
+}
+
 // ForProject reports whether an action or note belongs to the project: it
 // is its home project, or the action also counts for it.
 func (it *Item) ForProject(project string) bool {

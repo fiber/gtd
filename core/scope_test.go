@@ -101,6 +101,18 @@ func TestAreaOpen(t *testing.T) {
 	if got, want := ids(actions), "a-direct b-project g-also d-waiting c-sub e-someday"; got != want {
 		t.Errorf("actions: %s, want %s", got, want)
 	}
+	// A project's own page: what is open in it and below it.
+	for project, want := range map[string][2]string{
+		"p":    {"sub", "b-project g-also c-sub"},
+		"sub":  {"", "g-also c-sub"},
+		"q":    {"", "g-also h-other"},
+		"idea": {"", ""},
+	} {
+		projects, actions := ProjectOpen(w.st, project)
+		if got := [2]string{ids(projects), ids(actions)}; got != want {
+			t.Errorf("ProjectOpen(%s): %q, want %q", project, got, want)
+		}
+	}
 	got := ids(Engage(w.st, "robin", "2026-11-30", EngageFilter{Area: "read"}))
 	if want := "a-direct b-project g-also"; got != want {
 		t.Errorf("Engage in the area: %s, want %s", got, want)
