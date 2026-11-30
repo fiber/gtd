@@ -39,6 +39,19 @@ const usage = `usage: gtdtool <command>
                         with its own name, e.g. -source gerrit-home, and wait for gerrit-home:77
           -pending-text what the number counts (default "changes to review and merge")
           -pending-url  a page to open from the flag, e.g. your Gerrit dashboard
+
+  gtdtool docs sync -source name [options] <directory>
+        Make the Markdown files of a directory notes in gtd that follow their files:
+        run it again after they change and the notes change with them. For documents
+        that live in a repository, such as what an agent writes under docs/.
+        In a git work tree only what git tracks or would track is read.
+          -source       a name for this set of documents, e.g. the repository's name
+          -area         the area new notes are filed in (its id), or
+          -project      the project (its id); without either they arrive unsorted
+          -restrict     mark them: local (local AI only), no_ai or private
+          -server       the gtd server (default http://127.0.0.1:8640)
+          -token-file   a file with a gtd token for documents (Settings › Tokens); or $GTD_TOKEN
+          -dry-run      say what would happen, write nothing
 `
 
 func main() {
@@ -54,6 +67,8 @@ func run(args []string, stdout io.Writer) error {
 		return nil
 	}
 	switch args[0] {
+	case "docs":
+		return docs(args[1:], stdout, os.Stderr)
 	case "watch-gerrit":
 		var w gerritWatch
 		fs := flag.NewFlagSet("watch-gerrit", flag.ContinueOnError)

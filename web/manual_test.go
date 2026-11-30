@@ -2,6 +2,7 @@ package web
 
 import (
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -17,9 +18,17 @@ func TestManualIsCurrent(t *testing.T) {
 			t.Errorf("MANUAL.md does not mention the assistant tool %s", tool.Name)
 		}
 	}
-	src, err := os.ReadFile("../cmd/gtdtool/main.go")
-	if err != nil {
-		t.Fatal(err)
+	var src []byte
+	files, _ := filepath.Glob("../cmd/gtdtool/*.go")
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		data, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		src = append(src, data...)
 	}
 	flags := regexp.MustCompile(`fs\.\w+Var\(&[\w.]+, "([a-z-]+)"`).FindAllStringSubmatch(string(src), -1)
 	if len(flags) < 8 {

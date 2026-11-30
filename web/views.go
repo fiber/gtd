@@ -44,16 +44,20 @@ type Brief struct {
 	// MoreAreas are the areas it is in besides the first, and AlsoFor the
 	// projects an action also counts for besides its home project, each
 	// with its title (core/relations.go). What is trashed is left out.
-	MoreAreas    []Named `json:"more_area_list,omitempty"`
-	AlsoFor      []Named `json:"also_for_list,omitempty"`
-	Context      string  `json:"context,omitempty"`
-	Owner        string  `json:"owner,omitempty"`
-	DelegatedBy  string  `json:"delegated_by,omitempty"`
-	WaitingOn    string  `json:"waiting_on,omitempty"`
-	Whom         string  `json:"whom,omitempty"`      // the Waiting for list: who it waits for, the list's groups
-	Signal       bool    `json:"signal,omitempty"`    // … and that is a signal's source, not a person
-	FromLink     string  `json:"from_link,omitempty"` // the linked server that handed it over
-	Confidential bool    `json:"confidential,omitempty"`
+	MoreAreas   []Named `json:"more_area_list,omitempty"`
+	AlsoFor     []Named `json:"also_for_list,omitempty"`
+	Context     string  `json:"context,omitempty"`
+	Owner       string  `json:"owner,omitempty"`
+	DelegatedBy string  `json:"delegated_by,omitempty"`
+	WaitingOn   string  `json:"waiting_on,omitempty"`
+	Whom        string  `json:"whom,omitempty"` // the Waiting for list: who it waits for, the list's groups
+	// Engage's list of next actions is grouped by place: the area's path,
+	// and the project's ID and title if it is in one.
+	PlaceArea    string `json:"place_area,omitempty"`
+	PlaceProject string `json:"place_project,omitempty"`
+	Signal       bool   `json:"signal,omitempty"`    // … and that is a signal's source, not a person
+	FromLink     string `json:"from_link,omitempty"` // the linked server that handed it over
+	Confidential bool   `json:"confidential,omitempty"`
 	// What may leave (core/restrict.go): the tier that holds for the item
 	// and where it comes from; whether lists show it as a chip (not when it
 	// is merely the space's default); and Veil: "not for other eyes", which

@@ -1114,10 +1114,45 @@ func (s *Server) engage(w http.ResponseWriter, r *http.Request, a actor) error {
 			all = append(all, entry{it, by[it.ID]})
 		}
 	}
+	// For the Engage page (group=1) the next actions are cut to the most
+	// pressing first (limit), and then put where they belong: by area, in the
+	// order of the tree, and within an area by project, so that what belongs
+	// together is together. Within a group the pressing order stays. What
+	// has no area comes last. Without group the list is by urgency alone,
+	// which is what an assistant asks for.
+	rest := 0
+	placeKey := map[string]string{}
+	grouped := q.Get("tab") == "" && q.Get("group") != ""
+	if grouped {
+		if n, _ := strconv.Atoi(q.Get("limit")); n > 0 && len(all) > n {
+			rest = len(all) - n
+			all = all[:n]
+		}
+		for _, e := range all {
+			area, project := core.Place(e.st, e.it)
+			key := "1"
+			if area != "" {
+				key = "0" + strings.ToLower(core.AreaPath(e.st, area))
+			}
+			key += "\x00"
+			if p := e.st.Item(project); p != nil {
+				key += strings.ToLower(p.Title) + "\x00" + p.ID
+			}
+			placeKey[e.it.ID] = key
+		}
+		sort.SliceStable(all, func(i, j int) bool { return placeKey[all[i].it.ID] < placeKey[all[j].it.ID] })
+	}
 	out := []Brief{}
 	for _, e := range all {
 		b := brief(e.st, e.it, today, nil)
 		b.More = more[e.it.ID]
+		if grouped {
+			area, _ := core.Place(e.st, e.it)
+			b.PlaceArea = core.AreaPath(e.st, area)
+			if b.Project != "" {
+				b.PlaceProject = b.Project
+			}
+		}
 		if q.Get("tab") == "waiting" {
 			b.Whom = core.Whom(e.st, e.it, a.user)
 			_, b.Signal = core.SignalKey(e.it.WaitingOn)
@@ -1132,7 +1167,7 @@ func (s *Server) engage(w http.ResponseWriter, r *http.Request, a actor) error {
 	slices.Sort(active.Time)
 	slices.Sort(active.Energy)
 	slices.SortFunc(areas, func(x, y Named) int { return strings.Compare(strings.ToLower(x.Title), strings.ToLower(y.Title)) })
-	return reply(w, map[string]any{"items": out, "contexts": contexts, "active": active, "unplaced": unplaced, "places": places, "areas": areas, "flags": s.flags(a.user)})
+	return reply(w, map[string]any{"items": out, "contexts": contexts, "active": active, "unplaced": unplaced, "places": places, "areas": areas, "flags": s.flags(a.user), "rest": rest})
 }
 
 // byWhom orders the Waiting for list by who is waited for: one group per

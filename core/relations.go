@@ -181,6 +181,27 @@ func hasArea(st *State, it *Item) bool {
 	return false
 }
 
+// Place says where an action or note sits in the tree, for a list that
+// groups by it: the area it belongs to (its own, or that of its project or
+// of a project above), and its home project. Either may be "".
+func Place(st *State, it *Item) (area, project string) {
+	project = it.Project
+	if area = it.Area; area != "" {
+		return area, project
+	}
+	for id, n := project, 0; id != "" && n < 50; n++ {
+		p := st.Item(id)
+		if p == nil {
+			break
+		}
+		if p.Area != "" {
+			return p.Area, project
+		}
+		id = p.Parent
+	}
+	return "", project
+}
+
 // UnderArea reports whether an action or note belongs to an area: it is in
 // it itself, or one of the projects it counts for is, or a project above
 // one of those. A project belongs to it if it or a project above it is in it.

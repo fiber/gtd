@@ -571,7 +571,11 @@ sent, and a run that finds nothing writes nothing.
 - A file that is gone is not deleted in gtd: its note is archived, says since when it
   follows nothing, and is yours to edit from then on.
 
-From a machine that is not the server (a laptop, a build job), use a token that may
+From a machine that is not the server (a laptop, a build job), use `gtdtool docs
+sync`: the same sync in the small program for other machines, with the same options
+(`gtdtool docs sync -source handbook -server https://example.org -token-file
+~/.gtd-docs-token ~/work/handbook/docs`). `gtd docs sync -server …` does the same
+if the server's program is what you have there. Either way use a token that may
 do this and nothing else. It cannot read or change anything of yours but the notes
 of your sources:
 

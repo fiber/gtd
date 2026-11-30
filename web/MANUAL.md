@@ -21,6 +21,7 @@ and buttons are the English ones; German is in Settings.
 | wait for a code change to merge | Set **Waiting for** to `gerrit:1234`. See *Signals and flags*. |
 | see what I finished lately | **Review › What got done**. See *Done*. |
 | let an AI agent work for me | A token for it, limited to an area. See *Agents*. |
+| have an agent's Markdown files as notes | `gtdtool docs sync`. See *Documents that live elsewhere*. |
 | keep something away from AI | **Restriction** on the item, project or area. See *What may leave*. |
 | find something again | **Search**. See *Search*. |
 | stop the wording hints | **Settings › Learning the method**. |
@@ -121,7 +122,11 @@ fields are set. All of it can be set later on the item's page.
 - **The questions**: where you are, how much time, how much energy, and optionally
   which **Area** (or **Without an area**, for what still needs a place). The answers are remembered on the device. Picking a place shows
   actions for that place plus those marked Anywhere.
-- At most seven actions are shown; **Show all** lifts that.
+- The list is grouped by where things belong: a heading per area, in the order of
+  your areas, and per project within it, so related actions stand together. What
+  has no area comes last.
+- The seven most pressing actions are shown (overdue and dated ones first, then the
+  oldest); the button under the list brings the rest.
 - Of each project only its first action is listed; "+2" says two more wait there.
 - Actions without a place vanish once you pick where you are. Engage counts them and
   offers **Give them a place**: one tap each for place, time and energy.
@@ -264,6 +269,38 @@ From the top of the Notes list:
 On a note's page: **Related notes** with a **Link** button each, **≈ Find similar**
 for a selected passage, and with an AI model **Propose a structure** (headings and
 lists; every sentence is checked to still be there).
+
+### Documents that live elsewhere
+
+Markdown files that have their home in a repository, such as what an agent writes
+under `docs/`, can be notes that follow their files. Each file becomes a note; it is
+found by search, can be linked and discussed, and changes when the file does. It is
+not edited in gtd: its page says where it comes from.
+
+The machine that has the files sends them, with `gtdtool docs sync` and a token of
+the type for documents (Settings › Tokens):
+
+```
+gtdtool docs sync -source nora-docs -area <area id> -server https://<server> -token-file ~/.gtd-docs-token ~/src/nora/docs
+```
+
+| Option | Meaning |
+|---|---|
+| `-source` | A name for this set of documents, one per repository. |
+| `-area`, `-project` | Where new notes are filed (the id from the address of the area or project). Without either they arrive unsorted. |
+| `-restrict` | Mark them `local` (local AI only), `no_ai` or `private`. Remembered for the source. |
+| `-server`, `-token-file` | The gtd server, and a file with the token (or `$GTD_TOKEN`). |
+| `-dry-run` | Say what would happen; write nothing. |
+
+- In a git work tree only what git tracks or would track is read, so `.gitignore`
+  holds. Only `*.md`, up to 1 MB each.
+- Links between the files become links between the notes; images they show are
+  attached.
+- A file that is gone is not deleted: its note is archived and yours to edit.
+- Run it again whenever the files change: from a git hook (`post-commit`,
+  `post-merge`), or as a line in the agent's instructions.
+- **Settings › Document sources** lists your sources and can remove one. Notes has
+  a filter by source.
 
 ## People
 
@@ -515,11 +552,13 @@ an SSH key registered for your user.
 | `gtd space dissolve [-dry-run] <space> <user>` | Dissolve a shared space. |
 | `gtd token add [-mcp [-local] \| -docs \| -signal] / list / rm` | Your own tokens. |
 | `gtd import obsidian [-dry-run] <vault>` | Bring in an Obsidian vault as unsorted notes. |
-| `gtd docs sync -source name <dir>` | Follow documents that live elsewhere. |
+| `gtd docs sync -source name <dir>` | Follow documents that live elsewhere, from the server itself (elsewhere: `gtdtool docs sync`). |
 | `gtd snapshot create / list / prune / verify`, `gtd restore <snapshot>` | Snapshots. |
 | `gtd export <dir>`, `gtd import -restore <dir>` | Everything as readable files, and back. |
 | `gtd reindex` | Build the similarity index again. |
 | `gtd agent …` | Work on actions handed over to a link. |
 | `gtd capture-mail` | Capture one mail message from standard input. |
 
-`gtdtool watch-gerrit` is described under *Signals and flags*.
+`gtdtool` is the small program for other machines, with a token only:
+`gtdtool watch-gerrit` (see *Signals and flags*) and `gtdtool docs sync` (see
+*Documents that live elsewhere*).

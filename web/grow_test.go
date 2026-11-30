@@ -94,3 +94,55 @@ func TestAboutProject(t *testing.T) {
 		}
 	}
 }
+
+// TestEngageByPlace: the next actions come grouped by area, in the order of
+// the tree, and by project within an area; what has no area is last. Only
+// the most pressing few are kept when a limit is given, and then grouped.
+func TestEngageByPlace(t *testing.T) {
+	s := newSite(t)
+	robin := s.login("robin")
+	mk := func(f map[string]any) string { return robin.create("robin", f) }
+	work := mk(map[string]any{"kind": "area", "title": "Work"})
+	net := mk(map[string]any{"kind": "area", "title": "Network", "parent": work})
+	home := mk(map[string]any{"kind": "area", "title": "Home"})
+	p := mk(map[string]any{"kind": "project", "title": "Fabric automated", "area": net})
+	q := mk(map[string]any{"kind": "project", "title": "Atlas reports", "area": net})
+	mk(map[string]any{"kind": "action", "title": "loose", "context": "anywhere"})
+	mk(map[string]any{"kind": "action", "title": "in home", "area": home})
+	mk(map[string]any{"kind": "action", "title": "fabric 1", "project": p})
+	mk(map[string]any{"kind": "action", "title": "in work", "area": work})
+	mk(map[string]any{"kind": "action", "title": "atlas 1", "project": q})
+	mk(map[string]any{"kind": "action", "title": "fabric 2", "project": p, "due": "2026-01-01"})
+	mk(map[string]any{"kind": "action", "title": "in network", "area": net})
+	type res struct {
+		Items []Brief
+		Rest  int
+	}
+	shape := func(r res) string {
+		var out []string
+		for _, b := range r.Items {
+			out = append(out, b.PlaceArea+"/"+b.ProjectTitle+": "+b.Title)
+		}
+		return strings.Join(out, " | ")
+	}
+	var r res
+	robin.ok("GET", "/api/v1/engage?all=1&group=1", nil, &r)
+	want := "Home/: in home | Work/: in work | Work › Network/: in network | Work › Network/Atlas reports: atlas 1 | " +
+		"Work › Network/Fabric automated: fabric 2 | Work › Network/Fabric automated: fabric 1 | /: loose"
+	if got := shape(r); got != want || r.Rest != 0 {
+		t.Errorf("all, by place:\n got  %s\n want %s (rest %d)", got, want, r.Rest)
+	}
+	// The three most pressing (the overdue one first, then the oldest), then
+	// put in their places.
+	r = res{}
+	robin.ok("GET", "/api/v1/engage?all=1&group=1&limit=3", nil, &r)
+	if got, want := shape(r), "Home/: in home | Work › Network/Fabric automated: fabric 2 | /: loose"; got != want || r.Rest != 4 {
+		t.Errorf("the top three:\n got  %s\n want %s (rest %d)", got, want, r.Rest)
+	}
+	// Without group it is the pressing order alone, as an assistant reads it.
+	r = res{}
+	robin.ok("GET", "/api/v1/engage?all=1", nil, &r)
+	if len(r.Items) != 7 || r.Items[0].Title != "fabric 2" || r.Items[0].PlaceArea != "" {
+		t.Errorf("ungrouped: first %q of %d", r.Items[0].Title, len(r.Items))
+	}
+}

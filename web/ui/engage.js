@@ -38,7 +38,7 @@ class Engage extends View {
   async reload() {
     const a = this.answers;
     const params = this.tab === 'place' ? { tab: 'place', keep: this.placed.join(',') }
-      : this.tab ? { tab: this.tab } : { context: a.context, time: a.time, energy: a.energy, area: a.area, all: this.every ? '1' : '' };
+      : this.tab ? { tab: this.tab } : { context: a.context, time: a.time, energy: a.energy, area: a.area, all: this.every ? '1' : '', group: '1', limit: this.all ? '' : 7 };
     this.data = await this.run(() => store.engage(params));
   }
 
@@ -144,6 +144,16 @@ class Engage extends View {
 
   // Waiting for: a heading where the next person begins. The server names
   // whom each entry waits for and keeps a person's entries together.
+  // The heading of a group of next actions: the area, and the project if
+  // they are in one. The server has put what belongs together together.
+  place(b, list, i) {
+    const key = (x) => (x.place_area || '') + '\u0000' + (x.place_project || '');
+    if (i > 0 && key(list[i - 1]) === key(b)) return nothing;
+    return html`<h2 class="whom place">
+      <span class="area">${b.place_area || t('done.no_area')}</span>
+      ${b.place_project ? html`<a class="project" href=${'p/' + b.place_project}>${b.project_title}</a>` : nothing}</h2>`;
+  }
+
   whom(b, list, i) {
     if (i && (list[i - 1].whom || '') === (b.whom || '')) return nothing;
     const n = list.filter((x) => (x.whom || '') === (b.whom || '')).length;
@@ -159,7 +169,7 @@ class Engage extends View {
     if (this.tab === 'place') return this.placing(d);
     const tabs = [['', 'engage.tab.next'], ['today', 'engage.tab.today'], ['waiting', 'engage.tab.waiting'], ['dates', 'engage.tab.dates']];
     const items = (d?.items || []).filter((b) => !this.hidden.includes(b.id));
-    const shown = this.all || this.tab ? items : items.slice(0, 7);
+    const shown = items; // the server cuts the next actions to the most pressing seven
     return html`
       <header class="bar"><h1>${t('nav.engage')}</h1><a class="button" href="people">${t('people.title')}</a></header>
       <div class="tabs">${tabs.map(([k, label]) => html`
@@ -180,10 +190,10 @@ class Engage extends View {
         <p class="notice flag"><span>⚑ <b>${f.count}</b> ${f.text || f.key} <small>${f.text ? f.key + ' · ' : ''}${t('flags.as_of', { time: fmtAgo(f.at) })}</small></span>
           ${f.url ? html`<a class="button" href=${f.url} target="_blank" rel="noopener">${t('flags.open')}</a>` : nothing}</p>`) : nothing}
       ${this.tab === 'today' ? html`<gtd-day></gtd-day>` : nothing}
-      ${!d ? nothing : shown.length ? shown.map((b, i) => html`${this.tab === 'waiting' ? this.whom(b, shown, i) : nothing}${row(b, { state: !!this.tab, noWhom: this.tab === 'waiting' && !b.signal, actions: this.tab && this.tab !== 'today' ? null : this.actions(b) })}`)
+      ${!d ? nothing : shown.length ? shown.map((b, i) => html`${this.tab === 'waiting' ? this.whom(b, shown, i) : this.tab === '' ? this.place(b, shown, i) : nothing}${row(b, { state: !!this.tab, noProject: this.tab === '', noWhom: this.tab === 'waiting' && !b.signal, actions: this.tab && this.tab !== 'today' ? null : this.actions(b) })}`)
         : html`<p class="empty">${t(this.tab === 'today' ? 'engage.empty_today' : this.tab ? 'engage.empty_tab' : 'engage.empty')}</p>`}
-      ${shown.length < items.length ? html`
-        <button class="show-more" @click=${() => { this.all = true; }}>${t('engage.more', { n: items.length - shown.length })}</button>` : nothing}
+      ${!this.tab && d?.rest ? html`
+        <button class="show-more" @click=${() => { this.all = true; this.reload(); }}>${t('engage.more', { n: d.rest })}</button>` : nothing}
       ${!this.tab && d && (this.every || items.some((b) => b.more)) ? html`
         <p class="hint">${t(this.every ? 'engage.every_on' : 'engage.every_off')}
           <button class="link" @click=${() => { this.every = !this.every; this.reload(); }}>${t(this.every ? 'engage.every_hide' : 'engage.every_show')}</button></p>` : nothing}`;

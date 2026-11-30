@@ -80,7 +80,8 @@ Read before writing any code, in this order:
 ```
 cmd/gtd/     main: serve (daemon) and CLI subcommands
 cmd/gtdtool/ helpers that run beside gtd on other machines, with a token only
-             (watch-gerrit). Stdlib only; imports no gtd package.
+             (watch-gerrit, docs sync). No storage: of gtd it imports only the
+             pure packages core and importer.
 core/        types, state machine, op application (Apply), dependency rules,
              permission checks, text merge wrapper. Pure.
 wizard/      Clarify / Engage / Review / Sweep step machines. Pure.
