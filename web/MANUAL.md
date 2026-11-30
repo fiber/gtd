@@ -152,7 +152,8 @@ Keys: `e` Engage, `j`/`k` move, `x` done, `f` full screen, `/` search, `n` new n
 
 Open any action to see and change everything about it.
 
-- The chips at the top say what it is, its state, and its project (a link to the
+- The chips at the top say what it is and its state. The line above the title says
+  where it belongs: its area (a link to the area) and its project (a link to the
   plan).
 - The buttons move it: Waiting, Someday, Done, Drop, Trash; **New note from this**.
 - **From the project** shows the project's own text and up to eight of its notes.

@@ -819,6 +819,11 @@ input.pin::placeholder { letter-spacing: normal; }
 
 /* Relations beside the tree: a project that moves with its foundation, shared actions, several areas */
 .chip.rests { background: color-mix(in srgb, var(--ok) 14%, transparent); color: color-mix(in srgb, var(--ok) 80%, var(--text)); }
+/* Where an item belongs, above its title: plain text, readable in any accent. */
+.item header .where { display: flex; flex-wrap: wrap; gap: 2px 8px; margin: 10px 0 -4px; font-size: 15px; font-weight: 600; }
+.item header .where a { color: var(--muted); text-decoration: none; }
+.item header .where a:hover { color: var(--text); text-decoration: underline; }
+.item header .where .sep { color: var(--muted); opacity: .6; }
 .chip.project.also, .chip.project.from { background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
 .chip.picked { display: inline-flex; align-items: center; gap: 2px; }
 .chip.picked a { color: inherit; text-decoration: none; }

@@ -73,8 +73,15 @@ class Note extends View {
     const id = it.kind === 'project' ? it.parent : it.project;
     const up = id && (it.options?.projects || []).find((x) => x.id === id);
     const title = up?.title || (it.kind === 'project' ? '' : it.project_title);
-    if (!title) return nothing;
-    return html`<a class="chip project" href=${'p/' + id} title=${t('item.open_project', { title })}>${title}</a>`;
+    // Where the item belongs, on a line of its own above the title: its
+    // area, then its project (for a project: the one it is part of).
+    const area = it.kind !== 'area' && it.area && it.area_title;
+    if (!title && !area) return nothing;
+    return html`<div class="where">
+      ${area ? html`<a href=${'i/' + it.area}>${it.area_title}</a>` : nothing}
+      ${area && title ? html`<span class="sep">›</span>` : nothing}
+      ${title ? html`<a href=${'p/' + id} title=${t('item.open_project', { title })}>${title}</a>` : nothing}
+    </div>`;
   }
 
   // Where Back goes when the page was opened directly.
@@ -879,7 +886,6 @@ class Note extends View {
               ? html`<span class="chip state s-waiting">${t('item.waiting_for', { name: it.waiting_on })}</span>` : it.state === 'waiting' && it.waiting_on
               ? html`<a class="chip state s-waiting" href=${'people/' + encodeURIComponent(it.waiting_on)} title=${t('people.open', { name: it.waiting_on })}>${t('item.waiting_for', { name: it.waiting_on })}</a>` : stateChip(it.state)}
             <span class="chip">${it.space_name}</span>
-            ${this.upLink()}
             ${it.confidential ? html`<span class="chip confidential">${t('note.confidential')}</span>` : nothing}
             ${it.restriction.tier ? html`<span class="chip tier t-${it.restriction.tier}" title=${it.restriction.reason || ''}>${it.restriction.label}</span>` : nothing}
             ${it.pin ? html`<button class="link" @click=${() => this.lock()}>${t('note.lock_now')}</button>` : nothing}
@@ -887,6 +893,7 @@ class Note extends View {
             ${it.deferred ? html`<span class="chip deferred">${t('item.deferred', { date: it.defer_until })}</span>` : nothing}
             ${it.rollup && it.state === 'active' && !it.rollup.alive ? rests(it.rollup) : nothing}
           </span>
+          ${this.upLink()}
           <input class="title" type="text" .value=${it.title} aria-label=${t('field.title')} ?readonly=${!!it.tracked && !it.tracked.gone}
             @change=${(e) => e.target.value.trim() && this.set('title', e.target.value.trim())}>
           <div class="buttons">
