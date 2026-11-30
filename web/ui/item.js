@@ -5,7 +5,7 @@
 // ![[name.png]]) and maps them back to tokens on save.
 import { store } from './store.js';
 import { t, fmtTime, fmtDate, fmtAgo } from './i18n.js';
-import { View, html, nothing, stateChip, chips, dateField, select, go, back, toast, icon, rests, veiled, shown, row } from './widgets.js';
+import { View, html, nothing, stateChip, chips, dateField, select, go, back, toast, icon, rests, veiled, shown, row, who } from './widgets.js';
 import { whenOf } from './appoint.js';
 import { contactCard } from './contacts.js';
 
@@ -539,7 +539,7 @@ class Note extends View {
   comment(c) {
     return html`
       <div class="comment">
-        <div class="comment-head"><b>${c.from || c.author_name}</b> <span>${fmtTime(c.ts)}</span>
+        <div class="comment-head"><b>${who(c.from) || c.author_name}</b> <span>${fmtTime(c.ts)}</span>
           ${c.outcome ? html`<span class="chip unblocked">${t('link.outcome.' + c.outcome)}</span>` : nothing}
           ${c.status ? html`<span class="chip agent-status" data-status=${c.status}>${t('agents.status.' + c.status)}</span>` : nothing}
           ${c.deleted ? nothing : html`<button class="link" @click=${() => this.makeAction(c)}>${t('thread.make_action')}</button>`}</div>
@@ -920,12 +920,12 @@ class Note extends View {
           </form>` : nothing}
         ${it.hand_back ? html`
           <form class="notice handback" @submit=${(e) => this.handBackLink(e)}>
-            <span>${t('item.delegated_to_you', { name: it.from_link })} ${t('item.handover_thread')}</span>
+            <span>${t('item.delegated_to_you', { name: who(it.from_link) })} ${t('item.handover_thread')}</span>
             <input type="text" name="why" required placeholder=${t('item.handback_why')}>
             <button type="submit">${t('item.handback')}</button>
           </form>` : nothing}
-        ${it.from_link && !it.hand_back ? html`<p class="notice">${t('item.delegated_to_you', { name: it.from_link })}</p>` : nothing}
-        ${it.handed_to ? html`<p class="notice">${t('item.delegated_by_you', { name: it.handed_to })} ${t('item.handover_thread')}</p>` : nothing}
+        ${it.from_link && !it.hand_back ? html`<p class="notice">${t('item.delegated_to_you', { name: who(it.from_link) })}</p>` : nothing}
+        ${it.handed_to ? html`<p class="notice">${t('item.delegated_by_you', { name: who(it.handed_to) })} ${t('item.handover_thread')}</p>` : nothing}
         ${it.delegated_by === store.me.user.id && it.owner !== store.me.user.id ? html`
           <p class="notice">${t('item.delegated_by_you', { name: it.owner })}</p>` : nothing}
         ${editable ? this.coach(it) : nothing}

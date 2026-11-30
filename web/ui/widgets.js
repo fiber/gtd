@@ -143,6 +143,14 @@ export function fileChips(files, remove) {
       <button type="button" class="x" aria-label=${t('action.remove')} @click=${() => remove(i)}>×</button></span>`);
 }
 
+// who shows the other end of a hand-over by name: another user of this
+// server is stored as "@id" and shown as they are called; a linked server
+// keeps its name.
+export function who(name) {
+  if (!name || !name.startsWith('@')) return name;
+  return store.me?.names?.[name.slice(1)] || name.slice(1);
+}
+
 // The logo, in the server's own colours if it has any (config.yaml).
 export function logo(size) {
   const look = store.me?.look || {};
@@ -196,7 +204,7 @@ export function meta(b, opts = {}) {
     ${opts.area ? (b.more_area_list || []).map((a) => html`<span class="chip">${a.title}</span>`) : nothing}
     ${b.context ? html`<span class="chip context">${contextLabel(b.context)}</span>` : nothing}
     ${b.owner && b.owner !== store.me.user.id ? html`<span class="chip owner">${b.owner}</span>` : nothing}
-    ${b.from_link ? html`<span class="chip owner">${t('item.from_link', { name: b.from_link })}</span>` : nothing}
+    ${b.from_link ? html`<span class="chip owner">${t('item.from_link', { name: who(b.from_link) })}</span>` : nothing}
     ${b.confidential ? html`<span class="chip confidential">${t('note.confidential')}</span>` : nothing}
     ${b.waiting_on && !opts.noWhom ? html`<span class="chip waiting">${t('item.waiting_on', { name: b.waiting_on })}</span>` : nothing}
     ${b.due ? html`<span class="chip due">${t('item.due', { date: fmtDate(b.due) })}</span>` : nothing}

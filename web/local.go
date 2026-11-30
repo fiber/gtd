@@ -41,6 +41,18 @@ func (s *Server) colleague(me, name string) *core.User {
 	return found
 }
 
+// names are the other users of this server by ID, as they are called: for
+// showing "@eric" as "Eric".
+func (s *Server) names(me string) map[string]string {
+	out := map[string]string{}
+	s.st.EachUser(func(u *core.User) {
+		if u.ID != me && !u.Service {
+			out[u.ID] = cmpOr(u.Name, u.ID)
+		}
+	})
+	return out
+}
+
 // colleagues are the names offered when giving something away.
 func (s *Server) colleagues(me string) []string {
 	out := []string{}
@@ -66,7 +78,7 @@ func (s *Server) giveTo(user string, it *core.Item, st *core.State, apply func(.
 	if !s.canHandOver(user, it) {
 		return fmt.Errorf("%w: item %s (%s, %s) cannot be given to %s: it takes an open action of yours that was not itself given to you", core.ErrInvalid, it.ID, it.Kind, it.State, to.ID)
 	}
-	if was := s.handed(user)[it.ID]; was != "" {
+	if was := s.handedNow(user, it); was != "" {
 		return fmt.Errorf("%w: item %s was handed to %q already", core.ErrConflict, it.ID, was)
 	}
 	// The gate, before anything changes: what may not be shared stays.

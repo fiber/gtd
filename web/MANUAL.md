@@ -336,6 +336,16 @@ know them" on their page.
 - **A linked server** (someone who runs their own gtd, or an agent's runner) shows
   as **Hand over to …**; it works like the first case across servers.
 
+The same from the **Waiting for** field: write `@` and their user ID or name
+(`@jo`, `@Jo Example`) and the action is given to that account. A name without
+`@` stays a name and sends nobody anything; an `@` that names no account is
+refused.
+
+To **take it back**, empty the Waiting for field (or move the action to Next or
+Someday). It is yours again, the page no longer says it was given away, and the
+other's thread says once that it no longer waits for them; what they do with their
+copy is theirs. You can then give it to someone else.
+
 Something given to you says so at the top of its page, with **Hand back** and a
 field for the reason.
 

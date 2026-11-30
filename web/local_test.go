@@ -119,3 +119,91 @@ func TestGiveToUser(t *testing.T) {
 		t.Errorf("a name: %+v", out)
 	}
 }
+
+// TestTakenBack: a hand-over holds while the action waits. When its owner
+// makes it their own again (clears whom it waits for), the hand-over is
+// over: the page no longer says it was given away, the other is told once,
+// and it can be given again.
+func TestTakenBack(t *testing.T) {
+	s := newSite(t)
+	robin, jo := s.login("robin"), s.login("jo")
+	get := func(c *client, id string) ItemView {
+		var iv ItemView
+		c.ok("GET", "/api/v1/items/"+id, nil, &iv)
+		return iv
+	}
+	a := robin.create("robin", map[string]any{"kind": "action", "title": "Something for Jo"})
+	robin.ok("POST", "/api/v1/items/"+a+"/delegate", map[string]string{"to": "Jo"}, nil)
+	if iv := get(robin, a); iv.State != core.StWaiting || iv.WaitingOn != "Jo" || iv.HandedTo != "@jo" {
+		t.Fatalf("given: %s waiting_on=%q handed_to=%q", iv.State, iv.WaitingOn, iv.HandedTo)
+	}
+	var in struct{ Captures []Brief }
+	jo.ok("GET", "/api/v1/inbox", nil, &in)
+	cp := in.Captures[0].ID
+	// Robin clears whom it waits for: it is a next action again, and theirs.
+	iv := get(robin, a)
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "patch", "item": a, "base_rev": iv.Rev,
+		"changes": []map[string]any{{"field": "waiting_on", "old": "Jo"}}}}}, nil)
+	if iv := get(robin, a); iv.State != core.StNext || iv.WaitingOn != "" || iv.HandedTo != "" {
+		t.Errorf("taken back: %s waiting_on=%q handed_to=%q", iv.State, iv.WaitingOn, iv.HandedTo)
+	}
+	var thread []struct{ From, Body string }
+	jo.ok("GET", "/api/v1/items/"+cp+"/comments", nil, &thread)
+	if len(thread) != 1 || thread[0].From != "@robin" || !strings.Contains(thread[0].Body, "taken back") {
+		t.Errorf("jo's copy is told: %+v", thread)
+	}
+	// What robin writes now no longer goes to jo, and it can be given again.
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "comment", "item": a, "payload": map[string]any{"body": "a private remark"}}}}, nil)
+	jo.ok("GET", "/api/v1/items/"+cp+"/comments", nil, &thread)
+	if len(thread) != 1 {
+		t.Errorf("a remark after taking it back reached jo: %+v", thread)
+	}
+	var out map[string]string
+	robin.ok("POST", "/api/v1/items/"+a+"/delegate", map[string]string{"to": "dana"}, &out)
+	if iv := get(robin, a); out["given_to"] != "Dana" || iv.HandedTo != "@dana" || iv.State != core.StWaiting {
+		t.Errorf("given again: %v, %s handed_to=%q", out, iv.State, iv.HandedTo)
+	}
+	// /me says what the others are called, for showing "@dana" by name.
+	var me struct{ Names map[string]string }
+	robin.ok("GET", "/api/v1/me", nil, &me)
+	if me.Names["dana"] != "Dana" || me.Names["robin"] != "" {
+		t.Errorf("names: %v", me.Names)
+	}
+}
+
+// TestGiveByWaitingFor: "@jo" in an action's Waiting for gives it to Jo as
+// the Delegate button does; "Jo" alone stays a name; "@nobody" is refused.
+func TestGiveByWaitingFor(t *testing.T) {
+	s := newSite(t)
+	robin, jo := s.login("robin"), s.login("jo")
+	wait := func(id, to string) (int, string) {
+		var iv ItemView
+		robin.ok("GET", "/api/v1/items/"+id, nil, &iv)
+		ch := map[string]any{"field": "waiting_on", "new": to}
+		if iv.WaitingOn != "" {
+			ch["old"] = iv.WaitingOn
+		}
+		return robin.do("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "patch", "item": id, "base_rev": iv.Rev, "changes": []map[string]any{ch}}}}, nil)
+	}
+	inbox := func() int {
+		var in struct{ Captures []Brief }
+		jo.ok("GET", "/api/v1/inbox", nil, &in)
+		return len(in.Captures)
+	}
+	a := robin.create("robin", map[string]any{"kind": "action", "state": "next", "title": "Ask about the rooms"})
+	if code, body := wait(a, "Jo"); code != 200 || inbox() != 0 {
+		t.Fatalf("a plain name: %d %s, jo's inbox %d", code, body, inbox())
+	}
+	if code, body := wait(a, "@jo"); code != 200 || inbox() != 1 {
+		t.Fatalf("@jo: %d %s, jo's inbox %d", code, body, inbox())
+	}
+	var iv ItemView
+	robin.ok("GET", "/api/v1/items/"+a, nil, &iv)
+	if iv.State != core.StWaiting || iv.WaitingOn != "Jo" || iv.HandedTo != "@jo" {
+		t.Errorf("after @jo: %s waiting_on=%q handed_to=%q", iv.State, iv.WaitingOn, iv.HandedTo)
+	}
+	b := robin.create("robin", map[string]any{"kind": "action", "state": "next", "title": "Another"})
+	if code, body := wait(b, "@nobody"); code != 404 || !strings.Contains(body, "nothing was given") {
+		t.Errorf("@nobody: %d %s", code, body)
+	}
+}

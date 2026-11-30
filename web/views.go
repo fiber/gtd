@@ -487,7 +487,7 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 			iv.Options.People = append(slices.Clone(iv.Options.People), l.Name)
 		}
 	}
-	if iv.HandedTo = s.handed(v.User())[it.ID]; iv.HandedTo == "" && s.canHandOver(v.User(), it) {
+	if iv.HandedTo = s.handedNow(v.User(), it); iv.HandedTo == "" && s.canHandOver(v.User(), it) {
 		iv.HandTo = linkNames(s.userLinks(v.User()))
 	}
 	rel := s.Embed.SimilarTo(v, it, 12, func(x *core.Item) bool { return x.Kind != core.KindCapture })

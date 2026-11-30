@@ -79,6 +79,34 @@ func (s *Server) handed(user string) map[string]string {
 	return m
 }
 
+// handedNow says whom an item is handed to as things stand. A hand-over holds
+// while the action waits (or is finished): if its owner has made it their
+// own next action again, or parked it, they have taken it back, and the
+// record no longer counts.
+func (s *Server) handedNow(user string, it *core.Item) string {
+	to := s.handed(user)[it.ID]
+	if to != "" && (it.State == core.StNext || it.State == core.StSomeday) {
+		return ""
+	}
+	return to
+}
+
+// takenBack ends a hand-over the owner has gone back on: the record goes,
+// and the other copy is told once, in its thread. That copy stays its
+// owner's to do with as they like.
+func (s *Server) takenBack(user string, it *core.Item, opID string) {
+	s.linkMu.Lock()
+	m := s.handed(user)
+	to := m[it.ID]
+	delete(m, it.ID)
+	err := s.st.PutUserState(user, "handed", m)
+	s.linkMu.Unlock()
+	if to == "" || err != nil {
+		return
+	}
+	s.queueNote(user, to, linkNote{ID: "b-" + opID, Origin: it.ID, To: noteToCopy, Kind: noteComment, Text: "← taken back: it no longer waits for you there."})
+}
+
 // outNotes are the user's notes that still wait, without the ones that waited
 // too long.
 func (s *Server) outNotes(user string) []linkNote {
@@ -143,6 +171,11 @@ func (s *Server) onOps(_ string, ops []core.Op, items map[string]*core.Item) {
 			continue
 		}
 		link, origin := fromLink(it)
+		// The owner made a handed-over action their own again (cleared whom
+		// it waits for, or moved it): the hand-over is over.
+		if op.Type != core.OpComment && link == "" && (it.State == core.StNext || it.State == core.StSomeday) && s.handed(op.Actor)[it.ID] != "" {
+			s.takenBack(op.Actor, it, op.ID)
+		}
 		if op.Type == core.OpComment {
 			var c core.Comment
 			if json.Unmarshal(op.Payload, &c) != nil || strings.TrimSpace(c.Body) == "" {
@@ -152,7 +185,7 @@ func (s *Server) onOps(_ string, ops []core.Op, items map[string]*core.Item) {
 			if link != "" && op.Actor == it.Source.By {
 				n.Origin, n.To = origin, noteToOrigin
 				s.queueNote(op.Actor, link, n)
-			} else if to := s.handed(op.Actor)[it.ID]; to != "" && link == "" {
+			} else if to := s.handedNow(op.Actor, it); to != "" && link == "" {
 				n.Origin, n.To = it.ID, noteToCopy
 				s.queueNote(op.Actor, to, n)
 			}
@@ -229,7 +262,7 @@ func (s *Server) handOver(w http.ResponseWriter, r *http.Request, a actor) error
 	if !slices.ContainsFunc(s.userLinks(a.user), func(l Link) bool { return l.Name == in.Link }) {
 		return fmt.Errorf("%w: linked server %q", core.ErrNotFound, in.Link)
 	}
-	if to := s.handed(a.user)[it.ID]; to != "" {
+	if to := s.handedNow(a.user, it); to != "" {
 		return fmt.Errorf("%w: item %s was handed to %q already", core.ErrConflict, it.ID, to)
 	}
 	if !s.canHandOver(a.user, it) {
@@ -521,6 +554,56 @@ func mustJSON(v any) json.RawMessage {
 	return b
 }
 
+// waitingSet is whom an op makes its item wait for, if it says so.
+func waitingSet(op core.Op) (to string) {
+	switch op.Type {
+	case core.OpCreate:
+		var it core.Item
+		if json.Unmarshal(op.Payload, &it) == nil {
+			to = it.WaitingOn
+		}
+	case core.OpPatch:
+		for _, c := range op.Changes {
+			if c.Field == "waiting_on" {
+				json.Unmarshal(c.New, &to)
+			}
+		}
+	}
+	return to
+}
+
+// giveByAt is what makes "Waiting for: @eric" enough to give an action to
+// another user of this server: the "@" says that the account is meant, by
+// its ID or its name, and the action is given as by "Delegate…". A name
+// without "@" stays a name and sends nobody anything. An "@" that names no
+// account is refused, so that nobody believes something was sent.
+func (s *Server) giveByAt(v *store.View, user string, logged []core.Op) error {
+	for _, op := range logged {
+		to := strings.TrimSpace(waitingSet(op))
+		if !strings.HasPrefix(to, localMark) || op.Actor != user {
+			continue
+		}
+		it, err := v.Find(op.Item)
+		if err != nil || strings.TrimSpace(it.WaitingOn) != to {
+			continue
+		}
+		u := s.colleague(user, to)
+		if u == nil {
+			return fmt.Errorf("%w: item %s waits for %q now, but no user of this server is called that: nothing was given to anyone", core.ErrNotFound, it.ID, to)
+		}
+		st, err := v.State(it.Space)
+		if err != nil {
+			return err
+		}
+		space := it.Space
+		apply := func(ops ...core.Op) error { _, err := v.Apply(space, ops...); return err }
+		if err := s.giveTo(user, it, st, apply, u); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // handToAgents is what makes "Waiting for: <an agent>" enough to give an
 // action to that agent: when the user sets an action's waiting-for to the
 // name of one of their links that an agent's runner collects from, the
@@ -528,6 +611,9 @@ func mustJSON(v any) json.RawMessage {
 // lower case do not matter. A link to a person's server is never handed to
 // this way: writing a colleague's name must not send them anything.
 func (s *Server) handToAgents(v *store.View, user string, logged []core.Op) error {
+	if err := s.giveByAt(v, user, logged); err != nil {
+		return err
+	}
 	var agents []Link
 	for _, l := range s.userLinks(user) {
 		if l.Agent {
