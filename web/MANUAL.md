@@ -478,6 +478,24 @@ Type a word you remember or what it was about. Items that contain your words com
 first; those that say the same differently follow, marked "close in meaning". Each
 hit shows the passage that matched, and opening it lands there.
 
+Reading the list:
+
+- **The line under the filters** says how the hits were found: how many contain
+  your words, and how many more are only close in meaning. Without an embedding
+  model the search is by exact words only, and says so.
+- **Everything / Notes / Actions / Projects** carry the number that contain the
+  words; tap one to see only that kind.
+- With Everything chosen the list is in **groups**: projects, then actions, then
+  inbox items and the rest, then notes; within a group the best match is first (a
+  title that is, or contains, what you typed; then the text; newer before older).
+- **Each hit** says where the words are (**in the title**, **in the text**) or
+  **≈ close in meaning** with a percentage: how near it is to what you typed, where
+  100% would be the same text. Below about 50% it is a loose echo.
+- **How old**: a note says when it was written and, if it changed later, when; an
+  action or project says when it last changed. **Newest first** puts the list in
+  one run by the date written.
+- **≈ Similar** on a hit lists what is close to that item in meaning.
+
 Similarity needs an embedding model on the server; Settings shows whether the index
 is ready, building or offline. It only ever compares within what you can see.
 

@@ -606,7 +606,7 @@ button.back:hover { color: var(--text); }
 
 /* Engage: the note about actions without a place, and the pass that gives them one */
 .notice.unplaced { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
-.row.placing { flex-direction: column; align-items: stretch; gap: 8px; }
+.row.placing { flex-direction: column; align-items: stretch; gap: 8px; cursor: pointer; }
 .row.placing .questions { border: 0; padding: 0; margin: 0; background: none; }
 .row-actions .chip.more { align-self: center; }
 p.hint { color: var(--muted); font-size: .86rem; margin: 10px 2px; }
@@ -915,9 +915,15 @@ svg.map text.off { opacity: .15; }
 .search-filters button.chip.pick:not(.on) { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); }
 .search-filters select { width: auto; min-height: 30px; }
 .hit .row-main { min-width: 0; }
+.search-options.found { color: var(--text); font-weight: 600; }
+.hits h2.hit-group { margin: 18px 4px 6px; font-size: .95rem; }
+.hits h2.hit-group:first-child { margin-top: 4px; }
+.hits h2.hit-group .n { color: var(--faint); font-weight: 500; margin-left: 4px; }
+.hit .chip.how { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--muted); }
+.hit .chip.how.meaning { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
 .hit .snippet { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); font-size: .9rem; line-height: 1.4; margin: 1px 0 4px; white-space: normal; overflow-wrap: anywhere; }
 .snippet mark, .passage mark { background: var(--accent-soft); color: var(--text); font-weight: 700; padding: 0 2px; border-radius: 3px; }
-.hit .meta .when { color: var(--faint); font-size: .74rem; margin-left: 4px; }
+.hit .meta .when { color: var(--muted); font-size: .74rem; margin-left: 4px; }
 .hit .chip.kind { --c: var(--muted); }
 .hit .row-actions { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
 .search-options.looking { font-style: italic; }

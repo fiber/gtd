@@ -105,6 +105,35 @@ func TestBlendedSearch(t *testing.T) {
 			t.Errorf("where %q lives: %+v", h.Title, h)
 		}
 	}
+	// How each was found, how many of each kind have the word, and, when the
+	// page asks for groups, what one does before what one wrote down.
+	if h := byID(res.Hits, heater); h.Match != "title" || byID(res.Hits, logbook).Match != "text" {
+		t.Errorf("where the word is: %q in the title, the logbook %q", h.Match, byID(res.Hits, logbook).Match)
+	}
+	if res.ByWords != len(res.Hits) || res.ByMeaning != 0 || res.Grouped || res.Counts["note"]+res.Counts["action"]+res.Counts["project"] != res.ByWords || res.Counts["action"] != 1 {
+		t.Errorf("counts: %d by words, %d by meaning, %v", res.ByWords, res.ByMeaning, res.Counts)
+	}
+	var grouped, newest, onlyNotes SearchResult
+	robin.ok("GET", "/api/v1/search?q=heater&group=1", nil, &grouped)
+	rank := map[string]int{"project": 0, "action": 1, "note": 3}
+	for i := 1; i < len(grouped.Hits); i++ {
+		if rank[grouped.Hits[i-1].Kind] > rank[grouped.Hits[i].Kind] {
+			t.Errorf("grouped: %s", titles(grouped.Hits))
+		}
+	}
+	if !grouped.Grouped || grouped.Hits[0].Kind == "note" {
+		t.Errorf("grouped: %v, first a %s", grouped.Grouped, grouped.Hits[0].Kind)
+	}
+	robin.ok("GET", "/api/v1/search?q=heater&group=1&sort=new", nil, &newest)
+	for i := 1; i < len(newest.Hits); i++ {
+		if newest.Hits[i-1].Created.Before(newest.Hits[i].Created) {
+			t.Errorf("newest first: %s", titles(newest.Hits))
+		}
+	}
+	robin.ok("GET", "/api/v1/search?q=heater&group=1&kind=note", nil, &onlyNotes)
+	if onlyNotes.Grouped || newest.Grouped || onlyNotes.Counts["action"] != 1 || len(onlyNotes.Hits) != onlyNotes.Counts["note"] {
+		t.Errorf("one kind: grouped %v, counts %v, %d hits", onlyNotes.Grouped, onlyNotes.Counts, len(onlyNotes.Hits))
+	}
 	// Filters.
 	for query, want := range map[string]string{
 		"q=heater&kind=action":  "Book the crane for the heater inspection",

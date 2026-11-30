@@ -48,6 +48,9 @@ type Hit struct {
 	Updated time.Time `json:"updated"`
 	// Similar marks a hit found by meaning only, not by the words typed.
 	Similar bool `json:"similar,omitempty"`
+	// Match says where the words typed are: "title" or "text". Empty for a
+	// hit by meaning only.
+	Match string `json:"match,omitempty"`
 	// Veil: not for other eyes; the Privacy switch shows a placeholder.
 	Veil  bool    `json:"veil,omitempty"`
 	Score float32 `json:"score,omitempty"`
@@ -78,6 +81,16 @@ type SearchResult struct {
 	Hits     []Hit  `json:"hits"`
 	Total    int    `json:"total"` // hits before the list was cut to searchMax
 	Semantic string `json:"semantic"`
+	// ByWords and ByMeaning say how the hits were found: how many have the
+	// words typed, and how many more are only close in meaning. Counts are
+	// those that have the words, by kind, whatever kind is being shown: for
+	// the numbers on the kind filter.
+	ByWords   int            `json:"by_words"`
+	ByMeaning int            `json:"by_meaning"`
+	Counts    map[string]int `json:"counts"`
+	// Grouped: the list is in groups by kind (projects, actions, the rest,
+	// notes), each best first. Not with one kind chosen or by date.
+	Grouped bool `json:"grouped,omitempty"`
 	// Open are the notes that have the words and are not put away yet, for
 	// "Archive all" (at most searchArchiveMax).
 	Open []noteRef `json:"open"`
@@ -152,6 +165,8 @@ func (s *Server) hitOf(st *core.State, it *core.Item) Hit {
 //	kind      note | action | project
 //	space     one space
 //	source    notes of one document source
+//	sort      "new": newest written first, in one list
+//	group     "1": in groups by kind (the page asks for it; an assistant gets one list, best first)
 func (s *Server) search(w http.ResponseWriter, r *http.Request, a actor) error {
 	v, err := s.st.View(a.user)
 	if err != nil {
@@ -163,17 +178,20 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, a actor) error {
 		return fmt.Errorf("%w: a search has up to 500 characters", core.ErrInvalid)
 	}
 	words := strings.Fields(strings.ToLower(q))
-	keep := func(it *core.Item) bool {
+	// anyKind: what the filters leave, whatever its kind (for the counts).
+	anyKind := func(it *core.Item) bool {
 		switch {
 		case p.Get("archived") == "0" && it.State == core.StArchived,
-			p.Get("kind") != "" && it.Kind != p.Get("kind"),
 			p.Get("space") != "" && it.Space != p.Get("space"),
 			p.Get("source") != "" && (it.Tracked == nil || it.Tracked.Source != p.Get("source")):
 			return false
 		}
 		return true
 	}
-	res := SearchResult{Hits: []Hit{}, Open: []noteRef{}, Sources: s.noteSources(v), Semantic: "pending"}
+	keep := func(it *core.Item) bool {
+		return anyKind(it) && (p.Get("kind") == "" || it.Kind == p.Get("kind"))
+	}
+	res := SearchResult{Hits: []Hit{}, Open: []noteRef{}, Sources: s.noteSources(v), Semantic: "pending", Counts: map[string]int{}}
 	// Someone who has unlocked their confidential notes searches in their
 	// text too; everyone and everything else finds them by title only.
 	open := s.notesOpen(r)
@@ -181,6 +199,7 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, a actor) error {
 
 	items := map[string]*core.Item{}
 	passage := map[string]int{}
+	class := map[string]int{} // how well each hit by words matches (find.WordClass)
 	var byWords []find.Word
 	var byMeaning []find.Meaning
 	if id := p.Get("similar"); id != "" {
@@ -201,9 +220,11 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, a actor) error {
 		}
 	} else {
 		found := v.Grep(q, open)
-		class := map[string]int{}
 		var kept []*core.Item
 		for _, m := range found {
+			if anyKind(m.Item) {
+				res.Counts[m.Kind]++
+			}
 			if !keep(m.Item) {
 				continue
 			}
@@ -248,25 +269,57 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, a actor) error {
 		res.People, res.Events = []PersonHit{}, []dayEvent{}
 	}
 	ranked := find.Blend(byWords, byMeaning)
-	res.Total = len(ranked)
 	state := stateCache(v)
+	// Every hit's item, before the list is ordered and cut: a hit by
+	// meaning is read through the view.
+	ranked = slices.DeleteFunc(ranked, func(x find.Ranked) bool {
+		if items[x.ID] == nil {
+			it, err := v.Find(x.ID)
+			if err != nil || state(it.Space) == nil {
+				return true
+			}
+			items[x.ID] = it
+		}
+		if x.ByMeaning {
+			res.ByMeaning++
+		} else {
+			res.ByWords++
+		}
+		return false
+	})
+	switch {
+	case p.Get("sort") == "new":
+		sort.SliceStable(ranked, func(i, j int) bool { return items[ranked[i].ID].Created.After(items[ranked[j].ID].Created) })
+	case p.Get("group") == "1" && p.Get("kind") == "" && p.Get("similar") == "":
+		// What one does comes before what one has written down: with
+		// thousands of notes, the few actions and projects must not drown.
+		group := func(x find.Ranked) int {
+			switch items[x.ID].Kind {
+			case core.KindProject:
+				return 0
+			case core.KindAction:
+				return 1
+			case core.KindNote:
+				return 3
+			}
+			return 2
+		}
+		sort.SliceStable(ranked, func(i, j int) bool { return group(ranked[i]) < group(ranked[j]) })
+		res.Grouped = true
+	}
+	res.Total = len(ranked)
 	for _, x := range ranked[:min(len(ranked), searchMax)] {
 		it := items[x.ID]
-		if it == nil { // a hit by meaning: read it through the view
-			if it, err = v.Find(x.ID); err != nil {
-				continue
-			}
-		}
 		st := state(it.Space)
-		if st == nil {
-			continue
-		}
 		h := s.hitOf(st, it)
 		if x.ByMeaning {
 			h.Similar = true
 			h.Snippet, h.At = s.passageSnippet(st, it, passage[it.ID], words)
 		} else {
 			h.Snippet, h.At = wordSnippet(st, it, words)
+			if h.Match = "text"; class[it.ID] <= find.TitleWords {
+				h.Match = "title"
+			}
 		}
 		if x.MeaningRank > 0 {
 			h.Score = byMeaning[x.MeaningRank-1].Score

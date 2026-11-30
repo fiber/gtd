@@ -84,14 +84,14 @@ const KINDS = [{ value: '', label: 'search.kind.all' }, { value: 'note', label: 
 class Search extends View {
   // Back from a hit finds the list as it was: what was typed, the filters,
   // the hits and (the app's job) where it was scrolled to.
-  static keep = ['q', 'kind', 'space', 'source', 'similar', 'res'];
+  static keep = ['q', 'kind', 'space', 'source', 'similar', 'sort', 'res'];
   static properties = {
-    res: { state: true }, hide: { state: true }, kind: { state: true }, space: { state: true }, source: { state: true }, similar: { state: true },
+    res: { state: true }, hide: { state: true }, kind: { state: true }, space: { state: true }, source: { state: true }, similar: { state: true }, sort: { state: true },
     looking: { state: true }, asking: { state: true }, editing: { state: true },
   };
   constructor() {
     super();
-    this.q = this.kind = this.space = this.source = this.similar = '';
+    this.q = this.kind = this.space = this.source = this.similar = this.sort = '';
     this._n = 0;
     // Whether archived notes are left out: kept on this device. What was
     // typed last is kept for this tab.
@@ -120,7 +120,7 @@ class Search extends View {
     this.looking = false;
     if (!this.q && !this.similar) { this.res = null; return; }
     this._wait = setTimeout(async () => {
-      const opts = { archived: this.hide ? '0' : '', kind: this.kind, space: this.space, source: this.source };
+      const opts = { archived: this.hide ? '0' : '', kind: this.kind, space: this.space, source: this.source, sort: this.sort, group: '1' };
       if (this.similar) {
         const res = await this.run(() => store.search('', { ...opts, similar: this.similar }));
         if (res && n === this._n) this.res = res;
@@ -214,8 +214,11 @@ class Search extends View {
           <span class="meta">
             <span class="chip kind">${t('kind.' + h.kind)}</span>${meta(h, { state: true, area: true })}
             ${several ? html`<span class="chip">${h.space_name}</span>` : nothing}
-            ${h.similar ? html`<span class="chip link" title=${Math.round(h.score * 100) + '%'}>≈ ${t('search.by_meaning')}</span>` : nothing}
-            <span class="when">${h.kind === 'note' ? t('search.written', { date: fmtDay(h.created) }) : fmtAgo(h.updated)}</span>
+            ${h.similar ? html`<span class="chip how meaning" title=${t('search.score_hint')}>≈ ${t('search.by_meaning')} ${Math.round(h.score * 100)}%</span>`
+              : h.match === 'title' ? html`<span class="chip how">${t('search.in_title')}</span>`
+              : h.match === 'text' ? html`<span class="chip how">${t('search.in_text')}</span>` : nothing}
+            <span class="when">${h.kind === 'note' ? t('search.written', { date: fmtDay(h.created) }) : fmtAgo(h.updated)}${
+              h.kind === 'note' && new Date(h.updated) - new Date(h.created) > 864e5 ? ' · ' + t('search.changed', { date: fmtDay(h.updated) }) : ''}</span>
           </span>
         </a>
         <span class="row-actions">
@@ -230,15 +233,28 @@ class Search extends View {
     const open = r?.similar_to ? [] : r?.open || [];
     const spaces = store.me.spaces;
     const note = r && ['off', 'offline', 'building'].includes(r.semantic) ? r.semantic : '';
+    // The kinds to choose from, each with how many have the words.
+    const counts = r && !r.similar_to ? r.counts || {} : null;
+    const all = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : 0;
+    const kinds = KINDS.map((k) => ({ value: k.value, text: t(k.label) + (counts ? ' ' + (k.value ? counts[k.value] || 0 : all) : '') }));
+    // In groups by kind: a heading where the kind changes.
+    const GROUP = { project: 'search.kind.project', action: 'search.kind.action', note: 'search.kind.note' };
+    const group = (h) => GROUP[h.kind] || 'search.kind.other';
+    const heading = (h, i) => (r.grouped && (i === 0 || group(hits[i - 1]) !== group(h))
+      ? html`<h2 class="hit-group">${t(group(h))} <span class="n">${hits.filter((x) => group(x) === group(h)).length}${r.total > hits.length ? '+' : ''}</span></h2>` : nothing);
     return html`
       <header class="bar"><h1>${t('nav.search')}</h1></header>
       <input class="search" type="search" placeholder=${t('search.placeholder')} @input=${(e) => this.type(e.target.value)} @keydown=${(e) => this.boxKey(e)}>
       <div class="search-filters">
-        ${chips(KINDS, this.kind, (v) => this.setFilter('kind', v))}
+        ${chips(kinds, this.kind, (v) => this.setFilter('kind', v))}
         ${spaces.length > 1 ? chips([{ value: '', label: 'search.all_spaces' }, ...spaces.map((sp) => ({ value: sp.id, text: sp.name }))], this.space, (v) => this.setFilter('space', v)) : nothing}
         ${r?.sources?.length ? select(r.sources.map((x) => ({ id: x, title: x })), this.source, (v) => this.setFilter('source', v), t('docs.all_sources')) : nothing}
+        ${select([{ id: '', title: t('search.sort_best') }, { id: 'new', title: t('search.sort_new') }], this.sort, (v) => this.setFilter('sort', v))}
         <label class="check"><input type="checkbox" .checked=${this.hide} @change=${(e) => this.setHide(e.target.checked)}> ${t('search.hide_archived')}</label>
       </div>
+      ${r && !r.similar_to && (r.by_words || r.by_meaning) ? html`<p class="search-options found">
+        ${t('search.found_words', { n: r.by_words })}${r.by_meaning ? ' · ' + t('search.found_meaning', { n: r.by_meaning }) : ''}${
+          this.looking || note ? '' : r.semantic === 'ok' && !r.by_meaning ? ' · ' + t('search.found_no_meaning') : ''}</p>` : nothing}
       ${r?.similar_to ? html`<p class="notice similar-to">
         <span>${t('search.similar_to', { title: r.similar_to.title })}</span>
         <button @click=${() => this.setFilter('similar', '')}>${t('search.similar_clear')}</button></p>` : nothing}
@@ -264,7 +280,7 @@ class Search extends View {
             <span class="tail"><span class="chip calendar">${e.calendar}</span>${editButton(e, (x) => { this.editing = x; })}</span></li>`)}</ul>` : nothing}
       ${this.editing ? html`<gtd-appointment .event=${this.editing} @close=${() => { this.editing = null; this.fetch(0, false); }}></gtd-appointment>` : nothing}
       ${(r?.people?.length || r?.events?.length) && hits.length ? html`<h2>${t('search.items')}</h2>` : nothing}
-      <div class="hits" @keydown=${(e) => this.listKey(e)}>${hits.map((h) => this.hit(h))}</div>
+      <div class="hits" @keydown=${(e) => this.listKey(e)}>${hits.map((h, i) => html`${heading(h, i)}${this.hit(h)}`)}</div>
       ${this.looking ? html`<p class="search-options looking">${t('search.looking')}</p>` : nothing}
       ${r && r.total > hits.length ? html`<p class="search-options">${t('search.cut', { n: hits.length, total: r.total })}</p>` : nothing}
       ${r && !this.looking && !hits.length && !r.people?.length && !r.events?.length ? html`<p class="empty">${t('search.empty')}</p>` : nothing}`;
