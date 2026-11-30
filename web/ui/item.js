@@ -16,11 +16,12 @@ class Note extends View {
   static properties = {
     itemId: {}, item: { state: true }, comments: { state: true }, editing: { state: true },
     preview: { state: true }, picks: { state: true }, showOriginal: { state: true }, more: { state: true },
-    showPreview: { state: true }, saveState: { state: true }, saved: { state: true }, moving: { state: true }, proposals: { state: true }, asking: { state: true }, grow: { state: true }, wording: { state: true },
+    showPreview: { state: true }, saveState: { state: true }, saved: { state: true }, moving: { state: true }, proposals: { state: true }, asking: { state: true }, grow: { state: true }, wording: { state: true }, taking: { state: true },
   };
 
   willUpdate(changed) {
     if (changed.has('itemId') && changed.get('itemId') !== undefined) {
+      this.taking = false;
       this.editing = false;
       this.grow = null;
       this.wording = null;
@@ -506,7 +507,7 @@ class Note extends View {
         ${open ? html`<button class=${this.grow === 'before' ? 'on' : ''} title=${t('grow.before_hint')} @click=${pick('before')}>${t('grow.before')}</button>` : nothing}
         <button class=${this.grow === 'after' ? 'on' : ''} title=${t('grow.after_hint')} @click=${pick('after')}>${t('grow.after')}</button>
         ${open ? html`<button title=${t('grow.project_hint')} @click=${() => this.makeProject()}>${t('grow.project')}</button>
-          <button class=${this.grow === 'delegate' ? 'on' : ''} @click=${pick('delegate')}>${t('grow.delegate')}</button>` : nothing}
+          ${this.item.handed_to ? nothing : html`<button class=${this.grow === 'delegate' ? 'on' : ''} @click=${pick('delegate')}>${t('grow.delegate')}</button>`}` : nothing}
       </div>
       ${this.grow === 'before' || this.grow === 'after' ? html`
         <form class="notice handback grow" @submit=${(e) => this.addStep(e)}>
@@ -934,15 +935,20 @@ class Note extends View {
         ${it.from_link && !it.hand_back ? html`<p class="notice">${t('item.delegated_to_you', { name: who(it.from_link) })}</p>` : nothing}
         ${(it.notices || []).map((n) => html`<p class="notice from-others">
           <span><b>${t('notification.' + n.type)}</b>${n.from ? ' · ' + who(n.from) : ''} · ${fmtTime(n.ts)}</span>
-          <button @click=${async () => { await this.run(() => store.dismiss(n.seq)); this.reload(); }}>${t('action.dismiss')}</button></p>`)}
-        ${it.handed_to ? html`
-          <form class="notice handback" @submit=${async (e) => {
+          <button @click=${async () => { await this.run(() => store.dismiss(n.seq)); if ((it.notices || []).length > 1) this.reload(); else back('/inbox'); }}>${t('action.dismiss')}</button></p>`)}
+        ${it.handed_to && !this.taking ? html`<p class="notice from-others">
+          <span>${t('item.delegated_by_you', { name: who(it.handed_to) })} ${t('item.handover_thread')}</span>
+          <button @click=${async () => { this.taking = true; await this.updateComplete; this.querySelector('form.takeback input')?.focus(); }}>${t('item.take_back')}…</button></p>` : nothing}
+        ${it.handed_to && this.taking ? html`
+          <form class="notice handback takeback" @submit=${async (e) => {
             e.preventDefault();
-            if (await this.run(() => store.takeBack(it.id, e.target.note.value.trim()))) { toast(t('item.taken_back', { name: who(it.handed_to) })); this.reload(); }
+            if (await this.run(() => store.takeBack(it.id, e.target.note.value.trim()))) { this.taking = false; toast(t('item.taken_back', { name: who(it.handed_to) })); this.reload(); }
           }}>
-            <span>${t('item.delegated_by_you', { name: who(it.handed_to) })} ${t('item.handover_thread')}</span>
-            <input type="text" name="note" maxlength="2000" placeholder=${t('item.take_back_note', { name: who(it.handed_to) })}>
-            <button type="submit">${t('item.take_back')}</button>
+            <span>${t('item.take_back_ask', { name: who(it.handed_to) })}</span>
+            <input type="text" name="note" maxlength="2000" placeholder=${t('item.take_back_note', { name: who(it.handed_to) })}
+              @keydown=${(e) => { if (e.key === 'Escape') { e.stopPropagation(); this.taking = false; } }}>
+            <button type="submit" class="primary">${t('item.take_back')}</button>
+            <button type="button" @click=${() => { this.taking = false; }}>${t('action.cancel')}</button>
           </form>` : nothing}
         ${it.delegated_by === store.me.user.id && it.owner !== store.me.user.id ? html`
           <p class="notice">${t('item.delegated_by_you', { name: it.owner })}</p>` : nothing}

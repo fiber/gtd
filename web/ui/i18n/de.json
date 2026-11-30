@@ -571,6 +571,7 @@
  "item.space": "Bereich",
  "item.supports": "Darauf baut auf",
  "item.take_back": "Zurücknehmen",
+ "item.take_back_ask": "Von {name} zurücknehmen? Es wird wieder deine nächste Aktion, und sie erfahren es.",
  "item.take_back_note": "Eine Zeile für {name} (optional)",
  "item.taken_back": "Es ist wieder deins. {name} weiß Bescheid.",
  "item.target": "Ziel {date}",

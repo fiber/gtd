@@ -355,7 +355,8 @@ refused.
 **An action you gave away** is still yours; the other has a copy. Its page offers
 two things:
 
-- **Take it back**, with a field for a line to them. It is your next action again;
+- **Take it back…** opens a field for a line to them; nothing happens until you
+  confirm there (Esc or Cancel leaves it as it is). It is then your next action again;
   they are told once, with your line, that it no longer waits for them. Their copy
   stays theirs. After that every button is there again: drop it, park it, give it
   to someone else.
@@ -366,7 +367,8 @@ What you write in the thread reaches them as before.
 
 What comes back from them (a comment, done, dropped, open again) appears under
 **From others** in your inbox and as a line at the top of the action's page;
-**Dismiss** in either place removes it from both. Dismissing only clears the
+**Dismiss** in either place removes it from both; on the page it also takes you
+back to the list you came from. Dismissing only clears the
 notice: the action and the thread are untouched.
 
 Something given to you says so at the top of its page, with **Hand back** and a

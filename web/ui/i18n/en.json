@@ -571,6 +571,7 @@
  "item.space": "Space",
  "item.supports": "Built on this",
  "item.take_back": "Take it back",
+ "item.take_back_ask": "Take it back from {name}? It becomes your next action again, and they are told.",
  "item.take_back_note": "A line for {name} (optional)",
  "item.taken_back": "It is yours again. {name} has been told.",
  "item.target": "target {date}",
