@@ -149,6 +149,22 @@ Built (2026-11-23), `mcp/` and `web/mcp.go`:
   `list_projects`, `report`, `list_agent_work`, and (by the owner's decision of 2026-11-23) `list_notes` and `add_note`, which creates a note and nothing else, and `list_events`, which reads the appointments of the user's calendar feeds; `capture` takes a `space` to
   propose at Clarify; **`propose_actions` is not built**, because proposals on
   comments (§5) are not built either.
+- **A token bound to an area** (`store.Token.Area`, set when the token is made;
+  owner's decision of 2026-11-30). Its tools reach `core.AreaScope` of that area
+  and nothing else: the area's projects and their sub-projects, the actions and
+  notes of those, the actions and notes that are in the area themselves with the
+  projects they belong to (and those projects' actions and notes), and what an
+  action in scope waits for or is waited for by, one step. An item outside is
+  answered like one that does not exist (`get_item`, `get_project`, `comment`,
+  `add_note` with a project) and is left out of every list and of `search`. The
+  inbox is outside; the agent's own tasks (captures made by its reports) are
+  inside wherever they are. `list_events` is not offered. `add_note` files the
+  note in the named project or, without one, in the area. `capture` still goes to
+  the user's inbox, with the token's label as `source.ref` if none is given, and
+  the area is remembered for Clarify (user state `capture-area`). The token's
+  label is the agent's name: `report` and `comment` use it whatever `agent` says,
+  and `list_agent_work` lists that agent's work only. The label must be a valid
+  agent name and the scope `mcp`.
 - Writes carry `via: mcp`; captures are `ai_generated: true`. A comment may name the
   agent that wrote it (`from`) and, from `report`, a `status`.
 - **Agent work.** `report(agent, session, status, message, title?)`: the first

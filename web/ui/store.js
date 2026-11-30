@@ -560,7 +560,7 @@ export const store = {
   moveItem: (id, space, confirm) => post(`/items/${encodeURIComponent(id)}/move`, { space, confirm: !!confirm }),
   stopReview: () => request('DELETE', '/wizard/review'),
   tokens: () => get('/me/tokens'),
-  addToken: (label, scope, local) => post('/me/tokens', { label, scopes: [scope || 'capture'], local: !!local && scope === 'mcp' }),
+  addToken: (label, scope, local, area) => post('/me/tokens', { label, scopes: [scope || 'capture'], local: !!local && scope === 'mcp', area: area || '' }),
   setTokenLocal: (id, local) => put('/me/tokens/' + encodeURIComponent(id), { local }),
   setTerms: (space, terms, tier) => put(`/spaces/${encodeURIComponent(space)}/terms`, { terms, tier }),
   setLinkLocal: (name, local) => put('/me/links/' + encodeURIComponent(name), { local }),

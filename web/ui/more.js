@@ -253,7 +253,7 @@ class Search extends View {
 customElements.define('gtd-search', Search);
 
 class Settings extends View {
-  static properties = { space: { state: true }, yaml: { state: true }, error: { state: true }, ai: { state: true }, links: { state: true }, linkError: { state: true }, newToken: { state: true }, tokens: { state: true }, madeToken: { state: true }, docs: { state: true } };
+  static properties = { space: { state: true }, yaml: { state: true }, error: { state: true }, ai: { state: true }, links: { state: true }, linkError: { state: true }, newToken: { state: true }, tokens: { state: true }, madeToken: { state: true }, areas: { state: true }, tokenScope: { state: true }, docs: { state: true } };
   constructor() {
     super();
     this.space = store.me.user.id;
@@ -263,6 +263,7 @@ class Settings extends View {
     if (res) this.yaml = res.yaml;
     this.ai = await this.run(() => store.aiStatus());
     this.links = await this.run(() => store.links());
+    this.areas = await this.run(() => store.areas());
     this.tokens = await this.run(() => store.tokens());
     this.docs = (await this.run(() => store.docs()))?.sources || [];
   }
@@ -309,8 +310,9 @@ class Settings extends View {
   async addToken(e) {
     e.preventDefault();
     const f = e.target;
-    this.madeToken = await this.run(() => store.addToken(f.label.value, f.scope.value, f.local.checked));
+    this.madeToken = await this.run(() => store.addToken(f.label.value, f.scope.value, f.local.checked, f.scope.value === 'mcp' ? f.area.value : ''));
     f.reset();
+    this.tokenScope = '';
     this.tokens = await this.run(() => store.tokens());
   }
   async removeToken(id) {
@@ -489,6 +491,7 @@ class Settings extends View {
             <span class="meta"><span class="chip">${k.id}</span>
               ${k.scopes.includes('docs') ? html`<span class="chip">${t('tokens.scope_docs_chip')}</span>` : nothing}
               ${k.scopes.includes('signal') ? html`<span class="chip">${t('tokens.scope_signal_chip')}</span>` : nothing}
+              ${k.area ? html`<span class="chip context" title=${t('tokens.area_hint')}>${t('tokens.area_chip', { area: k.area_title })}</span>` : nothing}
               ${k.scopes.includes('mcp') ? html`<span class="chip owner">${t('tokens.scope_mcp_chip')}</span>
                 <span class="chip">${t(k.local ? 'restrict.runs_local' : 'restrict.runs_cloud')}</span>` : nothing}
               <span class="chip">${k.last_used ? t('tokens.used', { date: fmtDay(k.last_used) }) : t('tokens.never_used')}</span></span></span>
@@ -502,10 +505,14 @@ class Settings extends View {
         <form class="password" @submit=${(e) => this.addToken(e)}>
           <div class="field"><label>${t('tokens.label')}</label><input type="text" name="label" required maxlength="40"></div>
           <div class="field"><label>${t('tokens.scope')}</label>
-            <select name="scope"><option value="capture">${t('tokens.scope_capture')}</option><option value="mcp">${t('tokens.scope_mcp')}</option><option value="docs">${t('tokens.scope_docs')}</option><option value="signal">${t('tokens.scope_signal')}</option></select>
+            <select name="scope" @change=${(e) => { this.tokenScope = e.target.value; }}><option value="capture">${t('tokens.scope_capture')}</option><option value="mcp">${t('tokens.scope_mcp')}</option><option value="docs">${t('tokens.scope_docs')}</option><option value="signal">${t('tokens.scope_signal')}</option></select>
             <small>${t('tokens.scope_hint')}</small></div>
           <div class="field" title=${t('restrict.runs_hint')}><label>${t('restrict.runs')}</label>
             <div class="tick"><label class="check"><input type="checkbox" name="local"><span>${t('restrict.runs_local_tick')}</span></label></div></div>
+          <div class="field" ?hidden=${this.tokenScope !== 'mcp'}><label>${t('tokens.area')}</label>
+            <select name="area"><option value="">${t('tokens.area_all')}</option>
+              ${(this.areas || []).filter((x) => x.state !== 'retired' && x.state !== 'trashed').map((x) => html`<option value=${x.id}>${x.title}${store.me.spaces.length > 1 ? ' · ' + x.space_name : ''}</option>`)}</select>
+            <small>${t('tokens.area_hint')}</small></div>
           <button type="submit">${t('tokens.add')}</button>
         </form>
         <h2>${t('docs.title')}</h2>

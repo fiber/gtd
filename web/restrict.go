@@ -175,7 +175,52 @@ type mcpGate struct {
 	exit   core.Exit
 	states map[string]*core.State
 	hide   map[string]string // item → the tier that withholds it, "" if shown
+	// A token bound to an area (store.Token.Area): the area, the name its
+	// assistant goes by (the token's label), and what is in scope, read once.
+	area, name string
+	areaSpace  string
+	scope      map[string]bool
 }
+
+// scoped says whether the token is bound to an area.
+func (g *mcpGate) scoped() bool { return g.area != "" }
+
+// outside says whether an item is beyond what this token's assistant may
+// see at all: it is then treated as if it did not exist. A token that is not
+// bound to an area has no outside. The assistant's own tasks (the captures
+// its reports made) are inside wherever the user has put them.
+func (g *mcpGate) outside(space, id string) bool {
+	if !g.scoped() {
+		return false
+	}
+	g.load()
+	if st := g.state(space); st != nil {
+		if it := st.Item(id); it != nil && g.name != "" && core.AgentOf(it.Source) == g.name {
+			return false
+		}
+	}
+	return space != g.areaSpace || !g.scope[id]
+}
+
+// load reads the area's scope, once.
+func (g *mcpGate) load() {
+	if g.scope != nil || !g.scoped() {
+		return
+	}
+	g.scope = map[string]bool{}
+	if v, err := g.s.st.View(g.user); err == nil {
+		if a, err := v.Find(g.area); err == nil && a.Kind == core.KindArea {
+			g.areaSpace = a.Space
+			if st := g.state(a.Space); st != nil {
+				g.scope = core.AreaScope(st, g.area)
+			}
+		}
+	}
+}
+
+// gone is the answer for an item outside the token's area: the same as for
+// one that does not exist.
+func gone(id string) error { return fmt.Errorf("%w: item %s", core.ErrNotFound, id) }
 
 func (s *Server) newMCPGate(user string, local bool) *mcpGate {
 	return &mcpGate{s: s, user: user, exit: core.ExitAI(local), states: map[string]*core.State{}, hide: map[string]string{}}
@@ -234,7 +279,7 @@ func (g *mcpGate) withheldID(id string) string {
 // item is a list entry as this assistant may see it.
 func (g *mcpGate) item(b Brief) mcpItem {
 	m := mcpBrief(b)
-	if g.withheld(b.Space, b.Project) != "" {
+	if g.withheld(b.Space, b.Project) != "" || b.Project != "" && g.outside(b.Space, b.Project) {
 		m.Project = "" // the project itself is kept from this assistant
 	}
 	tier := g.withheld(b.Space, b.ID)
@@ -257,6 +302,9 @@ func (g *mcpGate) item(b Brief) mcpItem {
 func (g *mcpGate) items(list []Brief) []mcpItem {
 	out := make([]mcpItem, 0, len(list))
 	for _, b := range list {
+		if g.outside(b.Space, b.ID) {
+			continue
+		}
 		out = append(out, g.item(b))
 	}
 	return out

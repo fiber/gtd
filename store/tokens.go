@@ -47,7 +47,11 @@ type Token struct {
 	Scopes []string `json:"scopes"`
 	// Local: the assistant that uses this token runs on our own machines.
 	// Without it, it counts as a cloud assistant (core/restrict.go).
-	Local    bool      `json:"local,omitempty"`
+	Local bool `json:"local,omitempty"`
+	// Area binds an MCP token to one area (core.AreaScope): its assistant
+	// reads and writes only what belongs to that area, and is known by the
+	// token's label. Empty: everything the user can read.
+	Area     string    `json:"area,omitempty"`
 	Created  time.Time `json:"created"`
 	LastUsed time.Time `json:"last_used,omitzero"`
 }
@@ -111,6 +115,19 @@ func (s *Store) PinToken(user, id, peer string) (string, error) {
 	}
 	t.Peer = peer
 	return peer, s.db.Set(key, mustJSON(t), pebble.Sync)
+}
+
+// SetTokenArea binds a token to an area, or frees it with "".
+func (s *Store) SetTokenArea(user, id, area string) (Token, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var t Token
+	key := []byte(tokenPrefix(user) + id)
+	if err := getJSON(s.db, key, &t); err != nil {
+		return t, fmt.Errorf("%w: token %s of user %q", core.ErrNotFound, id, user)
+	}
+	t.Area = area
+	return t, s.db.Set(key, mustJSON(t), pebble.Sync)
 }
 
 // SetTokenLocal says whether the assistant using a token runs on our own

@@ -89,8 +89,15 @@ func (s *Server) putBack(v *store.View, user, item string) error {
 // hintSpace remembers the space picked when a capture was made. Clarify
 // proposes it; the capture itself stays in the inbox, in the personal space.
 func (s *Server) hintSpace(v *store.View, user, item, space string) error {
+	return s.hint(v, user, "capture-space", item, space)
+}
+
+// hint remembers something proposed for a capture until it leaves the
+// inbox: the space picked for it ("capture-space"), or the area of the
+// token that made it ("capture-area").
+func (s *Server) hint(v *store.View, user, key, item, value string) error {
 	hints := map[string]string{}
-	s.st.GetUserState(user, "capture-space", &hints)
+	s.st.GetUserState(user, key, &hints)
 	queue, err := s.inboxQueue(v, user)
 	if err != nil {
 		return err
@@ -100,8 +107,15 @@ func (s *Server) hintSpace(v *store.View, user, item, space string) error {
 		waiting[c.ID] = true
 	}
 	maps.DeleteFunc(hints, func(id, _ string) bool { return !waiting[id] }) // forget what left the inbox
-	hints[item] = space
-	return s.st.PutUserState(user, "capture-space", hints)
+	hints[item] = value
+	return s.st.PutUserState(user, key, hints)
+}
+
+// areaHint is the area of the bound token that made a capture, or "".
+func (s *Server) areaHint(user, item string) string {
+	hints := map[string]string{}
+	s.st.GetUserState(user, "capture-area", &hints)
+	return hints[item]
 }
 
 // spaceHint is the space picked for a capture when it was made, or "".

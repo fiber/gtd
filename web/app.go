@@ -1671,6 +1671,14 @@ func (s *Server) wizardStart(w http.ResponseWriter, r *http.Request, a actor) er
 				ws.space, ws.clarify.Values["space"] = hint, hint
 			}
 		}
+		// A capture from a token bound to an area opens with that area.
+		if hint := s.areaHint(a.user, it.ID); hint != "" {
+			if st, err := v.State(ws.space); err == nil {
+				if ar := st.Item(hint); ar != nil && ar.Kind == core.KindArea && ar.State != core.StTrashed {
+					ws.clarify.Values["area"] = hint
+				}
+			}
+		}
 		// What the model proposed when the whole inbox was read (the fast
 		// lane): offered at the fields from the start, chosen by no one yet.
 		ws.proposed = s.storedProposal(a.user, it, ws.space)

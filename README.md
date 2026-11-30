@@ -664,6 +664,30 @@ Claude Desktop and other clients take the same three things: transport HTTP, the
 `https://example.org/gtd/mcp`, and the header `Authorization: Bearer gtd_…`. (Not
 tried with a client other than `curl` and the tests: see DECISIONS.)
 
+**One agent, one area.** A token can be limited to an area: Settings › Tokens, "An
+assistant or agent (MCP)", and choose the area under "Limited to an area". Give it
+the agent's name as its label ("nis-agent"). The agent with that token
+
+- sees the area's projects (with their sub-projects), the actions and notes in
+  them, and the actions and notes that are in the area themselves, together with
+  the project each belongs to, that project's notes and its other actions;
+- sees nothing else: not the inbox, not other areas or spaces, not the calendar. An
+  item outside answers like one that does not exist;
+- writes there only: comments on what it sees, notes into the area or one of its
+  projects, reports under the token's label whatever name it passes;
+- can still capture. A capture goes to your inbox like any other, with the agent's
+  name as its source, and Clarify opens with the area set.
+
+So each agent gets the same address and its own token; in Claude Code, add it per
+checkout:
+
+```sh
+claude mcp add --scope local --transport http gtd https://example.org/gtd/mcp \
+  --header "Authorization: Bearer gtd_…"
+```
+
+A token without an area stays what it was: it reads everything you can read.
+
 **Agents that report.** If you run agents (a Claude Code session on a branch, a
 nightly job), let them tell gtd where they stand, so that you see in one place which
 of them needs you: the **Agents** page. An agent calls `report` with its name, a

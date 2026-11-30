@@ -90,11 +90,17 @@ func (s *Server) mcpServe(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, fmt.Sprintf("more than %d calls in a minute with this token", mcpPerMin), http.StatusTooManyRequests)
 		return
 	}
-	tools := s.mcpTools(u.ID, tok.Local)
+	tools := s.mcpToolsFor(u.ID, tok.Local, tok.Area, tok.Label)
 	if !full {
 		tools = slices.DeleteFunc(tools, func(t mcp.Tool) bool { return t.Name != "capture" })
 	}
-	mcp.Serve(w, r, mcp.Info{Name: "gtd", Version: "1", Instructions: mcpInstructions}, tools)
+	instructions := mcpInstructions
+	if tok.Area != "" {
+		// The calendar belongs to no area.
+		tools = slices.DeleteFunc(tools, func(t mcp.Tool) bool { return t.Name == "list_events" })
+		instructions += "\n- This token is limited to one area of the user's system. You see its projects, actions and notes and nothing else; the inbox and other areas do not exist for you. You are known as \"" + tok.Label + "\": reports and comments carry that name whatever you pass as agent. A note you add is filed in this area."
+	}
+	mcp.Serve(w, r, mcp.Info{Name: "gtd", Version: "1", Instructions: instructions}, tools)
 }
 
 const mcpInstructions = `This is the user's GTD system (Getting Things Done): an inbox, next actions, projects, things they wait for, and notes.
@@ -222,12 +228,14 @@ const (
 	propSpace = `"space":{"type":"string","description":"Only this space (its id). Leave out for all the user's spaces."}`
 )
 
-// mcpTools are the tools for one user.
-func (s *Server) mcpTools(user string, local bool) []mcp.Tool {
+// mcpToolsFor are the tools for a token: with an area, they reach only
+// what is in its scope, and its assistant goes by name (the token's label).
+func (s *Server) mcpToolsFor(user string, local bool, area, name string) []mcp.Tool {
 	view := func() (*store.View, error) { return s.st.View(user) }
 	// What this token's assistant may read, item by item. The tools are made
 	// for one request, so the gate sees one state of things.
 	g := s.newMCPGate(user, local)
+	g.area, g.name = area, name
 	inSpace := func(items []mcpItem, space string) []mcpItem {
 		if space == "" {
 			return items
@@ -261,10 +269,23 @@ func (s *Server) mcpTools(user string, local bool) []mcp.Tool {
 				var out struct {
 					ID string `json:"id"`
 				}
+				if g.scoped() {
+					// It lands in the inbox like any capture; Clarify opens
+					// with the token's area, and the source says who sent it.
+					g.load()
+					if in.Space = g.areaSpace; in.SourceRef == "" {
+						in.SourceRef = g.name
+					}
+				}
 				err = s.asUser(ctx, user, "POST", "/api/v1/capture", map[string]any{"text": text, "space": in.Space,
 					"source": core.Source{Via: core.ViaMCP, Ref: in.SourceRef}}, &out)
 				if err != nil {
 					return nil, err
+				}
+				if g.scoped() {
+					if v, err := view(); err == nil {
+						s.hint(v, user, "capture-area", out.ID, g.area)
+					}
 				}
 				return map[string]string{"id": out.ID, "captured": "in the user's inbox"}, nil
 			},
@@ -298,6 +319,12 @@ func (s *Server) mcpTools(user string, local bool) []mcp.Tool {
 				if err != nil {
 					return nil, err
 				}
+				if g.outside(it.Space, it.ID) {
+					return nil, gone(in.Item)
+				}
+				if g.scoped() {
+					in.Agent = g.name
+				}
 				if g.withheld(it.Space, it.ID) != "" {
 					return nil, g.refuse(it.ID) // it would write into what it cannot read
 				}
@@ -324,6 +351,9 @@ func (s *Server) mcpTools(user string, local bool) []mcp.Tool {
 				}
 				if err := mcp.Args(raw, &in); err != nil {
 					return nil, err
+				}
+				if g.scoped() {
+					in.Agent = g.name // a bound token speaks under its own name only
 				}
 				return s.agentReport(user, in.Agent, in.Session, in.Status, in.Message, in.Title)
 			},
@@ -462,6 +492,9 @@ func (s *Server) mcpTools(user string, local bool) []mcp.Tool {
 					core.SortEngage(next, today)
 					slices.SortFunc(projects, func(a, b *core.Item) int { return strings.Compare(a.ID, b.ID) })
 					for _, p := range projects {
+						if g.outside(st.Space.ID, p.ID) {
+							continue
+						}
 						m := g.item(brief(st, p, today, nil))
 						if at := slices.IndexFunc(next, func(a *core.Item) bool { return a.ForProject(p.ID) }); at >= 0 {
 							if m.NextAction = next[at].Title; m.Restricted != "" || g.withheld(st.Space.ID, next[at].ID) != "" {
@@ -473,6 +506,9 @@ func (s *Server) mcpTools(user string, local bool) []mcp.Tool {
 							r := core.Rollups(st, today)[p.ID]
 							m.Stuck = r.Stuck()
 							for _, f := range r.Rests {
+								if g.outside(st.Space.ID, f.ID) {
+									continue
+								}
 								if g.withheld(st.Space.ID, f.ID) != "" {
 									f.Title = redactedTitle
 								}
@@ -503,6 +539,9 @@ func (s *Server) mcpTools(user string, local bool) []mcp.Tool {
 				it, err := v.Find(in.ID)
 				if err != nil {
 					return nil, err
+				}
+				if g.outside(it.Space, it.ID) {
+					return nil, gone(in.ID)
 				}
 				st, err := v.State(it.Space)
 				if err != nil {
@@ -554,6 +593,15 @@ func (s *Server) mcpTools(user string, local bool) []mcp.Tool {
 				}
 				if err := mcp.Args(raw, &in); err != nil {
 					return nil, err
+				}
+				if g.scoped() {
+					v, err := view()
+					if err != nil {
+						return nil, err
+					}
+					if it, err := v.Find(in.ID); err != nil || g.outside(it.Space, it.ID) {
+						return nil, gone(in.ID)
+					}
 				}
 				var p Plan
 				if err := s.asUser(ctx, user, "GET", "/api/v1/plan/"+url.PathEscape(in.ID), nil, &p); err != nil {
@@ -607,6 +655,9 @@ func (s *Server) mcpTools(user string, local bool) []mcp.Tool {
 					}
 					list := []foundation{}
 					for _, f := range p.BuiltOn {
+						if g.outside(f.Space, f.ID) {
+							continue
+						}
 						list = append(list, foundation{g.item(f.Brief), briefs(f.Next)})
 					}
 					out["builds_on"] = list
@@ -649,7 +700,7 @@ func (s *Server) mcpTools(user string, local bool) []mcp.Tool {
 				}
 				hits := []hit{}
 				for _, h := range res.Hits {
-					if g.withheld(h.Space, h.ID) != "" {
+					if g.withheld(h.Space, h.ID) != "" || g.outside(h.Space, h.ID) {
 						continue // a hit would confirm what its title or text contains
 					}
 					if in.Space == "" || h.Space == in.Space {
@@ -712,7 +763,7 @@ func (s *Server) mcpTools(user string, local bool) []mcp.Tool {
 				}
 				notes := []note{}
 				for _, b := range res.Notes {
-					if in.Space != "" && b.Space != in.Space || in.State == "" && b.State == core.StArchived {
+					if in.Space != "" && b.Space != in.Space || in.State == "" && b.State == core.StArchived || g.outside(b.Space, b.ID) {
 						continue
 					}
 					m := g.item(b)
@@ -773,6 +824,18 @@ func (s *Server) mcpTools(user string, local bool) []mcp.Tool {
 				note := map[string]any{"kind": core.KindNote, "state": core.StUnsorted, "title": title, "body": text, "generated": true}
 				if in.Project != "" {
 					note["state"], note["project"] = core.StFiled, in.Project
+				}
+				if g.scoped() {
+					// Into the token's area: a project of it, or the area itself.
+					if g.load(); g.areaSpace == "" {
+						return nil, errors.New("the area this token is limited to no longer exists")
+					}
+					if space = g.areaSpace; in.Project != "" && g.outside(space, in.Project) {
+						return nil, gone(in.Project)
+					}
+					if in.Project == "" {
+						note["state"], note["area"] = core.StFiled, g.area
+					}
 				}
 				var res struct {
 					Ops []core.Op `json:"ops"`
@@ -909,6 +972,9 @@ func (s *Server) mcpTools(user string, local bool) []mcp.Tool {
 				}
 				rows := []row{}
 				for _, r := range runs {
+					if g.scoped() && r.Agent != g.name {
+						continue // a bound token sees its own work only
+					}
 					m := g.item(r.Brief)
 					if m.Restricted != "" {
 						r.Line = "" // a report's first line is the item's content

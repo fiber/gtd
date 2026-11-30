@@ -902,6 +902,21 @@ func (s *Server) tokens(w http.ResponseWriter, r *http.Request, a actor) error {
 		Token    string    `json:"token,omitempty"`
 		// Local: its assistant runs on our own machines (restrict.go).
 		Local bool `json:"local,omitempty"`
+		// Area: the one area its assistant is limited to, and its title.
+		Area      string `json:"area,omitempty"`
+		AreaTitle string `json:"area_title,omitempty"`
+	}
+	show := func(t store.Token, plain string) view {
+		out := view{t.ID, t.Label, t.Link, t.Scopes, t.Created, t.LastUsed, plain, t.Local, t.Area, ""}
+		if t.Area != "" {
+			out.AreaTitle = "?" // the area is gone: the token reaches nothing
+			if v, err := s.st.View(a.user); err == nil {
+				if it, err := v.Find(t.Area); err == nil && it.Kind == core.KindArea {
+					out.AreaTitle = it.Title
+				}
+			}
+		}
+		return out
 	}
 	switch r.Method {
 	case "POST":
@@ -909,20 +924,39 @@ func (s *Server) tokens(w http.ResponseWriter, r *http.Request, a actor) error {
 			Label  string   `json:"label"`
 			Scopes []string `json:"scopes"`
 			Local  bool     `json:"local"`
+			Area   string   `json:"area"` // limit an assistant's token to this area
 		}
 		if err := body(r, &in); err != nil {
 			return err
 		}
+		if in.Area != "" {
+			// The label is the name the assistant goes by, so it has to be one.
+			if !slices.Contains(in.Scopes, store.ScopeMCP) || !core.ValidAgentName(strings.TrimSpace(in.Label)) {
+				return fmt.Errorf("%w: a token limited to an area is one for assistants (scope %q) with a label that names its agent", core.ErrInvalid, store.ScopeMCP)
+			}
+			v, err := s.st.View(a.user)
+			if err != nil {
+				return err
+			}
+			if it, err := v.Find(in.Area); err != nil || it.Kind != core.KindArea {
+				return fmt.Errorf("%w: area %s", core.ErrNotFound, in.Area)
+			}
+		}
 		plain, t, err := s.st.AddToken(a.user, in.Label, "", in.Scopes)
 		if err != nil {
 			return err
+		}
+		if in.Area != "" {
+			if t, err = s.st.SetTokenArea(a.user, t.ID, in.Area); err != nil {
+				return err
+			}
 		}
 		if in.Local {
 			if t, err = s.st.SetTokenLocal(a.user, t.ID, true); err != nil {
 				return err
 			}
 		}
-		return reply(w, view{t.ID, t.Label, t.Link, t.Scopes, t.Created, t.LastUsed, plain, t.Local})
+		return reply(w, show(t, plain))
 	case "PUT": // {local}: where the assistant that uses it runs
 		var in struct {
 			Local bool `json:"local"`
@@ -934,7 +968,7 @@ func (s *Server) tokens(w http.ResponseWriter, r *http.Request, a actor) error {
 		if err != nil {
 			return err
 		}
-		return reply(w, view{t.ID, t.Label, t.Link, t.Scopes, t.Created, t.LastUsed, "", t.Local})
+		return reply(w, show(t, ""))
 	case "DELETE":
 		if err := s.st.DeleteToken(a.user, r.PathValue("id")); err != nil {
 			return err
@@ -947,7 +981,7 @@ func (s *Server) tokens(w http.ResponseWriter, r *http.Request, a actor) error {
 	}
 	out := []view{}
 	for _, t := range list {
-		out = append(out, view{t.ID, t.Label, t.Link, t.Scopes, t.Created, t.LastUsed, "", t.Local})
+		out = append(out, show(t, ""))
 	}
 	return reply(w, out)
 }

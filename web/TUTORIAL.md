@@ -262,6 +262,13 @@ gtd can report its work the same way. The **Agents** page lists all of it in the
 order it needs you: questions first, then what failed, what is finished, what still
 runs. Each entry is an ordinary item: give it a date or a project if it matters.
 
+**One agent, one area.** An agent that works on one thing should not read the rest.
+In **Settings › Tokens**, make a token for an assistant, label it with the agent's
+name and choose an area under **Limited to an area**. That agent sees the area's
+projects with their actions and notes, and nothing else: not your inbox, not other
+areas, not your calendar. What it captures still lands in your inbox, and Clarify
+opens with the area set.
+
 ## Things you do again and again
 
 For "take out the trash" or "exercise three times a week", open the action and set
