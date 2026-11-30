@@ -599,16 +599,22 @@ what you see is.
 
 ## Settings
 
-- **Language**, **theme**, your **review day**, your own **contexts**.
-- **Learning the method**: the hints.
-- **AI**: your model, and what your space allows (off, local only, any). Protected
-  terms raise whatever mentions them to a stricter tier.
+The page is a list of groups; tap one to open it. Which ones are open is
+remembered on the device. For an admin, **Administration** is at the top right.
+
+- **Account and sign-in**: sign out, password, the PIN for confidential notes.
+- **How you work**: language, your **review day**, **Learning the method** (the
+  hints), your own **contexts**, your names in notes, and **People** who have no
+  account here.
+- **This device**: theme, and **Offline**: what this device keeps.
+- **AI and what may leave**: your model, and what your space allows (off, local
+  only, any). Protected terms raise whatever mentions them to a stricter tier.
 - **Calendars** and **Contacts**.
 - **Tokens**: capture-only (a phone shortcut, a mail rule), assistant, document
   sync, signals. A token is shown once.
+- **Document sources**: the folders `gtdtool docs sync` keeps as notes.
 - **Linked servers**: another gtd of yours, another person's, or an agent's runner.
 - **Templates**: extra fields for notes, projects or actions.
-- **Offline**: what this device keeps.
 
 ### Administration
 

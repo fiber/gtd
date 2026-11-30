@@ -435,6 +435,18 @@ svg.deps .hot path { fill: var(--accent); }
 .login button { min-height: 42px; }
 .settings { max-width: 720px; }
 .settings .yaml { margin-top: 8px; }
+/* Settings: one group per topic, opened one at a time. */
+.settings details.group { margin: 0 0 10px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); }
+.settings details.group[open] { padding-bottom: 14px; }
+.settings details.group > summary { padding: 13px 0; font-weight: 750; cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+.settings details.group > summary::-webkit-details-marker { display: none; }
+.settings details.group > summary::after { content: "+"; color: var(--faint); font-weight: 400; font-size: 1.2rem; line-height: 1; }
+.settings details.group[open] > summary::after { content: "–"; }
+.settings details.group[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.settings details.group h3 { margin: 18px 0 6px; font-size: .95rem; }
+.settings details.group > h3:first-of-type { margin-top: 0; }
+.settings details.group gtd-calendars > h2:first-child, .settings details.group gtd-contacts > h2:first-child,
+.settings details.group gtd-offline > h2:first-child { display: none; }
 .search { margin-bottom: 10px; font-size: 1.05rem; min-height: 44px; border-width: 2px !important; border-color: var(--text) !important; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

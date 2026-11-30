@@ -407,15 +407,35 @@ class Settings extends View {
     });
   }
 
+  // The page is a list of groups that open and close; which ones are open
+  // is remembered on this device. A link to a group (#set-links) opens it.
+  isOpen(key) {
+    if (this.opened === undefined) {
+      try { this.opened = JSON.parse(localStorage.getItem('gtd.settings.open') || 'null'); } catch { this.opened = null; }
+      this.opened = Array.isArray(this.opened) ? this.opened : ['account'];
+      const at = location.hash.replace(/^#set-/, '');
+      if (at && at !== location.hash && !this.opened.includes(at)) this.opened.push(at);
+    }
+    return this.opened.includes(key);
+  }
+
+  toggled(key, e) {
+    if (e.target.id !== 'set-' + key || e.target.open === this.isOpen(key)) return;
+    this.opened = e.target.open ? [...this.opened, key] : this.opened.filter((k) => k !== key);
+    try { localStorage.setItem('gtd.settings.open', JSON.stringify(this.opened)); } catch { /* not remembered */ }
+  }
+
   render() {
     const me = store.me;
     return html`
-      <header class="bar"><h1>${t('nav.settings')}</h1></header>
+      <header class="bar"><h1>${t('nav.settings')}</h1>
+        ${me.user.admin ? html`<a class="button" href="admin">${t('nav.admin')}</a>` : nothing}</header>
       <section class="settings">
+        <details class="group" id="set-account" ?open=${this.isOpen('account')} @toggle=${(e) => this.toggled('account', e)}>
+          <summary>${t('settings.g_account')}</summary>
         <p>${t('settings.signed_in', { name: me.user.name, server: me.server })}
           <button @click=${() => this.run(async () => { const out = store.me.sso?.logout; await store.logout(); if (out) location.href = out; })}>${t('settings.logout')}</button></p>
         ${me.sso?.on ? html`<p><small>${t(me.sso.password ? 'settings.sso_with_password' : 'settings.sso')}</small></p>` : nothing}
-        <gtd-offline></gtd-offline>
         <form class="password" @submit=${(e) => this.changePassword(e)}>
           <div class="field ${this.pwError?.field === 'current' ? 'invalid' : ''}"><label>${t('settings.password_current')}</label>
             <input type="password" name="current" autocomplete="current-password" required></div>
@@ -436,6 +456,9 @@ class Settings extends View {
             <input type="password" name="password" autocomplete="current-password" required></div>
           <button type="submit">${t(store.me.pin ? 'settings.pin_change' : 'settings.pin_save')}</button>
         </form>
+        </details>
+        <details class="group" id="set-prefs" ?open=${this.isOpen('prefs')} @toggle=${(e) => this.toggled('prefs', e)}>
+          <summary>${t('settings.g_prefs')}</summary>
         <div class="field"><label>${t('settings.language')}</label>
           ${select([{ id: 'en', title: 'English' }, { id: 'de', title: 'Deutsch' }], me.lang, (v) => this.setLang(v))}</div>
         <div class="field"><label>${t('settings.review_weekday')}</label>
@@ -448,9 +471,6 @@ class Settings extends View {
             @change=${async (e) => { await this.run(() => store.setMe({ coach: e.target.checked })); this.requestUpdate(); }}>
             <span>${t('settings.coach_on')}</span></label></div>
           <small>${t('settings.coach_hint')}</small></div>
-        <div class="field"><label>${t('nav.theme')}</label>
-          ${select([{ id: 'light', title: t('theme.light') }, { id: 'dark', title: t('theme.dark') }, { id: 'system', title: t('theme.system') }],
-            window.gtdTheme(), (v) => { window.gtdTheme(v); document.querySelector('gtd-app').theme = v; })}</div>
         <div class="field"><label>${t('settings.contexts')}</label>
           <input type="text" .value=${me.user.personal_contexts.join(', ')} @change=${(e) => this.setContexts(e)}>
           <small>${t('settings.contexts_hint')}</small></div>
@@ -460,7 +480,29 @@ class Settings extends View {
             await this.run(async () => { await store.setMe({ aliases: list }); toast(t('settings.saved')); });
           }}>
           <small>${t('settings.aliases_hint')}</small></div>
-        <h2>${t('settings.ai')}</h2>
+        ${me.spaces.filter((sp) => sp.kind === 'shared').map((sp) => html`
+          <div class="field"><label>${t('settings.space_contexts', { name: sp.name })}</label>
+            <input type="text" .value=${(sp.contexts || []).join(', ')} @change=${(e) => this.setSpaceContexts(sp, e)}>
+            <small>${t('settings.space_contexts_hint')}</small></div>`)}
+        ${me.spaces.map((sp) => html`
+          <div class="field"><label>${t('settings.people', { name: sp.id === me.user.id ? t('clarify.opt.personal') : sp.name })}</label>
+            <input type="text" .value=${(sp.people || []).join(', ')} @change=${async (e) => {
+              const list = e.target.value.split(',').map((x) => x.trim()).filter(Boolean);
+              await this.run(async () => { sp.people = (await store.setPeople(sp.id, list)).people; toast(t('settings.saved')); });
+              this.requestUpdate();
+            }}>
+            <small>${t('settings.people_hint')}</small></div>`)}
+        </details>
+        <details class="group" id="set-device" ?open=${this.isOpen('device')} @toggle=${(e) => this.toggled('device', e)}>
+          <summary>${t('settings.g_device')}</summary>
+        <div class="field"><label>${t('nav.theme')}</label>
+          ${select([{ id: 'light', title: t('theme.light') }, { id: 'dark', title: t('theme.dark') }, { id: 'system', title: t('theme.system') }],
+            window.gtdTheme(), (v) => { window.gtdTheme(v); document.querySelector('gtd-app').theme = v; })}</div>
+        <gtd-offline></gtd-offline>
+        </details>
+        <details class="group" id="set-ai" ?open=${this.isOpen('ai')} @toggle=${(e) => this.toggled('ai', e)}>
+          <summary>${t('settings.g_ai')}</summary>
+        <h3>${t('settings.ai')}</h3>
         <p><small>${me.ai?.on ? t(me.ai.own ? 'settings.ai_about_own' : 'settings.ai_about', { model: me.ai.name }) : t('settings.ai_none')}</small></p>
         <form class="password" @submit=${(e) => this.saveOwnAI(e)}>
           <div class="field"><label>${t('settings.ai_own')}</label>
@@ -474,7 +516,7 @@ class Settings extends View {
           <div class="buttons"><button type="submit">${t('action.save')}</button>
             ${me.ai?.own ? html`<button type="button" @click=${() => this.run(async () => { await store.removeOwnAI(); toast(t('settings.ai_removed')); this.requestUpdate(); })}>${t('settings.ai_remove')}</button>` : nothing}</div>
         </form>
-        <h2>${t('restrict.title')}</h2>
+        <h3>${t('restrict.title')}</h3>
         <p><small>${t('restrict.about')}</small></p>
         ${me.spaces.map((sp) => html`
           <div class="field" title=${t('restrict.default_hint')}><label>${t('restrict.default', { name: sp.id === me.user.id ? t('clarify.opt.personal') : sp.name })}</label>
@@ -487,25 +529,20 @@ class Settings extends View {
             ${select(['local', 'no_ai', 'private'].map((x) => ({ id: x, title: t('restrict.raises', { tier: t('restrict.' + x) }) })), sp.terms_tier || 'local',
               (v) => this.setTerms(sp, (sp.terms || []).join(','), v))}
             <small>${t('restrict.terms_hint')}</small></div>`)}
-        ${me.spaces.filter((sp) => sp.kind === 'shared').map((sp) => html`
-          <div class="field"><label>${t('settings.space_contexts', { name: sp.name })}</label>
-            <input type="text" .value=${(sp.contexts || []).join(', ')} @change=${(e) => this.setSpaceContexts(sp, e)}>
-            <small>${t('settings.space_contexts_hint')}</small></div>`)}
-        ${me.spaces.map((sp) => html`
-          <div class="field"><label>${t('settings.people', { name: sp.id === me.user.id ? t('clarify.opt.personal') : sp.name })}</label>
-            <input type="text" .value=${(sp.people || []).join(', ')} @change=${async (e) => {
-              const list = e.target.value.split(',').map((x) => x.trim()).filter(Boolean);
-              await this.run(async () => { sp.people = (await store.setPeople(sp.id, list)).people; toast(t('settings.saved')); });
-              this.requestUpdate();
-            }}>
-            <small>${t('settings.people_hint')}</small></div>`)}
         ${this.ai ? html`<p class="notice">${t('ai.label')}: ${t('ai.state.' + this.ai.state)}
           ${this.ai.state === 'off' ? '' : ' · ' + t('ai.counts', { vectors: this.ai.vectors, queued: this.ai.queued })}
           ${this.ai.error ? html`<br><small>${this.ai.error}</small>` : nothing}</p>` : nothing}
-        ${me.user.admin ? html`<p><a class="button" href="admin">${t('nav.admin')}</a></p>` : nothing}
+        </details>
+        <details class="group" id="set-calendars" ?open=${this.isOpen('calendars')} @toggle=${(e) => this.toggled('calendars', e)}>
+          <summary>${t('calendar.title')}</summary>
         <gtd-calendars></gtd-calendars>
+        </details>
+        <details class="group" id="set-contacts" ?open=${this.isOpen('contacts')} @toggle=${(e) => this.toggled('contacts', e)}>
+          <summary>${t('contacts.title')}</summary>
         <gtd-contacts></gtd-contacts>
-        <h2>${t('tokens.title')}</h2>
+        </details>
+        <details class="group" id="set-tokens" ?open=${this.isOpen('tokens')} @toggle=${(e) => this.toggled('tokens', e)}>
+          <summary>${t('tokens.title')}</summary>
         <p><small>${t('tokens.about')}</small></p>
         ${(this.tokens || []).filter((k) => !k.link).map((k) => html`
           <div class="row"><span class="row-main"><span class="title">${k.label || k.id}</span>
@@ -536,7 +573,9 @@ class Settings extends View {
             <small>${t('tokens.area_hint')}</small></div>
           <button type="submit">${t('tokens.add')}</button>
         </form>
-        <h2>${t('docs.title')}</h2>
+        </details>
+        <details class="group" id="set-docs" ?open=${this.isOpen('docs')} @toggle=${(e) => this.toggled('docs', e)}>
+          <summary>${t('docs.title')}</summary>
         <p><small>${t('docs.about')}</small></p>
         ${(this.docs || []).map((d) => html`
           <div class="row"><span class="row-main"><span class="title">${d.name}</span>
@@ -548,7 +587,9 @@ class Settings extends View {
             <code class="token">${d.command}</code></span>
             <span class="row-actions"><button title=${t('docs.remove_hint')} @click=${() => this.removeDocs(d.name)}>${t('docs.remove')}</button></span></div>`)}
         <p><small>${t('docs.token_hint')}</small></p>
-        <h2>${t('links.title')}</h2>
+        </details>
+        <details class="group" id="set-links" ?open=${this.isOpen('links')} @toggle=${(e) => this.toggled('links', e)}>
+          <summary>${t('links.title')}</summary>
         <p><small>${t('links.about')}</small></p>
         ${(this.links?.links || []).map((l) => html`
           <div class="row"><span class="row-main"><span class="title">${l.name}</span>
@@ -575,12 +616,15 @@ class Settings extends View {
         </form>
         ${this.links?.key ? html`<p><small>${t('links.key')}</small><br><code class="token">${this.links.key}</code></p>` : nothing}
         ${this.links?.box ? html`<p><small>${t('links.box', { print: this.links.box })}</small></p>` : nothing}
-        <h2>${t('settings.templates')}</h2>
+        </details>
+        <details class="group" id="set-templates" ?open=${this.isOpen('templates')} @toggle=${(e) => this.toggled('templates', e)}>
+          <summary>${t('settings.templates')}</summary>
         ${me.spaces.length > 1 ? select(me.spaces.map((s) => ({ id: s.id, title: s.name })), this.space, (v) => { this.space = v; this.reload(); }) : nothing}
         <textarea class="editor yaml" rows="16" spellcheck="false" .value=${this.yaml || ''}></textarea>
         <small>${t('settings.templates_hint')}</small>
         ${this.error ? html`<p class="error">${this.error}</p>` : nothing}
         <div class="buttons"><button class="primary" @click=${() => this.saveTemplates()}>${t('action.save')}</button></div>
+        </details>
       </section>`;
   }
 }
