@@ -14,6 +14,7 @@ and buttons are the English ones; German is in Settings.
 | see only one area's actions | Open the area, or **Engage › Area**. See *Areas*. |
 | add a step that must come first, or a follow-up | **+ Before this** / **+ After this** on the action. See *When an action grows*. |
 | turn an action into a project | **Make it a project** on the action. |
+| give an action to a Claude session or agent | Set **Waiting for** to its name; it runs `gtdtool wait` or `gtdtool agent`. See *Agents*. |
 | connect Claude Code to gtd | Settings › Tokens, then `claude mcp add …`. See *Connecting Claude Code*. |
 | give an action to someone | **Delegate…** on the action. See *Delegating*. |
 | know what "talk to Megan" was about | Open it: **From the project** shows the project's text and notes. |
@@ -668,6 +669,36 @@ tools deliberately. The runner sees only what you hand to its link. Everything i
 exchanges with the server is sealed end to end, on top of HTTPS. On a company
 network, export `NO_PROXY` for the server's host in the runner's environment.
 
+### Handing an action to a session you have open
+
+An interactive Claude Code session can take work the same way, by name, through
+the assistant token it already has. Nothing wakes a session by itself, so it runs
+a command in the background that returns when there is work:
+
+```
+gtdtool wait -on nis-agent -server https://<server> -token-file ~/.gtd-mcp-token
+```
+
+1. Tell the session, or its `CLAUDE.md`: "Run this in the background. When it
+   returns, read each action it names with `get_item`, work on it, comment the
+   result on the action, and start the wait again."
+2. In gtd, set an action's **Waiting for** to `nis-agent`.
+3. Within half a minute the command prints the action and ends, and the session
+   starts on it. Your later lines in the action's thread wake it again; its own
+   comments do not, and the same state of an action wakes nobody twice.
+
+| Option | Meaning |
+|---|---|
+| `-on` | The agent's name, as you write it into Waiting for. |
+| `-server`, `-token-file` | The gtd server and a file with the agent's assistant token; or `$GTD_TOKEN`. |
+| `-every` | How often it looks (default 30 seconds). |
+| `-once` | Look once and leave: exit status 0 with news, 3 with none. For cron: `gtdtool wait -once … && claude -p "…"` starts an agent only when there is work. |
+| `-seen` | The file that remembers what was handed out (default `~/.gtd-wait/<name>.json`). |
+
+The action stays yours and stays waiting: an assistant cannot complete it. While
+the server cannot be reached the command keeps trying and says so once; a refused
+token ends it at once.
+
 ## Signals and flags
 
 Two ways for something outside to show up without filling your inbox. Both need a
@@ -781,8 +812,10 @@ and stays open for 15 minutes.
   take the sign-in of the web server in front of it, as other applications on the
   same site do. You are then signed in to gtd whenever you are signed in to the
   site; **Sign out** goes to the site's own sign-out; and an account without a gtd
-  password is not asked for one. Accounts are still created here, with the user ID
-  the site's sign-in name maps to. The README has the setup.
+  password is not asked for one. Accounts are still created here; the server's
+  configuration translates the site's sign-in names into gtd user IDs. Someone the
+  site has signed in who has no account here sees "you have no account in gtd" and
+  nothing else. The README has the setup.
 - **Shared spaces** are being retired: delegation no longer needs them. To end one,
   press **Into …'s own…** on it, read the preview, then **Dissolve now**.
   Everything moves into that member's space with its areas, projects, threads and

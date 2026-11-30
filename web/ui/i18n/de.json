@@ -636,6 +636,7 @@
  "login.disabled": "Dieses Konto ist deaktiviert. Frag die Person, die diesen Server betreibt.",
  "login.failed": "Benutzer oder Passwort ist falsch.",
  "login.locked": "Zu viele Fehlversuche. Bitte in einer Minute erneut versuchen.",
+ "login.no_access": "Du bist auf dieser Site angemeldet, hast aber kein Konto in gtd. Frag, wer diesen Server betreibt.",
  "login.password": "Passwort",
  "login.submit": "Anmelden",
  "login.user": "Benutzer",

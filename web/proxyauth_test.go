@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
+	"strings"
 	"testing"
 )
 
@@ -13,7 +15,7 @@ import (
 // a name without an account gets nothing.
 func TestProxyAuth(t *testing.T) {
 	s := newSite(t)
-	s.srv.ProxyAuth = ProxyAuth{Header: "User-Name", Secret: "s3cret", Users: map[string]string{"rsmith": "robin"}, Logout: "https://sso.example/logout"}
+	s.srv.ProxyAuth = ProxyAuth{Header: "User-Name", Secret: "s3cret", Users: map[string]string{"rsmith": "robin", "dsmith": "dana", "ghost": "nobody-here"}, Logout: "https://sso.example/logout"}
 	me := func(c *client, header ...string) (int, string) {
 		req, _ := http.NewRequest("GET", s.url+"/api/v1/me", nil)
 		for i := 0; i+1 < len(header); i += 2 {
@@ -43,12 +45,14 @@ func TestProxyAuth(t *testing.T) {
 		code   int
 		user   string
 	}{
-		"no header":             {nil, 401, ""},
-		"the header alone":      {[]string{"User-Name", "rsmith"}, 401, ""},
-		"a wrong secret":        {[]string{"User-Name", "rsmith", "Gtd-Proxy-Secret", "guess"}, 401, ""},
-		"mapped to an account":  {[]string{"User-Name", "RSmith", "Gtd-Proxy-Secret", "s3cret"}, 200, "robin"},
-		"an account's own name": {[]string{"User-Name", "dana", "Gtd-Proxy-Secret", "s3cret"}, 200, "dana"},
-		"nobody's name":         {[]string{"User-Name", "mallory", "Gtd-Proxy-Secret", "s3cret"}, 401, ""},
+		"no header":              {nil, 401, ""},
+		"the header alone":       {[]string{"User-Name", "rsmith"}, 401, ""},
+		"a wrong secret":         {[]string{"User-Name", "rsmith", "Gtd-Proxy-Secret", "guess"}, 401, ""},
+		"mapped to an account":   {[]string{"User-Name", "RSmith", "Gtd-Proxy-Secret", "s3cret"}, 200, "robin"},
+		"another listed name":    {[]string{"User-Name", "dsmith", "Gtd-Proxy-Secret", "s3cret"}, 200, "dana"},
+		"an account, not listed": {[]string{"User-Name", "dana", "Gtd-Proxy-Secret", "s3cret"}, 403, ""},
+		"listed for no account":  {[]string{"User-Name", "ghost", "Gtd-Proxy-Secret", "s3cret"}, 403, ""},
+		"nobody's name":          {[]string{"User-Name", "mallory", "Gtd-Proxy-Secret", "s3cret"}, 403, ""},
 	} {
 		if code, user := me(s.anon(), c.header...); code != c.code || user != c.user {
 			t.Errorf("%s: %d as %q, want %d as %q", name, code, user, c.code, c.user)
@@ -61,7 +65,7 @@ func TestProxyAuth(t *testing.T) {
 	if code, user := me(c); code != 200 || user != "robin" {
 		t.Errorf("the session after the first request: %d as %q", code, user)
 	}
-	if code, user := me(c, "User-Name", "dana", "Gtd-Proxy-Secret", "s3cret"); code != 200 || user != "dana" {
+	if code, user := me(c, "User-Name", "dsmith", "Gtd-Proxy-Secret", "s3cret"); code != 200 || user != "dana" {
 		t.Errorf("another name in the header: %d as %q, want dana", code, user)
 	}
 	// On the socket, where the CLI connects, the header is nobody's sign-in.
@@ -79,5 +83,32 @@ func TestProxyAuth(t *testing.T) {
 	me(admin, "User-Name", "rsmith", "Gtd-Proxy-Secret", "s3cret")
 	if code, body := admin.do("POST", "/api/v1/admin/unlock", map[string]string{"password": "wrong"}, nil); code != 400 {
 		t.Errorf("robin has a gtd password and a wrong one opens Administration: %d %s", code, body)
+	}
+	// Whom the site names and gtd does not know has no other way in: not by
+	// a password either. Without the header, gtd's own sign-in is as it was.
+	stranger := s.anon()
+	req, _ = http.NewRequest("POST", s.url+"/api/v1/login", strings.NewReader(`{"user":"robin","password":"`+password+`"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Name", "mallory")
+	req.Header.Set("Gtd-Proxy-Secret", "s3cret")
+	if res, err := stranger.http.Do(req); err != nil || res.StatusCode != 403 {
+		t.Errorf("a password behind an unknown name: %v %v", res, err)
+	}
+	// The header counts only from where the web server connects from.
+	s.srv.ProxyAuth.Trusted = []netip.Prefix{netip.MustParsePrefix("10.9.9.0/24")}
+	if code, user := me(s.anon(), "User-Name", "rsmith", "Gtd-Proxy-Secret", "s3cret"); code != 401 || user != "" {
+		t.Errorf("from an address that is not trusted: %d as %q", code, user)
+	}
+	s.srv.ProxyAuth.Trusted = []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8"), netip.MustParsePrefix("::1/128")}
+	if code, user := me(s.anon(), "User-Name", "rsmith", "Gtd-Proxy-Secret", "s3cret"); code != 200 || user != "robin" {
+		t.Errorf("from a trusted address: %d as %q", code, user)
+	}
+	// Without a list of names, a sign-in name is the gtd user id.
+	s.srv.ProxyAuth.Users = nil
+	if code, user := me(s.anon(), "User-Name", "Dana", "Gtd-Proxy-Secret", "s3cret"); code != 200 || user != "dana" {
+		t.Errorf("no list: %d as %q", code, user)
+	}
+	if code, _ := me(s.anon(), "User-Name", "mallory", "Gtd-Proxy-Secret", "s3cret"); code != 403 {
+		t.Errorf("no list, nobody's name: %d", code)
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"net/netip"
 	"os"
 	"slices"
 	"sort"
@@ -239,7 +240,14 @@ func (s *Server) any(h handler) http.HandlerFunc {
 				user, valid = s.sessionUser(r)
 				// Signed in by the web server in front: gtd's own session for
 				// that account starts here, and replaces one of someone else.
-				if name := s.proxyUser(r); name != "" && (!valid || user != name) {
+				name, named := s.proxyUser(r)
+				if pu := s.st.User(name); named && (pu == nil || pu.Disabled) {
+					// Signed in to the site, but nobody here: no access, and
+					// no other way in from there.
+					fail(w, errNoAccess)
+					return
+				}
+				if named && (!valid || user != name) {
 					user, valid = name, false
 					if pu := s.st.User(name); pu != nil && !pu.Disabled {
 						id, now := newToken(), s.st.Now()
@@ -932,10 +940,16 @@ func (s *Server) repairDissolved(w http.ResponseWriter, r *http.Request, a actor
 // the web server adds ("Gtd-Proxy-Secret"), so that another program on the
 // same machine cannot pose as it.
 type ProxyAuth struct {
-	Header string            // the header that names the user, e.g. "User-Name"
-	Secret string            // must arrive as Gtd-Proxy-Secret, if set
-	Users  map[string]string // sign-in name (lower case) → gtd user id; others map to themselves
-	Logout string            // where signing out goes: the site's own sign-out
+	Header string // the header that names the user, e.g. "User-Name"
+	Secret string // must arrive as Gtd-Proxy-Secret, if set
+	// Users translates the site's sign-in names (lower case) to gtd user ids.
+	// If it has entries, only the names listed sign anyone in; if it is
+	// empty, a sign-in name is the gtd user id.
+	Users  map[string]string
+	Logout string // where signing out goes: the site's own sign-out
+	// Trusted are the addresses the web server in front connects from. The
+	// header counts from these only; empty means this machine only.
+	Trusted []netip.Prefix
 }
 
 // proxySecretHeader carries ProxyAuth.Secret.
@@ -943,26 +957,46 @@ const proxySecretHeader = "Gtd-Proxy-Secret"
 
 type viaHTTPKey struct{}
 
-// proxyUser is the gtd user the web server in front names for this request,
-// or "" if it names none, or sign-in by header is off, or the request did
-// not come over the HTTP listener.
-func (s *Server) proxyUser(r *http.Request) string {
+// proxyUser is what the web server in front says about this request. named
+// reports that it names someone: the request came over the HTTP listener
+// from a trusted address, with the secret if one is set, and carries the
+// header. user is then the gtd user id that name stands for, or "" if it
+// stands for nobody here: such a request gets nothing. Without named, the
+// header plays no part and gtd's own sign-in applies.
+func (s *Server) proxyUser(r *http.Request) (user string, named bool) {
 	p := s.ProxyAuth
 	if p.Header == "" || r.Context().Value(viaHTTPKey{}) == nil {
-		return ""
+		return "", false
+	}
+	from, err := netip.ParseAddrPort(r.RemoteAddr)
+	if err != nil {
+		return "", false
+	}
+	addr := from.Addr().Unmap()
+	trusted := len(p.Trusted) == 0 && addr.IsLoopback()
+	for _, t := range p.Trusted {
+		trusted = trusted || t.Contains(addr)
+	}
+	if !trusted {
+		return "", false
 	}
 	if p.Secret != "" && subtle.ConstantTimeCompare([]byte(r.Header.Get(proxySecretHeader)), []byte(p.Secret)) != 1 {
-		return ""
+		return "", false
 	}
 	name := strings.ToLower(strings.TrimSpace(r.Header.Get(p.Header)))
-	if name == "" || len(name) > 128 {
-		return ""
+	switch {
+	case name == "":
+		return "", false
+	case len(name) > 128:
+		return "", true
+	case len(p.Users) > 0:
+		return p.Users[name], true // only who is listed
 	}
-	if id := p.Users[name]; id != "" {
-		return id
-	}
-	return name
+	return name, true
 }
+
+// errNoAccess: the site has signed someone in whom gtd has no account for.
+var errNoAccess = &keyError{http.StatusForbidden, "login.no_access", ""}
 
 // Look is a server's own colours: the title bar, the writing on it, and the
 // logo's sign and ground. An empty one means the usual colour.

@@ -100,7 +100,7 @@ class App extends LitElement {
     setInterval(() => { if (store.me && (net.offline || net.queued)) store.ping().then(() => store.flush()); }, 60000);
     try {
       await store.loadMe();
-    } catch { /* not logged in */ }
+    } catch (e) { this.noAccess = e.message === 'login.no_access'; /* else: not logged in */ }
     await loadLanguage(store.me ? store.me.lang : (navigator.language || 'en').startsWith('de') ? 'de' : 'en');
     this.ready = true;
     if (store.me) this.count();
@@ -399,6 +399,7 @@ class App extends LitElement {
 
   render() {
     if (!this.ready) return nothing;
+    if (!store.me && this.noAccess) return html`<main class="no-access"><h1>gtd</h1><p class="notice">${t('login.no_access')}</p></main>`;
     if (!store.me) return html`<gtd-login @login=${() => this.onLogin()}></gtd-login>`;
     const active = (href) => (href === '/' ? this.path === '/' : this.path.startsWith(href));
     const item = ([href, key, name]) => html`

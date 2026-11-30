@@ -75,6 +75,7 @@ type config struct {
 		Header    string            `yaml:"header"`
 		Secret    string            `yaml:"secret"`
 		Users     map[string]string `yaml:"users"`
+		Trusted   []string          `yaml:"trusted"` // addresses or networks the web server connects from
 		LogoutURL string            `yaml:"logout_url"`
 	} `yaml:"auth"`
 	// Proxy is the web proxy this server goes out through, if it has no

@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/pem"
 	"log"
+	"net/netip"
 	"net/url"
 	"path/filepath"
 	"regexp"
@@ -175,15 +176,26 @@ func serve(g globals, stdout, stderr io.Writer) error {
 	if cfg.Auth.Header != "" {
 		// A header counts as a sign-in only if nobody but the web server in
 		// front can send it: gtd must listen on this machine alone.
+		var trusted []netip.Prefix
+		for _, t := range cfg.Auth.Trusted {
+			p, err := netip.ParsePrefix(t)
+			if a, aerr := netip.ParseAddr(t); aerr == nil {
+				p, err = netip.PrefixFrom(a, a.BitLen()), nil
+			}
+			if err != nil {
+				return fmt.Errorf("config.yaml: auth.trusted %q: want an address such as 10.1.2.3 or a network such as 10.1.2.0/24", t)
+			}
+			trusted = append(trusted, p.Masked())
+		}
 		host, _, err := net.SplitHostPort(cmp.Or(cfg.Server.Listen, "127.0.0.1:8640"))
-		if ip := net.ParseIP(host); err != nil || (host != "localhost" && (ip == nil || !ip.IsLoopback())) {
-			return fmt.Errorf("config.yaml: auth.header is set, but server.listen is %q: sign-in by a header is only safe when gtd listens on 127.0.0.1 behind the web server that sets it", cfg.Server.Listen)
+		if ip := net.ParseIP(host); len(trusted) == 0 && (err != nil || (host != "localhost" && (ip == nil || !ip.IsLoopback()))) {
+			return fmt.Errorf("config.yaml: auth.header is set, but server.listen is %q and auth.trusted is empty: either gtd listens on 127.0.0.1 behind the web server that sets the header, or auth.trusted lists the addresses that web server connects from", cfg.Server.Listen)
 		}
 		users := map[string]string{}
 		for name, id := range cfg.Auth.Users {
 			users[strings.ToLower(name)] = id
 		}
-		app.ProxyAuth = web.ProxyAuth{Header: cfg.Auth.Header, Secret: cfg.Auth.Secret, Users: users, Logout: cfg.Auth.LogoutURL}
+		app.ProxyAuth = web.ProxyAuth{Header: cfg.Auth.Header, Secret: cfg.Auth.Secret, Users: users, Logout: cfg.Auth.LogoutURL, Trusted: trusted}
 		if cfg.Auth.Secret == "" {
 			fmt.Fprintf(stderr, "gtd: sign-in by the header %q is on without auth.secret: any program on this machine that can reach %s can pose as any user\n", cfg.Auth.Header, cmp.Or(cfg.Server.Listen, "127.0.0.1:8640"))
 		}

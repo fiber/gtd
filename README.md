@@ -95,15 +95,30 @@ passwords:
 auth:
   header: User-Name                  # the header that names the signed-in user
   secret: "a long random string"     # the web server must send it as Gtd-Proxy-Secret
-  users: { rsmith: robin }           # only where a sign-in name differs from the gtd user id
+  users:                             # the site's sign-in names → gtd user ids
+    rsmith: robin
+    dana.lee@example.org: dana
+  trusted: [10.1.2.3, 10.1.4.0/24]   # where the web server connects from
   logout_url: https://example.org/auth/logout
 ```
 
+- **`users`** translates the site's names into gtd's. If it has entries, only the
+  names listed there are signed in. Left out, a sign-in name must be a gtd user id.
+- **Whoever the site names and gtd has no account for has no access:** the page
+  says so, and there is no password form behind it either.
+- **`trusted`** lists the addresses or networks the web server connects from. The
+  header counts only for requests from there; from anywhere else it is ignored and
+  gtd's own sign-in applies. Left out, only this machine is trusted, and gtd must
+  listen on `127.0.0.1`. With `trusted`, gtd may listen on another address, for a
+  web server on another host; then the secret matters all the more, and the
+  connection between the two should be one nobody else is on.
+
 A request with that header (and the secret) is that user's: gtd starts its own
 session for the account of that name. Accounts are still made by an admin; a name
-without an account is refused. This is only safe because gtd listens on
-`127.0.0.1` and the web server sets the header itself on every request; gtd refuses
-to start with `auth.header` and a `listen` address that is not local. Without
+without an account is refused. This is only safe because nobody but the web server can reach gtd with that header:
+gtd refuses to start with `auth.header` unless it listens on `127.0.0.1` or
+`auth.trusted` says where the web server connects from. The web server must set the
+header itself on every request. Without
 `secret`, any program on the same machine could pose as any user, and gtd says so
 at start. Requests with an API token (agents, `gtdtool`) do not use the header.
 
