@@ -30,6 +30,7 @@ type agentRun struct {
 	At     time.Time `json:"at,omitzero"`      // when the agent last reported
 	Since  time.Time `json:"since"`            // since when it is in this status
 	Handed bool      `json:"handed,omitempty"` // handed over to an agent's link
+	Open   int       `json:"open_decisions,omitempty"`
 }
 
 // markAgentLink notes that a link is collected by an agent's runner.
@@ -86,7 +87,7 @@ func (s *Server) agentRuns(v *store.View, user string) ([]agentRun, error) {
 	out := []agentRun{}
 	for _, r := range runs {
 		out = append(out, agentRun{Brief: brief(states[r.Item.ID], r.Item, today, nil), Agent: r.Agent, Status: r.Status,
-			Line: r.Line, At: r.At, Since: r.Since, Handed: isHanded[r.Item.ID]})
+			Line: r.Line, At: r.At, Since: r.Since, Handed: isHanded[r.Item.ID], Open: r.Open})
 	}
 	return out, nil
 }

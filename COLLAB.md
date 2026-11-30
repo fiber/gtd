@@ -149,6 +149,24 @@ Built (2026-11-23), `mcp/` and `web/mcp.go`:
   `list_projects`, `report`, `list_agent_work`, and (by the owner's decision of 2026-11-23) `list_notes` and `add_note`, which creates a note and nothing else, and `list_events`, which reads the appointments of the user's calendar feeds; `capture` takes a `space` to
   propose at Clarify; **`propose_actions` is not built**, because proposals on
   comments (§5) are not built either.
+- **Decisions** (owner's decision of 2026-11-30). `ask(agent, session, key, question,
+  options?, recommend?, title?)` puts one decision of the session's task under a key:
+  a comment with `status: question` and `topic: <key>` (`core.ValidTopic`). The
+  user's comments under that key (`topic` on an ordinary comment op) are questions
+  back; one with `status: decided` is the verdict. Only a person's comment can be a
+  verdict. If the agent asks under the key again after a verdict, the decision is
+  open again. `core.Decisions(thread)` reads this; a task whose agent waits for the
+  user on an open decision counts as `needs_you`, and the Agents list shows how many
+  are open. The answers of `ask` and `report` list each decision with
+  `waiting_for_user`, `user_asked_back` (and what was written) or `decided` (and the
+  verdict); `user_wrote` holds only what the user wrote outside the decisions.
+- **`update_note(id, rev, text, title?)`** replaces the text of a note an assistant
+  wrote: `generated`, `source.via = mcp` (set by `add_note` from now on), and for a
+  token bound to an area `source.ref` equal to its label. `rev` must be the note's
+  current rev (`get_item` and `add_note` give it), so a change of the user's that
+  the assistant has not read is never overwritten. A person's note, a confidential
+  note and a note in the trash cannot be replaced. Notes written by assistants
+  before this carry no source and stay as they are.
 - **A token bound to an area** (`store.Token.Area`, set when the token is made;
   owner's decision of 2026-11-30). Its tools reach `core.AreaScope` of that area
   and nothing else: the area's projects and their sub-projects, the actions and

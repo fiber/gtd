@@ -69,7 +69,7 @@ func TestCatalogs(t *testing.T) {
 		"energy.":              {"low", "med", "high"},
 		"time.":                {"5m", "15m", "30m", "1h", "2h+"},
 		"notification.":        {"unblocked", "blocker_dropped", "delegated", "handed_back", "link_comment", "link_done", "link_dropped", "link_reopened", "agent_needs_you", "agent_done", "agent_failed"},
-		"agents.status.":       {"working", "needs_you", "done", "failed"},
+		"agents.status.":       {"working", "needs_you", "done", "failed", "question", "decided"},
 		"agents.group.":        {"working", "needs_you", "done", "failed"},
 		"link.outcome.":        {"done", "dropped", "handed_back", "reopened"},
 		"warning.":             {"child_after_parent", "target_before_blocker", "slipping"},

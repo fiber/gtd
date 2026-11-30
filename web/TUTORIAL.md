@@ -262,6 +262,12 @@ gtd can report its work the same way. The **Agents** page lists all of it in the
 order it needs you: questions first, then what failed, what is finished, what still
 runs. Each entry is an ordinary item: give it a date or a project if it matters.
 
+**Decisions.** When an agent's plan has open points, it puts each one to you
+separately. The task's page shows them under **Decisions**: the question, the
+options, what the agent would choose. Write in the field below it and press **Ask
+back** if you need to know more first, or **Decide** to make what you wrote the
+verdict. The Agents page says how many are still open.
+
 **One agent, one area.** An agent that works on one thing should not read the rest.
 In **Settings › Tokens**, make a token for an assistant, label it with the agent's
 name and choose an area under **Limited to an area**. That agent sees the area's

@@ -104,11 +104,12 @@ func (s *Server) mcpServe(w http.ResponseWriter, r *http.Request) {
 }
 
 const mcpInstructions = `This is the user's GTD system (Getting Things Done): an inbox, next actions, projects, things they wait for, and notes.
-You act with the user's token. You can read, capture into their inbox, comment on items and, when asked for one, add a note. You cannot change, complete, move or delete anything: the user decides what becomes of what you write.
+You act with the user's token. You can read, capture into their inbox, comment on items and, when asked for one, add a note; a note you added you can replace with "update_note". You cannot change, complete, move or delete anything else: the user decides what becomes of what you write.
 - A text the user asks you to write for them (a summary, minutes, a write-up): "add_note". A thing to do is never a note.
 - "list_events" shows the appointments of a day from the user's calendars: what is fixed. Mention them in a daily overview; you cannot change them.
 - Notes are records of their day. "list_notes", "search" and "get_item" say when a note was written: say how old your source is, and do not present an old plan as open.
 - Something the user should do, decide or remember later: "capture" it, one thing per capture, in the user's language.
+- A decision you need from the user while working on a task: "ask", one call per decision, under a short key. They can ask you back under it and give a verdict; the answer to "ask" and "report" says where each decision stands.
 - If you are an agent working on a task for the user, tell them where it stands with "report": when you start, when you need an answer from them (status needs_you, with the question), and when you are done or failed. Use the same agent name and session for the whole task. The answer to a report lists what the user wrote back.
 - Read before you ask: "list_next_actions", "list_projects", "search" and "get_item" show what the user already has.
 - An entry titled "Confidential [REDACTED]" is something the user has but does not share with you. Its state and dates are real, so you can count it and plan around it. You may mention that it exists, with its date, and nothing else; you cannot comment on it, and a search never finds it. Do not ask the user to reveal it unless they bring it up.`
@@ -355,7 +356,48 @@ func (s *Server) mcpToolsFor(user string, local bool, area, name string) []mcp.T
 				if g.scoped() {
 					in.Agent = g.name // a bound token speaks under its own name only
 				}
-				return s.agentReport(user, in.Agent, in.Session, in.Status, in.Message, in.Title)
+				return s.agentReport(user, in.Agent, in.Session, in.Status, in.Message, in.Title, "")
+			},
+		},
+		{
+			Name: "ask",
+			Description: "For an agent working on a task for the user: put one decision you need from them, under a short key. Use it for the open points of a plan or spec, one call per decision, instead of one long needs_you report. " +
+				"The user sees each decision by itself, can ask you back under it, and gives a verdict. Call ask again with the same key to answer what they asked back. " +
+				"The answer, like that of report, lists every decision of this task: waiting_for_user, user_asked_back (with what they wrote: answer it) or decided (with the verdict). Only the user decides.",
+			Schema: schema(`"agent":{"type":"string","description":"Your name, as in report."},`+
+				`"session":{"type":"string","description":"The same id of this piece of work as in report."},`+
+				`"key":{"type":"string","description":"A short name for this decision, the same in every call about it: lower-case letters, digits, - and _, such as \"storage\" or \"api-shape\"."},`+
+				`"question":{"type":"string","description":"What is to be decided and what depends on it, or your answer to what the user asked back. Markdown allowed."},`+
+				`"options":{"type":"array","items":{"type":"string"},"description":"The choices, one line each, if there are distinct ones."},`+
+				`"recommend":{"type":"string","description":"What you would choose, and why, in a sentence."},`+
+				`"title":{"type":"string","description":"What the task is, in a few words. Used if this is the session's first call."}`, "agent", "session", "key", "question"),
+			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var in struct {
+					Agent, Session, Key, Question, Recommend, Title string
+					Options                                         []string
+				}
+				if err := mcp.Args(raw, &in); err != nil {
+					return nil, err
+				}
+				if g.scoped() {
+					in.Agent = g.name
+				}
+				text := strings.TrimSpace(in.Question)
+				if len(in.Options) > 12 {
+					return nil, fmt.Errorf("%w: ask takes up to 12 options", mcp.ErrArgs)
+				}
+				if len(in.Options) > 0 {
+					text += "\n\n**Options**\n"
+					for _, o := range in.Options {
+						if o = strings.Join(strings.Fields(o), " "); o != "" {
+							text += "\n- " + o
+						}
+					}
+				}
+				if r := strings.Join(strings.Fields(in.Recommend), " "); r != "" {
+					text += "\n\n**Recommended:** " + r
+				}
+				return s.agentReport(user, in.Agent, in.Session, core.AgentAsks, text, in.Title, in.Key)
 			},
 		},
 		{
@@ -557,10 +599,13 @@ func (s *Server) mcpToolsFor(user string, local bool, area, name string) []mcp.T
 					Cut     bool         `json:"text_cut,omitempty"`
 					Created time.Time    `json:"created"`
 					Updated time.Time    `json:"updated,omitzero"`
+					Rev     uint64       `json:"rev"`
+					Yours   bool         `json:"written_by_assistant,omitempty"` // a note update_note may replace
 					Thread  []mcpComment `json:"thread"`
 					Earlier int          `json:"earlier_comments,omitempty"` // not shown
 					Note    string       `json:"note,omitempty"`
-				}{mcpItem: g.item(brief(st, it, s.today(), nil)), Text: it.Body, Created: it.Created, Updated: it.Updated}
+				}{mcpItem: g.item(brief(st, it, s.today(), nil)), Text: it.Body, Created: it.Created, Updated: it.Updated, Rev: it.Rev,
+					Yours: it.Kind == core.KindNote && it.Generated && it.Source.Via == core.ViaMCP && (!g.scoped() || it.Source.Ref == g.name)}
 				if out.Text == "" {
 					out.Text = it.Original
 				}
@@ -821,7 +866,10 @@ func (s *Server) mcpToolsFor(user string, local bool, area, name string) []mcp.T
 				// A note, and nothing but a note: kind and state are set here,
 				// whatever the assistant sent. The space and the project are
 				// checked for the user as for any op of theirs.
-				note := map[string]any{"kind": core.KindNote, "state": core.StUnsorted, "title": title, "body": text, "generated": true}
+				// The source says an assistant wrote it, and which one if its
+				// token has a name: update_note goes by that.
+				note := map[string]any{"kind": core.KindNote, "state": core.StUnsorted, "title": title, "body": text, "generated": true,
+					"source": core.Source{Via: core.ViaMCP, Ref: g.name}}
 				if in.Project != "" {
 					note["state"], note["project"] = core.StFiled, in.Project
 				}
@@ -847,7 +895,72 @@ func (s *Server) mcpToolsFor(user string, local bool, area, name string) []mcp.T
 				if len(res.Ops) == 0 {
 					return nil, errors.New("the note was not stored")
 				}
-				return map[string]string{"added": "to the user's notes", "id": res.Ops[0].Item}, nil
+				return map[string]any{"added": "to the user's notes", "id": res.Ops[0].Item, "rev": 1}, nil
+			},
+		},
+		{
+			Name: "update_note",
+			Description: "Replace the text of a note that you wrote with add_note: for a spec or plan you keep current while the user decides its open points. Only notes written by an assistant (by you, if your token has a name) can be replaced, never the user's own. " +
+				"Pass the rev that get_item or add_note gave you: if the user changed the note since, the call is refused, and you read it again and keep what they changed.",
+			Schema: schema(`"id":{"type":"string"},`+
+				`"rev":{"type":"integer","description":"The note's rev as you last read it."},`+
+				`"text":{"type":"string","description":"The whole new text, in Markdown."},`+
+				`"title":{"type":"string","description":"A new title, if it changes."}`, "id", "rev", "text"),
+			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var in struct {
+					ID    string `json:"id"`
+					Rev   uint64 `json:"rev"`
+					Text  string `json:"text"`
+					Title string `json:"title"`
+				}
+				if err := mcp.Args(raw, &in); err != nil {
+					return nil, err
+				}
+				text, err := mcpText("update_note", in.Text)
+				if err != nil {
+					return nil, err
+				}
+				title := strings.Join(strings.Fields(in.Title), " ")
+				if len([]rune(title)) > 200 {
+					return nil, fmt.Errorf("%w: update_note takes a title of up to 200 characters", mcp.ErrArgs)
+				}
+				v, err := view()
+				if err != nil {
+					return nil, err
+				}
+				it, err := v.Find(in.ID)
+				if err != nil {
+					return nil, err
+				}
+				switch {
+				case g.outside(it.Space, it.ID):
+					return nil, gone(in.ID)
+				case g.withheld(it.Space, it.ID) != "":
+					return nil, g.refuse(it.ID)
+				case it.Kind != core.KindNote || !it.Generated || it.Source.Via != core.ViaMCP || it.Confidential || it.State == core.StTrashed ||
+					g.scoped() && it.Source.Ref != g.name:
+					return nil, fmt.Errorf("item %s is not a note you wrote: only a note made with add_note can be replaced, by the assistant that made it", it.ID)
+				case it.Rev != in.Rev:
+					return nil, fmt.Errorf("note %s is at rev %d, not %d: it was changed since you read it. Read it again with get_item and keep what changed", it.ID, it.Rev, in.Rev)
+				}
+				var changes []core.FieldChange
+				if text != it.Body {
+					changes = append(changes, core.FieldChange{Field: "body", Old: mustJSON(it.Body), New: mustJSON(text)})
+				}
+				if title != "" && title != it.Title {
+					changes = append(changes, core.FieldChange{Field: "title", Old: mustJSON(it.Title), New: mustJSON(title)})
+				}
+				if len(changes) == 0 {
+					return map[string]any{"id": it.ID, "rev": it.Rev, "unchanged": true}, nil
+				}
+				if _, err := v.Apply(it.Space, core.Op{Via: core.ViaMCP, Type: core.OpPatch, Item: it.ID, BaseRev: it.Rev, Changes: changes}); err != nil {
+					return nil, err
+				}
+				now, err := v.Find(it.ID)
+				if err != nil {
+					return nil, err
+				}
+				return map[string]any{"id": it.ID, "rev": now.Rev, "updated": "the note's text"}, nil
 			},
 		},
 		{
@@ -1024,14 +1137,18 @@ func (s *Server) mcpThread(thread []*core.Comment) []mcpComment {
 // agentReport is the report tool: it finds the capture of the agent's
 // session, or makes it, and adds the report to its thread. It answers with
 // what the user wrote there since the agent's last report.
-func (s *Server) agentReport(user, agent, session, status, message, title string) (any, error) {
+func (s *Server) agentReport(user, agent, session, status, message, title, topic string) (any, error) {
 	if !core.ValidAgentName(agent) {
 		return nil, fmt.Errorf("%w: agent is a short name without a colon", mcp.ErrArgs)
 	}
 	if session = strings.TrimSpace(session); session == "" || len(session) > 200 || strings.ContainsAny(session, "\n\r\x00") {
 		return nil, fmt.Errorf("%w: session is one line of up to 200 characters", mcp.ErrArgs)
 	}
-	if !slices.Contains([]string{core.AgentWorking, core.AgentNeedsYou, core.AgentDone, core.AgentFailed}, status) {
+	if status == core.AgentAsks {
+		if !core.ValidTopic(topic) {
+			return nil, fmt.Errorf("%w: key is a short name for the decision: up to 40 of a-z, 0-9, - and _", mcp.ErrArgs)
+		}
+	} else if topic != "" || !slices.Contains([]string{core.AgentWorking, core.AgentNeedsYou, core.AgentDone, core.AgentFailed}, status) {
 		return nil, fmt.Errorf("%w: status is working, needs_you, done or failed", mcp.ErrArgs)
 	}
 	message, err := mcpText("report", message)
@@ -1078,12 +1195,22 @@ func (s *Server) agentReport(user, agent, session, status, message, title string
 		return nil, err
 	}
 	if _, err := v.Apply(it.Space, core.Op{Via: core.ViaMCP, Type: core.OpComment, Item: it.ID,
-		Payload: mustJSON(core.Comment{Body: message, From: agent, Status: status})}); err != nil {
+		Payload: mustJSON(core.Comment{Body: message, From: agent, Status: status, Topic: topic})}); err != nil {
+		return nil, err
+	}
+	before := thread
+	if thread, err = v.Comments(it.Space, it.ID); err != nil {
 		return nil, err
 	}
 	// What the user wrote since this agent's last report.
 	replies := []mcpComment{}
-	for _, c := range s.mcpThread(thread) {
+	var plain []*core.Comment
+	for _, c := range before {
+		if c.Topic == "" { // what belongs to a decision is told with it
+			plain = append(plain, c)
+		}
+	}
+	for _, c := range s.mcpThread(plain) {
 		if c.Agent || c.Status != "" {
 			replies = replies[:0]
 			continue
@@ -1091,6 +1218,38 @@ func (s *Server) agentReport(user, agent, session, status, message, title string
 		replies = append(replies, c)
 	}
 	out := map[string]any{"item_id": it.ID, "started": started, "state": it.State, "user_wrote": replies}
+	// Where each decision stands, with what the user said under it since the
+	// agent's last word there.
+	type decision struct {
+		Key     string       `json:"key"`
+		State   string       `json:"state"` // waiting_for_user, user_asked_back, decided
+		Verdict string       `json:"verdict,omitempty"`
+		Said    []mcpComment `json:"user_wrote,omitempty"`
+	}
+	var decisions []decision
+	for _, d := range core.Decisions(thread) {
+		x := decision{Key: d.Key, State: "user_asked_back"}
+		switch {
+		case !d.Open():
+			x.State, x.Verdict = "decided", d.Verdict.Body
+		case d.Waits:
+			x.State = "waiting_for_user"
+		}
+		since := 0
+		for i, c := range d.Entries {
+			if c.From != "" {
+				since = i + 1
+			}
+		}
+		x.Said = s.mcpThread(d.Entries[since:])
+		if len(x.Said) == 0 || !d.Open() {
+			x.Said = nil
+		}
+		decisions = append(decisions, x)
+	}
+	if len(decisions) > 0 {
+		out["decisions"] = decisions
+	}
 	if it.State == core.StDone || it.State == core.StDropped || it.State == core.StTrashed {
 		out["closed_by_user"] = true // they are done with it: no need to report further
 	}

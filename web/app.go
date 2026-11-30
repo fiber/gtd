@@ -818,6 +818,16 @@ type commentView struct {
 	*core.Comment
 	AuthorName string `json:"author_name"`
 	BodyHTML   string `json:"body_html"`
+	// A comment that belongs to a decision of an agent's work (core.Decisions).
+	// The first one of each decision says where the decision stands.
+	InDecision bool          `json:"in_decision,omitempty"`
+	Decision   *decisionView `json:"decision,omitempty"`
+}
+
+type decisionView struct {
+	Key   string `json:"key"`
+	Open  bool   `json:"open"`
+	Waits bool   `json:"waits"` // the agent's word was the last: it is the reader's turn
 }
 
 func (s *Server) comments(w http.ResponseWriter, r *http.Request, a actor) error {
@@ -841,8 +851,15 @@ func (s *Server) comments(w http.ResponseWriter, r *http.Request, a actor) error
 	}
 	tk := s.tokensFor(v, it, s.lang(r, a.user))
 	out := []commentView{}
+	first, part := map[*core.Comment]*decisionView{}, map[*core.Comment]bool{}
+	for _, d := range core.Decisions(list) {
+		first[d.Entries[0]] = &decisionView{Key: d.Key, Open: d.Open(), Waits: d.Waits}
+		for _, c := range d.Entries {
+			part[c] = true
+		}
+	}
 	for _, c := range list {
-		cv := commentView{Comment: c, AuthorName: c.Author, BodyHTML: renderMarkdown(c.Body, tk)}
+		cv := commentView{Comment: c, AuthorName: c.Author, BodyHTML: renderMarkdown(c.Body, tk), InDecision: part[c], Decision: first[c]}
 		if u := s.st.User(c.Author); u != nil {
 			cv.AuthorName = u.Name
 		}

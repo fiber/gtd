@@ -25,6 +25,78 @@ const (
 	AgentFailed   = "failed"
 )
 
+// A decision an agent's work needs from the user (Decisions). The agent
+// asks under a key; the user asks back or decides under the same key.
+const (
+	AgentAsks = "question" // an agent's comment: a decision it needs, or more about one
+	Decided   = "decided"  // the user's comment: the verdict
+)
+
+// ValidTopic says whether s can be the key of a decision: up to 40 of
+// a-z, 0-9, - and _, starting with a letter or digit.
+func ValidTopic(s string) bool {
+	if s == "" || len(s) > 40 {
+		return false
+	}
+	for i, r := range s {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+		case (r == '-' || r == '_') && i > 0:
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// Decision is one decision of an agent's work, as the item's thread tells it.
+type Decision struct {
+	Key     string
+	Entries []*Comment // the question, what was asked back and answered, the verdict; oldest first
+	Verdict *Comment   // the user's verdict, while it holds
+	// Waits: the last word is the agent's, so it is the user's turn.
+	Waits bool
+}
+
+// Open says whether the decision is still to be made.
+func (d Decision) Open() bool { return d.Verdict == nil }
+
+// Decisions reads the decisions out of a thread (oldest first), in the
+// order they were first asked. A decision begins with an agent's comment
+// under a key. The user's comments under that key are questions back,
+// until one is the verdict; if the agent asks under the key again after
+// that, the decision is open again.
+func Decisions(thread []*Comment) []Decision {
+	var out []Decision
+	at := map[string]int{}
+	for _, c := range thread {
+		if c.Deleted || c.Topic == "" {
+			continue
+		}
+		i, known := at[c.Topic]
+		agent := c.From != ""
+		if !known {
+			if !agent {
+				continue // nobody asked
+			}
+			i = len(out)
+			at[c.Topic] = i
+			out = append(out, Decision{Key: c.Topic})
+		}
+		d := &out[i]
+		d.Entries = append(d.Entries, c)
+		switch {
+		case agent:
+			d.Verdict, d.Waits = nil, true
+		case c.Status == Decided:
+			d.Verdict, d.Waits = c, false
+		default:
+			d.Waits = false
+		}
+	}
+	return out
+}
+
 // Notification types for an agent's report.
 const (
 	NoteAgentNeedsYou = "agent_needs_you"
@@ -60,11 +132,16 @@ func agentComment(c *Comment) bool {
 	if c.From != "" && !ValidAgentName(c.From) {
 		return false
 	}
+	if c.Topic != "" && !ValidTopic(c.Topic) {
+		return false
+	}
 	switch c.Status {
 	case "":
 		return true
 	case AgentWorking, AgentNeedsYou, AgentDone, AgentFailed:
 		return c.From != ""
+	case AgentAsks:
+		return c.From != "" && c.Topic != ""
 	}
 	return false
 }
@@ -72,7 +149,7 @@ func agentComment(c *Comment) bool {
 // notifyAgent tells the user whose token it was that their agent needs
 // them, is done or failed. That it works is no news.
 func notifyAgent(res *Result, c *Comment, op Op) {
-	typ := map[string]string{AgentNeedsYou: NoteAgentNeedsYou, AgentDone: NoteAgentDone, AgentFailed: NoteAgentFailed}[c.Status]
+	typ := map[string]string{AgentNeedsYou: NoteAgentNeedsYou, AgentAsks: NoteAgentNeedsYou, AgentDone: NoteAgentDone, AgentFailed: NoteAgentFailed}[c.Status]
 	if op.Via != ViaMCP || typ == "" {
 		return
 	}
@@ -89,6 +166,7 @@ type AgentRun struct {
 	Line   string    // the first line of the agent's latest report
 	At     time.Time // when the agent last reported
 	Since  time.Time // since when the work has been in this status
+	Open   int       // decisions that are still to be made
 }
 
 // AgentState reads what an agent's work on an item is at, from the item's
@@ -139,7 +217,23 @@ func AgentState(it *Item, thread []*Comment, link string) (run AgentRun, ok bool
 		if status == "" {
 			status = AgentWorking // it said something, without saying where it stands
 		}
+		if status == AgentAsks {
+			status = AgentNeedsYou
+		}
 		set(status, c.TS)
+	}
+	// A decision the agent still waits for keeps the work with the user,
+	// whatever was said about another one since.
+	waits := false
+	for _, d := range Decisions(thread) {
+		if !d.Open() {
+			continue
+		}
+		run.Open++
+		if d.Waits && !waits && run.Status == AgentWorking {
+			waits = true
+			set(AgentNeedsYou, d.Entries[len(d.Entries)-1].TS)
+		}
 	}
 	return run, true
 }

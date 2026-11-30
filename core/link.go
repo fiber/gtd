@@ -69,10 +69,15 @@ func linkComment(c *Comment, via string) bool {
 		c.Outcome = ""
 		return agentComment(c) // From names the agent (agent.go)
 	}
-	if c.Status = ""; via != ViaLink {
-		c.From, c.Outcome = "", ""
-		return true
+	if via != ViaLink {
+		// A person's own comment. Under the key of a decision it may be the
+		// verdict (agent.go); it carries no other status.
+		if c.From, c.Outcome = "", ""; c.Status != Decided || c.Topic == "" {
+			c.Status = ""
+		}
+		return c.Topic == "" || ValidTopic(c.Topic)
 	}
+	c.Status, c.Topic = "", ""
 	switch c.Outcome {
 	case "", OutcomeDone, OutcomeDropped, OutcomeHandedBack, OutcomeReopened:
 		return c.From != ""

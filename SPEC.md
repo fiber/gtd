@@ -548,7 +548,7 @@ reachable through a gateway").
 - `GET /items/{id}` (`ETag: rev`) · `GET /items?space=&kind=&state=&project=&owner=&context=`
 - `POST /ops` — submit one or more ops (web, offline replay and CLI all use this).
   Returns the applied ops, or the error that rejected them (OFFLINE.md §3).
-- `GET /items/{id}/comments` · comments are created via ops
+- `GET /items/{id}/comments` · comments are created via ops (a comment may carry `topic`, the key of a decision of an agent's task, and a person's `status: decided` under it: COLLAB §6)
 - `POST /attachments` (multipart) → `{sha256, mime, size}` · `GET /att/{sha}` · `GET /att/{sha}/thumb`
 - `GET /search?q=` · `GET /engage?...`
 - `GET /done?days=|from=&to=&space=&area=&project=&who=&dropped=` → what was

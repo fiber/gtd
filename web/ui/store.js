@@ -494,8 +494,10 @@ export const store = {
   create(space, fields) {
     return this.ops(space, [{ type: 'create', payload: fields }]);
   },
-  comment(item, body) {
-    return this.ops(item.space, [{ type: 'comment', item: item.id, payload: { body } }]);
+  // extra: { topic } for a comment under a decision of an agent's work, and
+  // { topic, status: 'decided' } for the verdict.
+  comment(item, body, extra) {
+    return this.ops(item.space, [{ type: 'comment', item: item.id, payload: { body, ...(extra || {}) } }]);
   },
   // to says where it belongs, if not simply here: { link } sends it on to a
   // linked server, { space } is what Clarify will propose.

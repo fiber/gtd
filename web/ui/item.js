@@ -513,6 +513,56 @@ class Note extends View {
     await this.reload();
   }
 
+  comment(c) {
+    return html`
+      <div class="comment">
+        <div class="comment-head"><b>${c.from || c.author_name}</b> <span>${fmtTime(c.ts)}</span>
+          ${c.outcome ? html`<span class="chip unblocked">${t('link.outcome.' + c.outcome)}</span>` : nothing}
+          ${c.status ? html`<span class="chip agent-status" data-status=${c.status}>${t('agents.status.' + c.status)}</span>` : nothing}
+          ${c.deleted ? nothing : html`<button class="link" @click=${() => this.makeAction(c)}>${t('thread.make_action')}</button>`}</div>
+        ${c.deleted ? html`<p class="empty">${t('thread.deleted')}</p>` : html`<div class="body" .innerHTML=${c.body_html}></div>`}
+      </div>`;
+  }
+
+  // The decisions an agent's work needs (the server says which comments
+  // belong to which, and where each stands): the question, what was asked
+  // back and answered, and a field to ask back or to decide.
+  decisions() {
+    const all = this.comments || [];
+    const heads = all.filter((c) => c.decision);
+    if (!heads.length) return nothing;
+    const open = heads.filter((c) => c.decision.open).length;
+    return html`
+      <section class="decisions">
+        <h2>${t('decisions.title')} ${open ? html`<span class="chip waiting">${t('decisions.open', { n: open })}</span>` : nothing}</h2>
+        ${heads.map((h) => {
+          const d = h.decision;
+          const entries = all.filter((c) => c.in_decision && c.topic === d.key);
+          return html`
+            <details class="decision ${d.open ? 'open' : 'decided'}" ?open=${d.open}>
+              <summary><b>${d.key}</b>
+                <span class="chip ${d.open ? (d.waits ? 'waiting' : '') : 'unblocked'}">${d.open ? (d.waits ? t('decisions.yours') : t('decisions.theirs')) : t('agents.status.decided')}</span></summary>
+              ${entries.map((c) => this.comment(c))}
+              ${d.open ? html`<form class="inline decide" @submit=${(e) => e.preventDefault()}>
+                <textarea rows="1" placeholder=${t('decisions.say')} aria-label=${t('decisions.say')}></textarea>
+                <button type="button" title=${t('decisions.ask_hint')} @click=${(e) => this.sayOn(e, d.key, false)}>${t('decisions.ask')}</button>
+                <button type="button" class="primary" title=${t('decisions.decide_hint')} @click=${(e) => this.sayOn(e, d.key, true)}>${t('decisions.decide')}</button>
+              </form>` : nothing}
+            </details>`;
+        })}
+      </section>`;
+  }
+
+  async sayOn(e, key, verdict) {
+    const input = e.target.form.querySelector('textarea');
+    const text = input.value.trim();
+    if (!text) { input.focus(); return; }
+    await this.run(async () => {
+      await store.comment(this.item, text, verdict ? { topic: key, status: 'decided' } : { topic: key });
+      input.value = '';
+    });
+  }
+
   async addComment(e) {
     e.preventDefault();
     const input = e.target.querySelector('textarea');
@@ -879,16 +929,10 @@ class Note extends View {
         ${this.editing ? nothing : html`<gtd-note-extras .item=${it}></gtd-note-extras>`}
 
         <gtd-nudge .item=${it}></gtd-nudge>
+        ${this.decisions()}
         <section class="thread">
           <h2>${t('thread.title')}</h2>
-          ${(this.comments || []).map((c) => html`
-            <div class="comment">
-              <div class="comment-head"><b>${c.from || c.author_name}</b> <span>${fmtTime(c.ts)}</span>
-                ${c.outcome ? html`<span class="chip unblocked">${t('link.outcome.' + c.outcome)}</span>` : nothing}
-                ${c.status ? html`<span class="chip agent-status" data-status=${c.status}>${t('agents.status.' + c.status)}</span>` : nothing}
-                ${c.deleted ? nothing : html`<button class="link" @click=${() => this.makeAction(c)}>${t('thread.make_action')}</button>`}</div>
-              ${c.deleted ? html`<p class="empty">${t('thread.deleted')}</p>` : html`<div class="body" .innerHTML=${c.body_html}></div>`}
-            </div>`)}
+          ${(this.comments || []).filter((c) => !c.in_decision).map((c) => this.comment(c))}
           <form class="inline" @submit=${(e) => this.addComment(e)}>
             <textarea rows="1" placeholder=${t('thread.add')}
               @keydown=${(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.target.form.requestSubmit(); } }}></textarea>

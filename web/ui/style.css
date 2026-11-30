@@ -974,3 +974,12 @@ button.find-similar { position: fixed; z-index: 30; transform: translateX(-50%);
 .coach .proposal { font-weight: 600; }
 .prep p.why { margin: 0 0 6px; color: var(--muted); font-size: .85rem; }
 .notice.inbox-old { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+
+/* Decisions of an agent's work */
+.decisions { margin: 18px 0; }
+.decisions h2 { display: flex; gap: 8px; align-items: center; }
+.decision { border: 1px solid var(--line); border-radius: var(--r-m); padding: 8px 12px; margin: 8px 0; }
+.decision.open { border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); }
+.decision summary { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.decision .comment { margin: 8px 0; }
+.decision form.decide { margin-top: 8px; }

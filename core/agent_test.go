@@ -128,3 +128,110 @@ func TestAgentComment(t *testing.T) {
 	}
 	checkReplay(t, w)
 }
+
+// TestDecisions: a decision opens with an agent's question under a key, the
+// user asks back or decides, and the agent's work is with the user for as
+// long as one decision waits for them.
+func TestDecisions(t *testing.T) {
+	at := func(min int) time.Time { return time.Date(2026, 11, 30, 9, min, 0, 0, time.UTC) }
+	it := &Item{ID: "s", Kind: KindCapture, State: StInbox, Created: at(0), Source: Source{Via: ViaMCP, Ref: AgentRef("builder", "run-7"), By: "robin"}}
+	ask := func(min int, key, body string) *Comment {
+		return &Comment{TS: at(min), From: "builder", Status: AgentAsks, Topic: key, Body: body}
+	}
+	me := func(min int, key, status, body string) *Comment {
+		return &Comment{TS: at(min), Author: "robin", Topic: key, Status: status, Body: body}
+	}
+	for _, c := range []struct {
+		name   string
+		thread []*Comment
+		want   string // per decision: key:entries:open|decided:waits, then the run's status and since-minute
+	}{
+		{"two questions", []*Comment{ask(1, "db", "Which database?"), ask(2, "api", "REST or gRPC?")},
+			"db:1:open:waits api:1:open:waits | needs_you 1"},
+		{"asked back: the agent's turn, but the other one still waits", []*Comment{ask(1, "db", "?"), ask(2, "api", "?"), me(3, "db", "", "What does each cost?")},
+			"db:2:open: api:1:open:waits | needs_you 2"},
+		{"asked back on the only one: working", []*Comment{ask(1, "db", "?"), me(3, "db", "", "What does each cost?")},
+			"db:2:open: | working 3"},
+		{"the agent answers: the user's turn again", []*Comment{ask(1, "db", "?"), me(3, "db", "", "Cost?"), ask(5, "db", "A is free.")},
+			"db:3:open:waits | needs_you 5"},
+		{"decided", []*Comment{ask(1, "db", "?"), me(3, "db", Decided, "Take A.")},
+			"db:2:decided: | working 3"},
+		{"decided one of two", []*Comment{ask(1, "db", "?"), ask(2, "api", "?"), me(3, "db", Decided, "Take A.")},
+			"db:2:decided: api:1:open:waits | needs_you 2"},
+		{"asked again after the verdict: open again", []*Comment{ask(1, "db", "?"), me(3, "db", Decided, "Take A."), ask(6, "db", "A cannot do X. B?")},
+			"db:3:open:waits | needs_you 6"},
+		{"a verdict nobody asked for is a comment", []*Comment{me(3, "db", Decided, "Take A.")},
+			" | working 0"},
+		{"a deleted question", []*Comment{{TS: at(1), From: "builder", Status: AgentAsks, Topic: "db", Deleted: true}},
+			" | working 0"},
+		{"a plain answer does not close a decision", []*Comment{ask(1, "db", "?"), me(3, "", "", "Looking into it.")},
+			"db:1:open:waits | needs_you 1"},
+	} {
+		var got []string
+		for _, d := range Decisions(c.thread) {
+			s := d.Key + ":" + string(rune('0'+len(d.Entries))) + ":"
+			if d.Open() {
+				s += "open:"
+			} else {
+				s += "decided:"
+			}
+			if d.Waits {
+				s += "waits"
+			}
+			got = append(got, s)
+		}
+		run, _ := AgentState(it, c.thread, "")
+		line := strings.Join(got, " ") + " | " + run.Status + " " + run.Since.Format("4")
+		if line != c.want {
+			t.Errorf("%s:\n got  %q\n want %q", c.name, line, c.want)
+		}
+	}
+	for key, want := range map[string]bool{"db": true, "api-v2": true, "a_b": true, "": false, "-x": false, "Has Space": false, "DB": false, strings.Repeat("x", 41): false} {
+		if ValidTopic(key) != want {
+			t.Errorf("ValidTopic(%q) = %v", key, !want)
+		}
+	}
+}
+
+// TestDecisionComments: who may write what under a decision's key.
+func TestDecisionComments(t *testing.T) {
+	w := personal(t)
+	w.must(w.create("robin", Item{ID: "a", Kind: KindAction, Title: "a"}))
+	say := func(via string, c Comment) (*Comment, error) {
+		res, err := w.apply(Op{Actor: "robin", Via: via, Type: OpComment, Item: "a", Payload: mustJSON(c)})
+		if err != nil {
+			return nil, err
+		}
+		return res.Comments[0], nil
+	}
+	for _, bad := range []struct {
+		via string
+		c   Comment
+	}{
+		{ViaMCP, Comment{Body: "?", From: "builder", Status: AgentAsks}},                  // a question needs a key
+		{ViaMCP, Comment{Body: "?", Status: AgentAsks, Topic: "db"}},                      // and an agent
+		{ViaMCP, Comment{Body: "?", From: "builder", Status: AgentAsks, Topic: "Not OK"}}, // and a key that is one
+		{"web", Comment{Body: "A", Topic: "Not OK"}},
+	} {
+		if _, err := say(bad.via, bad.c); err == nil {
+			t.Errorf("accepted via %s: %+v", bad.via, bad.c)
+		}
+	}
+	if c, err := say(ViaMCP, Comment{Body: "Which?", From: "builder", Status: AgentAsks, Topic: "db"}); err != nil || c.Topic != "db" || c.Status != AgentAsks {
+		t.Errorf("the question: %+v, %v", c, err)
+	}
+	if c, err := say("web", Comment{Body: "Take A.", Topic: "db", Status: Decided}); err != nil || c.Status != Decided || c.Topic != "db" {
+		t.Errorf("the verdict: %+v, %v", c, err)
+	}
+	// A person's comment carries no agent's status, and no verdict without a key.
+	if c, err := say("web", Comment{Body: "x", Status: AgentDone, From: "builder"}); err != nil || c.Status != "" || c.From != "" {
+		t.Errorf("a person posing as an agent: %+v, %v", c, err)
+	}
+	if c, err := say("web", Comment{Body: "x", Status: Decided}); err != nil || c.Status != "" {
+		t.Errorf("a verdict without a key: %+v, %v", c, err)
+	}
+	// An agent cannot decide.
+	if _, err := say(ViaMCP, Comment{Body: "Take A.", From: "builder", Topic: "db", Status: Decided}); err == nil {
+		t.Error("an agent's verdict is accepted")
+	}
+}

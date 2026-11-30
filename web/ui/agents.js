@@ -20,6 +20,7 @@ class Agents extends View {
           <span class="title">${shown(r)}</span>
           ${r.line ? html`<span class="line">${r.line}</span>` : nothing}
           <span class="meta"><span class="chip agent">${r.agent}</span>
+            ${r.open_decisions ? html`<span class="chip waiting">${t('decisions.open', { n: r.open_decisions })}</span>` : nothing}
             <span class="chip">${fmtAgo(r.at || r.since)}</span>${meta(r, { state: true })}</span>
         </a>
       </div>`;

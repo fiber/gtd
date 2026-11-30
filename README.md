@@ -648,7 +648,7 @@ complete, move or delete anything, and it
 opens no other route of the server. A capture-only token works here too and gets
 the capture tool alone. Revoke a token in Settings and the assistant is out.
 
-Tools: `capture`, `comment`, `report`, `add_note`, `list_inbox`, `list_next_actions`,
+Tools: `capture`, `comment`, `report`, `ask`, `add_note`, `update_note`, `list_inbox`, `list_next_actions`,
 `list_waiting_for`, `list_projects`, `list_notes`, `list_events`, `get_item`,
 `get_project`, `search`, `list_agent_work`.
 
@@ -687,6 +687,16 @@ claude mcp add --scope local --transport http gtd https://example.org/gtd/mcp \
 ```
 
 A token without an area stays what it was: it reads everything you can read.
+
+**Decisions.** A plan usually has open points, and you rarely settle one without
+asking back. An agent puts each of them to you with `ask`, under a short key
+("storage", "api-shape"), with the options and what it would choose. On the task's
+page they appear under **Decisions**, one box each: **Ask back** keeps it open and
+the agent answers there; **Decide** makes what you wrote the verdict. The agent
+reads where each decision stands with its next `ask` or `report`. The spec itself
+can be a note the agent wrote with `add_note` and keeps current with `update_note`;
+it can replace only notes an assistant wrote, and never over an edit of yours it
+has not read.
 
 **Agents that report.** If you run agents (a Claude Code session on a branch, a
 nightly job), let them tell gtd where they stand, so that you see in one place which
