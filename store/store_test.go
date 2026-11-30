@@ -1239,3 +1239,97 @@ func TestMoveProject(t *testing.T) {
 		t.Errorf("after the second move: %s", p)
 	}
 }
+
+// TestDissolve: a shared space goes into one member's own space whole. Every
+// item keeps its place in the tree and its thread; actions become that
+// member's, and an open one of someone else waits for them. The dry run
+// changes nothing. Afterwards nobody is in the shared space, and both logs
+// replay to what is stored.
+func TestDissolve(t *testing.T) {
+	dir := t.TempDir()
+	s := must(Create(dir, "test"))
+	defer func() { s.Close() }()
+	deterministic(s)
+	check0(s.AddUser(core.User{ID: "robin", Name: "Robin"}))
+	check0(s.AddUser(core.User{ID: "dana", Name: "Dana"}))
+	check0(s.CreateSpace("net", "NET shared", []string{"robin", "dana"}))
+	check0(s.UpdateSpace("net", func(r *core.Space) error { r.People = []string{"Kim"}; return nil }))
+	robin, dana := must(s.View("robin")), must(s.View("dana"))
+	mk := func(v *View, space string, it core.Item) string {
+		t.Helper()
+		if it.Title == "" {
+			it.Title = it.ID
+		}
+		ops := must(v.Apply(space, core.Op{Via: "web", Type: core.OpCreate, Payload: raw(it)}))
+		return ops[0].Item
+	}
+	ops := mk(robin, "net", core.Item{ID: "ops", Kind: core.KindArea})
+	mk(robin, "net", core.Item{ID: "p", Kind: core.KindProject, Area: ops})
+	mk(robin, "net", core.Item{ID: "sub", Kind: core.KindProject, Parent: "p"})
+	mk(robin, "net", core.Item{ID: "a1", Kind: core.KindAction, Project: "sub", Owner: "robin"})
+	mk(robin, "net", core.Item{ID: "a2", Kind: core.KindAction, Project: "sub", Owner: "dana", BlockedBy: []string{"a1"}})
+	mk(robin, "net", core.Item{ID: "a3", Kind: core.KindAction, Owner: "dana", Context: "agenda:Kim"})
+	mk(robin, "net", core.Item{ID: "a4", Kind: core.KindAction, Owner: "dana"})
+	must(dana.Apply("net", core.Op{Via: "web", Type: core.OpTransition, Item: "a4", BaseRev: 1, Changes: []core.FieldChange{{Field: "state", New: raw("done")}}}))
+	mk(robin, "net", core.Item{ID: "loose", Kind: core.KindProject})
+	mk(robin, "net", core.Item{ID: "n1", Kind: core.KindNote, State: core.StFiled, Project: "p"})
+	mk(robin, "net", core.Item{ID: "n2", Kind: core.KindNote, State: core.StUnsorted})
+	must(dana.Apply("net", core.Op{Via: "web", Type: core.OpComment, Item: "a1", Payload: raw(core.Comment{Body: "dana's remark"})}))
+	mk(robin, "robin", core.Item{ID: "mine", Kind: core.KindAction})
+
+	rep, err := s.Dissolve("net", "robin", true)
+	check0(err)
+	if !rep.DryRun || rep.Items["action"] != 4 || rep.Items["project"] != 3 || rep.Items["area"] != 1 || rep.Items["note"] != 2 || rep.Others["dana"] != 2 {
+		t.Errorf("dry run: %+v", rep)
+	}
+	if n := len(must(dana.Items("net", func(*core.Item) bool { return true }))); n != 10 {
+		t.Fatalf("after the dry run the space holds %d items, want 10", n)
+	}
+	for _, bad := range [][2]string{{"robin", "robin"}, {"net", "nobody"}, {"nowhere", "robin"}} {
+		if _, err := s.Dissolve(bad[0], bad[1], false); err == nil {
+			t.Errorf("Dissolve(%s, %s) is accepted", bad[0], bad[1])
+		}
+	}
+
+	rep, err = s.Dissolve("net", "robin", false)
+	check0(err)
+	get := func(id string) *core.Item { return must(robin.Item("robin", id)) }
+	top := rep.Area
+	if a := get(top); a.Kind != core.KindArea || a.Title != "NET shared" {
+		t.Errorf("the area for the space: %+v", a)
+	}
+	if get("ops").Parent != top || get("p").Area != "ops" || get("sub").Parent != "p" || get("loose").Area != top || get("n1").Project != "p" || get("n2").Area != top {
+		t.Errorf("the tree: ops<%s p@%s sub<%s loose@%s n1/%s n2@%s", get("ops").Parent, get("p").Area, get("sub").Parent, get("loose").Area, get("n1").Project, get("n2").Area)
+	}
+	if a1, a2, a3, a4 := get("a1"), get("a2"), get("a3"), get("a4"); a1.Owner != "robin" || a1.State != core.StNext || a1.WaitingOn != "" ||
+		a2.Owner != "robin" || a2.State != core.StPlanned || a2.WaitingOn != "Dana" || len(a2.BlockedBy) != 1 ||
+		a3.Owner != "robin" || a3.State != core.StWaiting || a3.WaitingOn != "Dana" || a3.Context != "agenda:Kim" || a3.Area != top ||
+		a4.State != core.StDone || a4.WaitingOn != "" {
+		t.Errorf("the actions: %+v\n%+v\n%+v\n%+v", a1, a2, a3, a4)
+	}
+	if cs := must(robin.Comments("robin", "a1")); len(cs) != 1 || cs[0].Body != "dana's remark" || cs[0].Author != "dana" {
+		t.Errorf("the thread of a1: %+v", cs)
+	}
+	if get("mine").Area != "" {
+		t.Error("robin's own action was touched")
+	}
+	// Nobody is in the shared space; dana sees none of it.
+	if _, err := dana.Item("net", "a2"); err == nil {
+		t.Error("dana still reads the dissolved space")
+	}
+	if _, err := dana.Item("robin", "a2"); err == nil {
+		t.Error("dana reads robin's space")
+	}
+	if got := must(s.View("robin")).Spaces(); len(got) != 1 || got[0].ID != "robin" || !slices.Contains(got[0].People, "Kim") {
+		t.Errorf("robin's spaces: %+v", got)
+	}
+	if problems := check(s); len(problems) > 0 {
+		t.Errorf("after dissolving: %s", strings.Join(problems, "\n"))
+	}
+	// It survives a restart.
+	check0(s.Close())
+	s = must(Open(dir))
+	if it := must(must(s.View("robin")).Item("robin", "a2")); it.WaitingOn != "Dana" {
+		t.Errorf("after reopening: %+v", it)
+	}
+}

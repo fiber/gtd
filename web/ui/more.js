@@ -21,7 +21,7 @@ class Areas extends View {
     const input = e.target.querySelector('input');
     if (!input.value.trim()) return;
     await this.run(async () => {
-      await store.create(this.space, { kind: 'area', title: input.value.trim() });
+      await store.create(this.space, { kind: 'area', title: input.value.trim(), ...(this.parent ? { parent: this.parent } : {}) });
       input.value = '';
     });
   }
@@ -31,11 +31,13 @@ class Areas extends View {
       <header class="bar"><h1>${t('nav.areas')}</h1></header>
       <form class="inline" @submit=${(e) => this.add(e)}>
         <input type="text" placeholder=${t('areas.new')}>
-        ${store.me.spaces.length > 1 ? select(store.me.spaces.map((s) => ({ id: s.id, title: s.name })), this.space, (v) => { this.space = v; }) : nothing}
+        ${store.me.spaces.length > 1 ? select(store.me.spaces.map((s) => ({ id: s.id, title: s.name })), this.space, (v) => { this.space = v; this.parent = ''; this.requestUpdate(); }) : nothing}
+        ${this.list.some((a) => a.space === this.space && a.state === 'active') ? select(this.list.filter((a) => a.space === this.space && a.state === 'active').map((a) => ({ id: a.id, title: '\u00a0\u00a0'.repeat(a.depth) + a.title })),
+          this.parent || '', (v) => { this.parent = v; this.requestUpdate(); }, t('areas.top')) : nothing}
         <button>${t('action.add')}</button>
       </form>
       ${this.list.map((a) => html`
-        <div class="row ${a.state === 'retired' ? 'finished' : ''}" tabindex="0">
+        <div class="row ${a.state === 'retired' ? 'finished' : ''}" tabindex="0" style=${'margin-left:' + a.depth * 22 + 'px'}>
           <a class="row-main" href=${'i/' + a.id}>
             <span class="title">${a.title}</span>
             <span class="meta">

@@ -787,7 +787,12 @@ func validate(ws *State, it *Item) error {
 	if err := ref("project", it.Project, KindProject, KindAction, KindNote); err != nil {
 		return err
 	}
-	if err := ref("parent", it.Parent, KindProject, KindProject); err != nil {
+	// A project's parent is a project, an area's an area: both are trees.
+	parentKind := KindProject
+	if it.Kind == KindArea {
+		parentKind = KindArea
+	}
+	if err := ref("parent", it.Parent, parentKind, KindProject, KindArea); err != nil {
 		return err
 	}
 	if it.Parent != "" && reaches(ws, []string{it.Parent}, it.ID, func(x *Item) []string { return []string{x.Parent} }) {

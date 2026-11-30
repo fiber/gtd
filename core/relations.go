@@ -39,6 +39,52 @@ func (it *Item) InArea(area string) bool {
 	return area != "" && (it.Area == area || slices.Contains(it.MoreAreas, area))
 }
 
+// Areas form a tree: an area may have a parent area (SPEC §1). What is in
+// a sub-area is in the area above it too.
+
+// AreaWithin reports whether the area id is area or lies below it.
+func AreaWithin(st *State, id, area string) bool {
+	for n := 0; id != "" && n < 50; n++ {
+		if id == area {
+			return true
+		}
+		a := st.Item(id)
+		if a == nil || a.Kind != KindArea {
+			return false
+		}
+		id = a.Parent
+	}
+	return false
+}
+
+// inAreaTree reports whether the item names area or one of its sub-areas.
+func inAreaTree(st *State, it *Item, area string) bool {
+	if it.Kind == KindArea {
+		return AreaWithin(st, it.ID, area)
+	}
+	for _, a := range it.Areas() {
+		if AreaWithin(st, a, area) {
+			return true
+		}
+	}
+	return false
+}
+
+// AreaPath is an area's title with those of the areas above it, the top
+// first: "Work › Network".
+func AreaPath(st *State, id string) string {
+	var parts []string
+	for n := 0; id != "" && n < 50; n++ {
+		a := st.Item(id)
+		if a == nil || a.Kind != KindArea {
+			break
+		}
+		parts = append([]string{a.Title}, parts...)
+		id = a.Parent
+	}
+	return strings.Join(parts, " › ")
+}
+
 // UnderArea reports whether an action or note belongs to an area: it is in
 // it itself, or one of the projects it counts for is, or a project above
 // one of those. A project belongs to it if it or a project above it is in it.
@@ -46,8 +92,11 @@ func UnderArea(st *State, it *Item, area string) bool {
 	if area == "" || it == nil {
 		return false
 	}
-	if it.InArea(area) {
+	if inAreaTree(st, it, area) {
 		return true
+	}
+	if it.Kind == KindArea {
+		return false
 	}
 	up := it.Projects()
 	if it.Kind == KindProject {
@@ -59,7 +108,7 @@ func UnderArea(st *State, it *Item, area string) bool {
 			if p == nil {
 				break
 			}
-			if p.InArea(area) {
+			if inAreaTree(st, p, area) {
 				return true
 			}
 			id = p.Parent

@@ -138,6 +138,19 @@ treatment (title shown, text withheld).
   open follow-up with the conversation link as `source_ref`.
 
 
+Built (2026-11-30), `store.Dissolve`: **a shared space is dissolved into one
+member's personal space** (`POST /admin/spaces/{id}/dissolve {into, dry_run}`,
+`gtd space dissolve`, Settings › Administration). In one batch every item leaves
+the shared space and arrives in the personal one (`move` ops with `whole: true`,
+`core.WholeSet`, `core.RelocateWhole`): areas too, and each item keeps its project,
+parent, areas, blockers and thread. Every action becomes the member's own; an open
+one that was another member's waits for that person by name (`next` becomes
+`waiting`), unless it waited for someone already. An area with the space's name is
+created; the space's top areas go under it, and projects, actions and notes that
+had neither area nor project go into it. The target takes the space's templates
+and people it lacks. Then the shared space's members are removed: it is empty, and
+its op log stays. `dry_run` changes nothing and reports the counts.
+
 Built (2026-11-30), `web/local.go`: **giving an action to another user of the same
 server, without a shared space.** `POST /items/{id}/delegate {to}` with the ID or
 name of an active, non-service user who is not a member of the item's shared space

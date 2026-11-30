@@ -712,7 +712,7 @@ func (s *Server) items(w http.ResponseWriter, r *http.Request, a actor) error {
 	var list []*core.Item
 	st.Each(func(it *core.Item) {
 		if match(q.Get("kind"), it.Kind) && match(q.Get("state"), it.State) && (q.Get("project") == "" || it.ForProject(q.Get("project"))) &&
-			match(q.Get("owner"), it.Owner) && match(q.Get("context"), it.Context) && (q.Get("area") == "" || it.InArea(q.Get("area"))) {
+			match(q.Get("owner"), it.Owner) && match(q.Get("context"), it.Context) && (q.Get("area") == "" || core.UnderArea(st, it, q.Get("area"))) {
 			list = append(list, it)
 		}
 	})
@@ -1045,7 +1045,7 @@ func (s *Server) engage(w http.ResponseWriter, r *http.Request, a actor) error {
 		}
 		st.Each(func(it *core.Item) {
 			if it.Kind == core.KindArea && it.State == core.StActive {
-				areas = append(areas, Named{ID: it.ID, Title: it.Title})
+				areas = append(areas, Named{ID: it.ID, Title: core.AreaPath(st, it.ID)})
 			}
 		})
 		mine := core.Engage(st, a.user, today, core.EngageFilter{})
@@ -1259,8 +1259,10 @@ func (s *Server) areas(w http.ResponseWriter, r *http.Request, a actor) error {
 	}
 	type area struct {
 		Brief
-		Projects int `json:"projects"`
-		Actions  int `json:"actions"`
+		Projects int    `json:"projects"` // active, sub-areas included
+		Actions  int    `json:"actions"`  // open, sub-areas included
+		Depth    int    `json:"depth"`    // 0 for an area at the top
+		Parent   string `json:"parent,omitempty"`
 	}
 	out := []area{}
 	for _, sp := range v.Spaces() {
@@ -1269,24 +1271,26 @@ func (s *Server) areas(w http.ResponseWriter, r *http.Request, a actor) error {
 			return err
 		}
 		var list []*core.Item
-		projects, actions := map[string]int{}, map[string]int{}
 		st.Each(func(it *core.Item) {
-			switch {
-			case it.Kind == core.KindArea:
+			if it.Kind == core.KindArea {
 				list = append(list, it)
-			case it.Kind == core.KindProject && it.State == core.StActive:
-				for _, a := range it.Areas() { // counted in every area it is in
-					projects[a]++
-				}
-			case it.Kind == core.KindAction && !finished(it.State):
-				for _, a := range it.Areas() {
-					actions[a]++
-				}
 			}
 		})
-		sort.Slice(list, func(i, j int) bool { return list[i].ID < list[j].ID })
+		// As a tree: each area followed by its sub-areas, by title.
+		path := map[string]string{}
 		for _, it := range list {
-			out = append(out, area{brief(st, it, s.today(), nil), projects[it.ID], actions[it.ID]})
+			path[it.ID] = strings.ToLower(core.AreaPath(st, it.ID))
+		}
+		sort.Slice(list, func(i, j int) bool { return path[list[i].ID] < path[list[j].ID] })
+		for _, it := range list {
+			projects, actions := core.AreaOpen(st, it.ID)
+			active := 0
+			for _, p := range projects {
+				if p.State == core.StActive {
+					active++
+				}
+			}
+			out = append(out, area{brief(st, it, s.today(), nil), active, len(actions), strings.Count(core.AreaPath(st, it.ID), " › "), it.Parent})
 		}
 	}
 	return reply(w, out)

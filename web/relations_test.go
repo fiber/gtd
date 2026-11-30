@@ -234,7 +234,8 @@ func TestRelationsOverHTTP(t *testing.T) {
 	for _, a := range areas {
 		counts[a.Title] = [2]int{a.Projects, a.Actions}
 	}
-	if counts["Work"] != [2]int{1, 1} || counts["Home"] != [2]int{0, 1} {
+	// An area counts what is in its projects too (core.AreaOpen).
+	if counts["Work"] != [2]int{1, 3} || counts["Home"] != [2]int{0, 1} {
 		t.Errorf("area counts: %v", counts)
 	}
 	for _, area := range []string{work, home} {

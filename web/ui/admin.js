@@ -7,7 +7,7 @@ import { t } from './i18n.js';
 import { View, html, nothing, toast } from './widgets.js';
 
 class Admin extends View {
-  static properties = { locked: { state: true }, users: { state: true }, spaces: { state: true }, error: { state: true } };
+  static properties = { locked: { state: true }, users: { state: true }, spaces: { state: true }, error: { state: true }, preview: { state: true } };
 
   async reload() {
     try {
@@ -52,6 +52,25 @@ class Admin extends View {
       if (f.password.value) await store.adminSetPassword(id, f.password.value);
       f.reset();
     }, 'admin.user_added');
+  }
+
+  // Dissolving a shared space: first what it would move, then, on a second
+  // press, the move itself. It cannot be taken back from here.
+  async dissolve(sp, into, dry) {
+    this.error = null;
+    try {
+      const rep = await store.adminDissolve(sp.id, into, dry);
+      this.preview = dry ? rep : null;
+      if (!dry) {
+        toast(t('admin.dissolve_done', { name: sp.name }));
+        await store.loadMe();
+        document.querySelector('gtd-app').requestUpdate();
+        await this.reload();
+      }
+    } catch (e) {
+      if (e.message === 'admin.locked') this.locked = true;
+      else this.error = t(e.message);
+    }
   }
 
   setPassword(e, id) {
@@ -119,10 +138,20 @@ class Admin extends View {
           <div class="row"><span class="row-main"><span class="title">${sp.name}</span>
             <span class="meta"><span class="chip">${sp.id}</span></span></span></div>
           <div class="chips members">${users.filter((u) => !u.service).map((u) => {
-            const on = sp.members.includes(u.id);
+            const on = (sp.members || []).includes(u.id);
             return html`<button type="button" class="chip pick ${on ? 'on' : ''}" title=${t(on ? 'admin.remove_member' : 'admin.add_member')}
               @click=${() => this.act(() => store.adminSetMember(sp.id, u.id, !on))}>${u.name || u.id}</button>`;
-          })}</div>`)}
+          })}</div>
+          ${(sp.members || []).length ? html`<div class="dissolve">
+            <small>${t('admin.dissolve_about')}</small>
+            ${sp.members.map((m) => html`<button type="button" @click=${() => this.dissolve(sp, m, true)}>${t('admin.dissolve_into', { name: users.find((u) => u.id === m)?.name || m })}</button>`)}
+            ${this.preview?.space === sp.id ? html`<p class="notice">
+              <span>${t('admin.dissolve_preview', { n: Object.values(this.preview.items).reduce((a, b) => a + b, 0), name: this.preview.into })}
+                ${Object.entries(this.preview.items).map(([k, n]) => html`<span class="chip">${n} × ${t('kind.' + k)}</span> `)}
+                ${Object.entries(this.preview.others || {}).map(([who, n]) => html`<br>${t('admin.dissolve_others', { n, who, name: this.preview.into })}`)}</span>
+              <button type="button" class="primary" @click=${() => this.dissolve(sp, this.preview.into, false)}>${t('admin.dissolve_do')}</button>
+              <button type="button" @click=${() => { this.preview = null; }}>${t('action.cancel')}</button></p>` : nothing}
+          </div>` : html`<p><small>${t('admin.dissolved')}</small></p>`}`)}
         <form class="password" @submit=${(e) => this.addSpace(e)}>
           <div class="field"><label>${t('admin.space_id')}</label><input type="text" name="id" required pattern="[a-z0-9]([a-z0-9]|-)*" maxlength="64" autocapitalize="off">
             <small>${t('admin.id_hint')}</small></div>

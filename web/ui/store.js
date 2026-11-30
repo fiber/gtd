@@ -575,6 +575,7 @@ export const store = {
   adminUnlock: (password) => post('/admin/unlock', { password }),
   adminUsers: () => get('/admin/users'),
   adminSpaces: () => get('/admin/spaces'),
+  adminDissolve: (space, into, dry) => post(`/admin/spaces/${encodeURIComponent(space)}/dissolve`, { into, dry_run: !!dry }),
   adminAddUser: (user) => post('/admin/users', user),
   adminSetUser: (id, change) => put('/admin/users/' + encodeURIComponent(id), change),
   adminSetPassword: (id, password) => put(`/admin/users/${encodeURIComponent(id)}/password`, { password }),

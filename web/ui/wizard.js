@@ -195,6 +195,25 @@ class Wizard extends View {
       </div>`;
   }
 
+  // The fields that are not what the step asks: folded away, and the fold
+  // says how many of them are set or have a suggestion. Whether it is open
+  // is remembered on this device. A field with an error opens it.
+  more(s) {
+    const list = (s.fields || []).filter((f) => f.more);
+    if (!list.length) return nothing;
+    const empty = (f) => !this.values[f.key] || (f.key === 'restrict' && this.values[f.key] === (f.options?.[0]?.value ?? ''));
+    const set = list.filter((f) => !empty(f)).length;
+    const hinted = list.filter((f) => f.suggest?.length && empty(f)).length;
+    let open = false;
+    try { open = localStorage.getItem('gtd.clarify.more') === '1'; } catch { /* private browsing */ }
+    open = open || list.some((f) => f.key === this.error?.field);
+    return html`
+      <details class="more-fields" ?open=${open} @toggle=${(e) => { try { localStorage.setItem('gtd.clarify.more', e.target.open ? '1' : '0'); } catch { /* private browsing */ } }}>
+        <summary>${t('wizard.more')}${set ? html` <span class="chip">${t('wizard.more_set', { n: set })}</span>` : nothing}${hinted ? html` <span class="chip proposal">✦ ${hinted}</span>` : nothing}</summary>
+        <div class="fields">${list.map((f) => this.field(f))}</div>
+      </details>`;
+  }
+
   // What the step shows besides the question: the original capture, its
   // attachments, what was already done, the plan so far.
   data(d) {
@@ -254,7 +273,8 @@ class Wizard extends View {
           <button type="button" class="ai take" title=${t('clarify.take_hint')} @click=${() => this.take()}>${t('clarify.take')} <kbd>Alt+T</kbd></button>` : nothing}</h1>
         ${panel ? nothing : subject}
         ${this.data(panel ? { done: d.done, people: d.people } : s.data)}
-        <div class="fields">${(s.fields || []).map((f) => this.field(f))}</div>
+        <div class="fields">${(s.fields || []).filter((f) => !f.more).map((f) => this.field(f))}</div>
+        ${this.more(s)}
         ${panel ? this.data({ after: d.after }) : nothing}
         ${this.error && !s.fields?.some((f) => f.key === this.error.field) ? html`<p class="error">${this.error.text}</p>` : nothing}
         <div class="buttons ${form ? 'form' : 'choice'}">

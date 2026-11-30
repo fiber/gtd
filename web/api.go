@@ -138,6 +138,7 @@ func New(st *store.Store) *Server {
 	s.mux.HandleFunc("POST /api/v1/admin/spaces", s.admin(s.createSpace))
 	s.mux.HandleFunc("PUT /api/v1/admin/spaces/{id}/members/{user}", s.admin(s.setMember))
 	s.mux.HandleFunc("DELETE /api/v1/admin/spaces/{id}/members/{user}", s.admin(s.setMember))
+	s.mux.HandleFunc("POST /api/v1/admin/spaces/{id}/dissolve", s.admin(s.dissolve))
 	s.initApp()
 	return s
 }
@@ -827,6 +828,26 @@ func (s *Server) setMember(w http.ResponseWriter, r *http.Request, a actor) erro
 		return err
 	}
 	return reply(w, map[string]string{"id": r.PathValue("id")})
+}
+
+// dissolve moves everything in a shared space into one member's own space
+// and empties the shared space of members (store.Dissolve). With dry_run it
+// only says what would move.
+//
+//	POST /admin/spaces/{id}/dissolve {into, dry_run} → store.Dissolved
+func (s *Server) dissolve(w http.ResponseWriter, r *http.Request, a actor) error {
+	var in struct {
+		Into   string `json:"into"`
+		DryRun bool   `json:"dry_run"`
+	}
+	if err := body(r, &in); err != nil {
+		return err
+	}
+	rep, err := s.st.Dissolve(r.PathValue("id"), in.Into, in.DryRun)
+	if err != nil {
+		return err
+	}
+	return reply(w, rep)
 }
 
 // ---- in-process transport ----

@@ -632,6 +632,11 @@ class Note extends View {
       belongs.push(this.multi(t('item.builds_on'), it.foundations, o.projects.filter((p) => p.id !== it.id), 'p/',
         (ids) => this.set('builds_on', ids), t('option.add_builds_on'), t('item.builds_on_about')));
     }
+    if (it.kind === 'area') {
+      // An area may lie in another one: Work › Network.
+      belongs.push(html`<div class="field"><label>${t('field.parent_area')}</label>
+        ${select(o.areas.filter((x) => x.id !== it.id && !x.title.startsWith(o.areas.find((y) => y.id === it.id)?.title + ' › ')), it.parent, (v) => this.set('parent', v), t('option.none'))}</div>`);
+    }
     if (['action', 'project', 'note'].includes(it.kind)) {
       // Every area it is in; the first is the one lists show it under.
       belongs.push(this.multi(t('field.area'), it.areas, o.areas, 'i/',

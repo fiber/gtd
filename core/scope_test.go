@@ -112,3 +112,53 @@ func TestAreaOpen(t *testing.T) {
 		t.Errorf("Engage without an area: %d, want 5", n)
 	}
 }
+
+// TestSubAreas: an area may lie in another; what is in the lower one is in
+// the upper one too, for lists and for an agent's scope.
+func TestSubAreas(t *testing.T) {
+	w := personal(t)
+	mk := func(it Item) error {
+		it.Title = it.ID
+		return w.create("robin", it)
+	}
+	w.must(mk(Item{ID: "work", Kind: KindArea}))
+	w.must(mk(Item{ID: "net", Kind: KindArea, Parent: "work"}))
+	w.must(mk(Item{ID: "lab", Kind: KindArea, Parent: "net"}))
+	w.must(mk(Item{ID: "home", Kind: KindArea}))
+	w.must(mk(Item{ID: "p", Kind: KindProject, Area: "lab"}))
+	w.must(mk(Item{ID: "a", Kind: KindAction, Project: "p"}))
+	w.must(mk(Item{ID: "b", Kind: KindAction, Area: "net"}))
+	w.must(mk(Item{ID: "c", Kind: KindAction, Area: "home"}))
+	if err := mk(Item{ID: "bad", Kind: KindArea, Parent: "p"}); err == nil {
+		t.Error("an area under a project is accepted")
+	}
+	if err := mk(Item{ID: "bad2", Kind: KindProject, Parent: "work"}); err == nil {
+		t.Error("a project whose parent is an area is accepted")
+	}
+	if err := w.patch("robin", "work", "parent", "lab"); err == nil {
+		t.Error("an area under its own sub-area is accepted")
+	}
+	if got := AreaPath(w.st, "lab"); got != "work › net › lab" {
+		t.Errorf("path: %q", got)
+	}
+	for _, c := range []struct {
+		item, area string
+		want       bool
+	}{{"a", "work", true}, {"a", "net", true}, {"a", "lab", true}, {"b", "work", true}, {"b", "lab", false}, {"c", "work", false}, {"lab", "work", true}, {"work", "lab", false}} {
+		if got := UnderArea(w.st, w.st.Items[c.item], c.area); got != c.want {
+			t.Errorf("%s under %s: %v", c.item, c.area, got)
+		}
+	}
+	var got []string
+	for id := range AreaScope(w.st, "net") {
+		got = append(got, id)
+	}
+	sort.Strings(got)
+	if want := "a b lab net p"; strings.Join(got, " ") != want {
+		t.Errorf("scope of net: %s, want %s", strings.Join(got, " "), want)
+	}
+	_, actions := AreaOpen(w.st, "work")
+	if len(actions) != 2 {
+		t.Errorf("open actions under work: %d, want 2", len(actions))
+	}
+}

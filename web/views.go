@@ -364,6 +364,7 @@ func spaceOptions(st *core.State, user string) *SpaceOptions {
 		n := Named{ID: it.ID, Title: it.Title, State: it.State}
 		switch {
 		case it.Kind == core.KindArea && it.State == core.StActive:
+			n.Title = core.AreaPath(st, it.ID)
 			o.Areas = append(o.Areas, n)
 		case it.Kind == core.KindProject && !finished(it.State):
 			o.Projects = append(o.Projects, n)

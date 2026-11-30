@@ -53,6 +53,15 @@ gtd user add -name Dana dana && gtd user passwd dana
 gtd space create -name Family family robin dana       # a shared space, optional
 ```
 
+**Dissolving a shared space.** If a shared space turned out to be one person's
+work, Settings › Administration can dissolve it: choose the member whose own space
+takes everything, read the preview (how many items, and whose open actions become
+"waiting for" that person), then confirm. Areas, projects, threads and history move
+as they are; an area named after the space is made to hold them. Nobody is in the
+shared space afterwards. From the command line: `gtd space dissolve -dry-run <space>
+<user>`, then without `-dry-run`.
+
+
 `$GTD_DATA/config.yaml`:
 
 ```yaml

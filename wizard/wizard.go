@@ -46,6 +46,10 @@ type Field struct {
 	// the capture. They are offered, never preselected: a suggestion becomes a
 	// choice only by a tap (invariant 2).
 	Suggest []Option `json:"suggest,omitempty"`
+	// More: not one of the questions the step is about. The client keeps
+	// these folded away until asked for (Clarify: everything but what it
+	// becomes, its title, its project and who does it).
+	More bool `json:"more,omitempty"`
 }
 
 // Step is what the client shows.
@@ -142,7 +146,7 @@ func NewEnv(st *core.State, user, today string) Env {
 		case it.Kind == core.KindProject && (it.State == core.StActive || it.State == core.StSomeday):
 			env.Projects = append(env.Projects, Ref{it.ID, it.Title, it.Area, it.Rev})
 		case it.Kind == core.KindArea && it.State == core.StActive:
-			env.Areas = append(env.Areas, Ref{ID: it.ID, Title: it.Title})
+			env.Areas = append(env.Areas, Ref{ID: it.ID, Title: core.AreaPath(st, it.ID)})
 		}
 	})
 	for _, refs := range [][]Ref{env.Projects, env.Areas} {

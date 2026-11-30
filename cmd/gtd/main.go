@@ -10,11 +10,13 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"mime/multipart"
 	"net/url"
 	"os"
 	"os/user"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -63,6 +65,7 @@ const usage = `usage: gtd [-data dir] [-user id] [-key pubkey-file] <command>
   user deactivate <id> | activate <id>      lock a user out, or let them in again; nothing is deleted
   user rename <id> <name>                   change the display name
   space create [-name n] <id> [member]... | add-member <space> <user> | rm-member <space> <user>
+  space dissolve [-dry-run] <space> <user>  move all of a shared space into that member's own space
 
   -data  data directory (default $GTD_DATA)
   -user  user to act as (default $GTD_USER, then $USER)
@@ -785,6 +788,46 @@ func cmdSpace(g globals, sub string, args []string, stdout io.Writer) error {
 			return err
 		}
 		fmt.Fprintf(stdout, "space %s created with %d members\n", args[0], len(args)-1)
+		return nil
+	case "dissolve":
+		var dry bool
+		args, err := flags("space dissolve", args, func(fs *flag.FlagSet) { fs.BoolVar(&dry, "dry-run", false, "") })
+		if err != nil {
+			return err
+		}
+		if err := want("space dissolve", args, 2, "a shared space and the member whose own space takes it"); err != nil {
+			return err
+		}
+		c, err := connect(g, false)
+		if err != nil {
+			return err
+		}
+		defer c.close()
+		var rep struct {
+			Items   map[string]int `json:"items"`
+			Others  map[string]int `json:"others"`
+			Members []string       `json:"members"`
+		}
+		if err := c.do("POST", "/api/v1/admin/spaces/"+url.PathEscape(args[0])+"/dissolve", map[string]any{"into": args[1], "dry_run": dry}, &rep); err != nil {
+			return err
+		}
+		verb := "moved"
+		if dry {
+			verb = "would move"
+			fmt.Fprintf(stdout, "dry run: nothing is changed\n")
+		}
+		fmt.Fprintf(stdout, "space %s (members: %s) into the space of %s\n", args[0], strings.Join(rep.Members, ", "), args[1])
+		for _, kind := range []string{"area", "project", "action", "note", "capture"} {
+			if n := rep.Items[kind]; n > 0 {
+				fmt.Fprintf(stdout, "  %s %d %ss\n", verb, n, kind)
+			}
+		}
+		for _, owner := range slices.Sorted(maps.Keys(rep.Others)) {
+			fmt.Fprintf(stdout, "  %d open actions are %s's: they become %s's and wait for %s\n", rep.Others[owner], owner, args[1], owner)
+		}
+		if !dry {
+			fmt.Fprintf(stdout, "the space has no members now; its log stays as the record\n")
+		}
 		return nil
 	case "add-member", "rm-member":
 		if err := want("space "+sub, args, 2, "a space id and a user id"); err != nil {

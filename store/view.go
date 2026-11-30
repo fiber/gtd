@@ -639,6 +639,153 @@ func (v *View) Move(from, to, item string, then ...core.Op) ([]core.Op, error) {
 	return in.logged, nil
 }
 
+// Dissolved says what dissolving a shared space moves, or would move.
+type Dissolved struct {
+	Space   string         `json:"space"`
+	Into    string         `json:"into"`
+	Items   map[string]int `json:"items"`             // by kind
+	Others  map[string]int `json:"others,omitempty"`  // open actions that were someone else's, by owner: they wait for that person now
+	Area    string         `json:"area,omitempty"`    // the area made for what the space held
+	Members []string       `json:"members,omitempty"` // who was a member
+	DryRun  bool           `json:"dry_run,omitempty"`
+}
+
+// Dissolve moves everything in a shared space into the personal space of
+// one of its members, in one batch, and then takes the members out of the
+// shared space: nobody is in it any more, and its log stays as the record
+// of what happened there. Unlike Move, areas come along and every item keeps
+// its place: project, parent, area, what it waits for. An area named after
+// the space is made in the target; the space's top areas go under it, and
+// what had no area and no project goes into it. Actions become the
+// member's own; an open one that was someone else's waits for that person.
+// With dry, nothing is changed and the report says what would move.
+func (s *Store) Dissolve(from, user string, dry bool) (Dissolved, error) {
+	rep := Dissolved{Space: from, Into: user, Items: map[string]int{}, Others: map[string]int{}, DryRun: dry}
+	s.mu.RLock()
+	src, dst := s.spaces[from], s.spaces[user]
+	s.mu.RUnlock()
+	switch {
+	case src == nil:
+		return rep, fmt.Errorf("%w: space %q", core.ErrNotFound, from)
+	case src.rec.Kind != core.SpaceShared:
+		return rep, fmt.Errorf("%w: space %q is a personal space: only a shared space is dissolved", core.ErrInvalid, from)
+	case dst == nil || dst.rec.Kind != core.SpacePersonal:
+		return rep, fmt.Errorf("%w: user %q has no personal space", core.ErrNotFound, user)
+	case !src.rec.HasMember(user):
+		return rep, fmt.Errorf("%w: user %q is not a member of space %q", core.ErrInvalid, user, from)
+	}
+	rep.Members = slices.Clone(src.rec.Members)
+	name := func(id string) string {
+		if u := s.User(id); u != nil && u.Name != "" {
+			return u.Name
+		}
+		return id
+	}
+	if !dry {
+		// What the target must know for the items to stay as they are: the
+		// space's templates and the people it names (their agendas).
+		if err := s.UpdateSpace(user, func(r *core.Space) error {
+			for _, t := range src.rec.Templates {
+				if !slices.ContainsFunc(r.Templates, func(x core.Template) bool { return x.Key == t.Key }) {
+					r.Templates = append(slices.Clone(r.Templates), t)
+				}
+			}
+			for _, p := range src.rec.People {
+				if !slices.Contains(r.People, p) {
+					r.People = append(slices.Clone(r.People), p)
+				}
+			}
+			return nil
+		}); err != nil {
+			return rep, err
+		}
+	}
+	if err := s.dissolve(src, dst, from, user, dry, name, &rep); err != nil || dry {
+		return rep, err
+	}
+	return rep, s.UpdateSpace(from, func(r *core.Space) error {
+		r.Members = []string{}
+		return nil
+	})
+}
+
+// dissolve is the batch of Dissolve, under the write locks of both spaces.
+func (s *Store) dissolve(src, dst *space, from, user string, dry bool, name func(string) string, rep *Dissolved) error {
+	first, second := src, dst
+	if user < from {
+		first, second = dst, src
+	}
+	first.wmu.Lock()
+	defer first.wmu.Unlock()
+	second.wmu.Lock()
+	defer second.wmu.Unlock()
+
+	b := s.db.NewBatch()
+	defer b.Close()
+	out, in := s.stage(src, from), s.stage(dst, user)
+	set := core.WholeSet(out.st)
+	seen := map[string]bool{}
+	ts := s.Now()
+	var arrive, leave, then []core.Op
+	area := s.NewID()
+	rep.Area = area
+	then = append(then, core.Op{Via: "cli", Type: core.OpCreate, Item: area, TS: ts,
+		Payload: mustJSON(core.Item{ID: area, Kind: core.KindArea, State: core.StActive, Title: src.rec.Name})})
+	for _, it := range set {
+		rep.Items[it.Kind]++
+		if it.Kind == core.KindAction && it.Owner != "" && it.Owner != user && it.State != core.StDone && it.State != core.StDropped && it.State != core.StTrashed {
+			rep.Others[it.Owner]++
+		}
+		if dry {
+			continue
+		}
+		var comments []*core.Comment
+		if err := scan(s.db, commentItemPrefix(from, it.ID), func(_ string, val []byte) error {
+			c := &core.Comment{}
+			if err := json.Unmarshal(val, c); err != nil {
+				return err
+			}
+			comments = append(comments, c)
+			return nil
+		}); err != nil {
+			return err
+		}
+		there := core.RelocateWhole(it, in.st, name)
+		arrive = append(arrive, core.Op{Via: "cli", Type: core.OpMove, Item: it.ID, TS: ts,
+			Payload: mustJSON(core.Move{From: from, Item: there, Comments: comments, Whole: true})})
+		leave = append(leave, core.Op{Via: "cli", Type: core.OpMove, Item: it.ID, TS: ts, Payload: mustJSON(core.Move{To: user, Whole: true})})
+		// Under the area that stands for the space: its top areas, and what
+		// belonged to the space as such.
+		field := ""
+		switch {
+		case it.State == core.StTrashed || it.Kind == core.KindCapture:
+		case it.Kind == core.KindArea && it.Parent == "":
+			field = "parent"
+		case it.Kind == core.KindProject && it.Parent == "" && it.Area == "",
+			(it.Kind == core.KindAction || it.Kind == core.KindNote) && it.Project == "" && it.Area == "":
+			field = "area"
+		}
+		if field != "" {
+			then = append(then, core.Op{Via: "cli", Type: core.OpPatch, Item: it.ID, TS: ts,
+				Changes: []core.FieldChange{{Field: field, New: mustJSON(area)}}})
+		}
+	}
+	if len(rep.Others) == 0 {
+		rep.Others = nil
+	}
+	if dry {
+		rep.Area = ""
+		return nil
+	}
+	if err := s.stageOps(b, out, user, leave, seen); err != nil {
+		return err
+	}
+	if err := s.stageOps(b, in, user, append(arrive, then...), seen); err != nil {
+		return err
+	}
+	return s.commit(b, out, in)
+}
+
 // targetComment loads the comment a delete_comment op refers to, or nil.
 func (s *Store) targetComment(spaceID string, op core.Op) *core.Comment {
 	var p struct{ Comment string }

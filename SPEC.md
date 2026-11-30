@@ -402,6 +402,16 @@ a project like one of its actions; two steps joined by and/und/&/+; a question) 
 returns keys the client words. No language is judged. The item view carries them
 unless the user turned hints off (`no_coach`). They never block an op.
 
+Areas are a tree like projects (`parent` of an area is an area; owner's decision
+2026-11-30): `core.AreaWithin`, `AreaPath` ("Work › Network"). What is in a lower
+area is in the upper one: `UnderArea`, `AreaOpen`, `AreaScope` and every area
+filter follow the tree. An area has no goal and never finishes; that is its
+difference from a project.
+
+Clarify's panel marks every field but `kind`, `title`, `action`, `project`,
+`new_project`, `space`, `who`, `waiting_on` as `more`: the client folds those away
+until asked (`Field.More`).
+
 ### 6.3 Project liveness
 A project is **alive** if it or any descendant project has an action in `next` or
 `waiting`, a deferred action, or a `planned` action whose open blockers are owned by

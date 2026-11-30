@@ -994,3 +994,10 @@ button.find-similar { position: fixed; z-index: 30; transform: translateX(-50%);
 .area-open h2 .button { margin-left: auto; }
 .questions > div.narrowed select { border-color: var(--accent); }
 .questions select { width: auto; min-height: 32px; font-size: .88rem; }
+
+/* Clarify: what is not asked is folded away */
+.more-fields { margin: 8px 0 4px; border-top: 1px dashed var(--line); padding-top: 6px; }
+.more-fields > summary { cursor: pointer; color: var(--muted); font-size: .9rem; display: flex; gap: 8px; align-items: center; padding: 4px 0; }
+.more-fields > summary .chip.proposal { background: var(--accent-soft); color: var(--accent-strong); }
+.admin .dissolve { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0 14px; }
+.admin .dissolve small, .admin .dissolve .notice { flex-basis: 100%; }

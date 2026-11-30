@@ -5,6 +5,7 @@ import "slices"
 // AreaScope is what an agent bound to one area may see in the area's space
 // (COLLAB §6): the item IDs, the area itself among them.
 //
+//   - the area's sub-areas, however deep, and what follows for each of them;
 //   - the area's projects and their sub-projects, however deep;
 //   - the actions and notes that are in the area themselves;
 //   - the projects those belong to or count for, though the project is not
@@ -31,9 +32,11 @@ func AreaScope(st *State, area string) map[string]bool {
 	projects := map[string]bool{}
 	for _, it := range all {
 		switch {
-		case it.Kind == KindProject && it.InArea(area):
+		case it.Kind == KindArea && AreaWithin(st, it.ID, area):
+			in[it.ID] = true // its sub-areas
+		case it.Kind == KindProject && inAreaTree(st, it, area):
 			projects[it.ID] = true
-		case (it.Kind == KindAction || it.Kind == KindNote) && it.InArea(area):
+		case (it.Kind == KindAction || it.Kind == KindNote) && inAreaTree(st, it, area):
 			in[it.ID] = true
 			for _, p := range it.Projects() {
 				projects[p] = true

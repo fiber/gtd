@@ -23,6 +23,96 @@ type Move struct {
 	From     string     `json:"from,omitempty"`     // arriving: the space it comes from
 	Item     *Item      `json:"item,omitempty"`     // arriving: the item as it was
 	Comments []*Comment `json:"comments,omitempty"` // arriving: its thread
+	// Whole: the item moves because its whole space is dissolved into
+	// another (WholeSet). Areas move then too, and everything keeps what it
+	// refers to, since all of it comes along.
+	Whole bool `json:"whole,omitempty"`
+}
+
+// WholeSet returns every item of a space in an order in which they can
+// arrive elsewhere: areas, upper before lower; projects, parents before
+// children; actions, blockers before the blocked; then everything else.
+func WholeSet(st *State) []*Item {
+	var areas, projects, actions, rest []*Item
+	st.Each(func(it *Item) {
+		switch it.Kind {
+		case KindArea:
+			areas = append(areas, it)
+		case KindProject:
+			projects = append(projects, it)
+		case KindAction:
+			actions = append(actions, it)
+		default:
+			rest = append(rest, it)
+		}
+	})
+	placed := map[string]bool{}
+	var out []*Item
+	// place adds the items whose needs are all placed, round by round. What
+	// is left when a round adds nothing (a reference to something that is
+	// gone) follows in ID order.
+	place := func(list []*Item, needs func(*Item) []string) {
+		sort.Slice(list, func(i, j int) bool { return list[i].ID < list[j].ID })
+		in := map[string]bool{}
+		for _, it := range list {
+			in[it.ID] = true
+		}
+		for len(list) > 0 {
+			var later []*Item
+			for _, it := range list {
+				ready := true
+				for _, n := range needs(it) {
+					if in[n] && !placed[n] {
+						ready = false
+					}
+				}
+				if ready {
+					placed[it.ID] = true
+					out = append(out, it)
+				} else {
+					later = append(later, it)
+				}
+			}
+			if len(later) == len(list) {
+				out = append(out, later...)
+				break
+			}
+			list = later
+		}
+	}
+	parent := func(it *Item) []string { return []string{it.Parent} }
+	place(areas, parent)
+	place(projects, func(it *Item) []string { return append([]string{it.Parent}, it.BuildsOn...) })
+	place(actions, func(it *Item) []string { return it.BlockedBy })
+	place(rest, func(*Item) []string { return nil })
+	return out
+}
+
+// RelocateWhole returns an item as it lives on in the personal space its
+// whole space is dissolved into. Everything it refers to comes along, so
+// its place in the tree and what it waits for stay. What changes is whose it
+// is: every action is the target's member's now. An open action that was
+// someone else's waits for that person, by name (name gives it), if it
+// waited for nobody yet: "you or me" has one answer again.
+func RelocateWhole(it *Item, target *State, name func(user string) string) *Item {
+	n := *it
+	me := target.Space.Members[0]
+	n.Owner, n.DelegatedBy = "", ""
+	if n.Kind == KindAction {
+		n.Owner = me
+		if it.Owner != "" && it.Owner != me && n.WaitingOn == "" && !resolved(n.State) {
+			if n.WaitingOn = name(it.Owner); n.State == StNext {
+				n.State = StWaiting
+			}
+		}
+	}
+	if n.Context != "" && !validContext(target, n.Context) {
+		n.Context = ""
+	}
+	if n.Template != "" && template(target.Space, n.Template, n.Kind) == nil {
+		n.Template = ""
+	}
+	return &n
 }
 
 // Movable says why an item cannot move, or nil. An area is a part of one
@@ -199,7 +289,7 @@ func applyMove(ws *State, op Op, res *Result) (*Result, error) {
 		if m.To == ws.Space.ID || m.Item != nil || m.Comments != nil {
 			return nil, fmt.Errorf("%w: move of %s to its own space, or with a payload", ErrInvalid, it.ID)
 		}
-		if err := Movable(it); err != nil {
+		if err := Movable(it); err != nil && !m.Whole {
 			return nil, err
 		}
 		if op.BaseRev != 0 && op.BaseRev != it.Rev {
@@ -216,7 +306,7 @@ func applyMove(ws *State, op Op, res *Result) (*Result, error) {
 	if ws.Item(op.Item) != nil {
 		return nil, fmt.Errorf("%w: item %s already exists in space %q", ErrConflict, op.Item, ws.Space.ID)
 	}
-	if err := Movable(m.Item); err != nil {
+	if err := Movable(m.Item); err != nil && !m.Whole {
 		return nil, err
 	}
 	for _, c := range m.Comments {

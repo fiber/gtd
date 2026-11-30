@@ -122,6 +122,12 @@ it comes up again after those. Alt+1, Alt+2, … press the buttons from the keyb
 Leaving in the middle is fine. Nothing is saved until you press a button, and the
 capture stays at the head of the inbox.
 
+Clarify asks four things: what it becomes, what it is called, which project it
+belongs to (for a project), and who does it. Press Enter and it is saved. Notes,
+area, place, time, energy, dates and the restriction are under **More**, which
+stays open or closed as you left it and says how many of them are set. Everything
+there can also be said later on the item's page.
+
 ### 3. Engage, when you have time to work
 
 **Engage** asks where you are, how much time you have and how much energy, and shows
@@ -402,7 +408,10 @@ belongs to.
 **Board** shows the same actions as columns (Inbox, Next, Planned, Waiting, Deferred,
 Someday, Done) and can be narrowed to an area or a project. It is for an overview and
 quick fixes. **Areas** are your areas of focus (Home, Health, Finances); an area
-with no active project is flagged. Open an area to see its open actions and
+with no active project is flagged. An area has no goal and no end; that is what
+tells it from a project. Areas can lie in one another (Work › Network): choose
+**Part of** in an area's details, or pick the upper area when you add one. What is
+in a lower area counts for the upper one too. Open an area to see its open actions and
 projects in one list; in **Engage**, the **Area** choice narrows your next actions to
 one area.
 

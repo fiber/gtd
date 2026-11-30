@@ -97,7 +97,7 @@ func (s *Server) done(w http.ResponseWriter, r *http.Request, a actor) error {
 			case it.Kind == core.KindProject && it.State != core.StTrashed:
 				projects = append(projects, Named{ID: it.ID, Title: it.Title})
 			case it.Kind == core.KindArea && it.State != core.StTrashed:
-				areas = append(areas, Named{ID: it.ID, Title: it.Title})
+				areas = append(areas, Named{ID: it.ID, Title: core.AreaPath(st, it.ID)})
 			}
 		})
 		// under says whether a project is the one asked for or inside it.

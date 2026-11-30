@@ -290,6 +290,13 @@ func (c Clarify) Step(env Env) Step {
 		at++
 	}
 	s.Fields = slices.Insert(s.Fields, at, body)
+	// The two-minute rule holds for Clarify itself: what it is, what it is
+	// called, which project, and who does it are asked. The rest can be
+	// said now, under "More", or later on the item's page.
+	asked := []string{"kind", "title", "action", "project", "new_project", "space", "who", "waiting_on", "duplicate", "send_to"}
+	for i := range s.Fields {
+		s.Fields[i].More = !slices.Contains(asked, s.Fields[i].Key)
+	}
 	if kind == "project" {
 		// Anything after that? Each planned step waits for the one before.
 		// Last in the panel: the steps added so far are listed below it.
