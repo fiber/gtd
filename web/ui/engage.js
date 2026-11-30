@@ -40,6 +40,10 @@ class Engage extends View {
     const params = this.tab === 'place' ? { tab: 'place', keep: this.placed.join(',') }
       : this.tab ? { tab: this.tab } : { context: a.context, time: a.time, energy: a.energy, area: a.area, all: this.every ? '1' : '', group: '1', limit: this.all ? '' : 7 };
     this.data = await this.run(() => store.engage(params));
+    // An area remembered on this device that is gone (merged, retired, moved
+    // to another server) must not go on narrowing the list to nothing.
+    const d = this.data;
+    if (d && !this.tab && a.area && a.area !== 'none' && !(d.areas || []).some((x) => x.id === a.area)) this.answer('area', '');
   }
 
   answer(key, value) {
