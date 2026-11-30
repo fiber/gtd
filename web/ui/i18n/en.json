@@ -604,7 +604,7 @@
  "links.token_once": "Enter this code on the server “{name}” when you add the link there. It is shown only now.",
  "links.waiting": "{n} waiting",
  "links.waits": "waits for the other server",
- "links.web": "Address of its pages, e.g. https://gtd.example.org/gtd/",
+ "links.web": "Address of its pages in the browser",
  "links.web_hint": "Where you open that server in the browser. The title bar then has a jump to it. It is only for your browser; the link itself does not use it.",
  "login.disabled": "This account is deactivated. Ask whoever runs this server.",
  "login.failed": "User or password is wrong.",

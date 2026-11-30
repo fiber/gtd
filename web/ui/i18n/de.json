@@ -604,7 +604,7 @@
  "links.token_once": "Diesen Code auf dem Server „{name}“ eintragen, wenn du die Verbindung dort anlegst. Er wird nur jetzt angezeigt.",
  "links.waiting": "{n} warten",
  "links.waits": "wartet auf den anderen Server",
- "links.web": "Adresse seiner Seiten, z. B. https://gtd.example.org/gtd/",
+ "links.web": "Adresse seiner Seiten im Browser",
  "links.web_hint": "Wo du diesen Server im Browser öffnest. Die Titelleiste bekommt dann einen Sprung dorthin. Nur für deinen Browser; die Verbindung selbst nutzt es nicht.",
  "login.disabled": "Dieses Konto ist deaktiviert. Frag die Person, die diesen Server betreibt.",
  "login.failed": "Benutzer oder Passwort ist falsch.",
