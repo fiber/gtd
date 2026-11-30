@@ -387,6 +387,9 @@ A table per kind of allowed `state` transitions. Invalid → error (409 at the A
   unassigned). Dropping a blocker counts as completing it, plus a warning
   notification ("blocker dropped").
 - Reopening a done blocker moves dependents that aren't done back to `planned`.
+- One follow-up to "come back as `next`": a step that was given to another user of
+  the server while planned (COLLAB, delegation) goes on from `next` to `waiting`
+  right after, in a batch of its own. It is theirs to do, not the owner's.
 
 Steps beside an action (`core/grow.go`): `StepBeside` adds an action before or
 after an existing one, with the same projects and areas, owned by the user;

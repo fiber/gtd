@@ -110,6 +110,24 @@ func (s *Server) takenBack(user string, it *core.Item, opID, text string) {
 	s.queueNote(user, to, linkNote{ID: "b-" + opID, Origin: it.ID, To: noteToCopy, Kind: noteComment, Text: text})
 }
 
+// waitAgain puts a given-away action that was just unblocked back among what
+// its owner waits for.
+func (s *Server) waitAgain(user, id string) {
+	v, err := s.st.View(user)
+	if err != nil {
+		return
+	}
+	it, err := v.Find(id)
+	if err != nil || it.State != core.StNext || it.WaitingOn == "" || s.handed(user)[id] == "" {
+		return
+	}
+	op := core.Op{Via: "web", Type: core.OpTransition, Item: id, BaseRev: it.Rev,
+		Changes: []core.FieldChange{{Field: "state", Old: mustJSON(core.StNext), New: mustJSON(core.StWaiting)}}}
+	if _, err := v.Apply(it.Space, op); err != nil {
+		fmt.Fprintf(errLog, "gtd: item %s, given to %s and unblocked, could not be made waiting again: %v\n", id, s.handed(user)[id], err)
+	}
+}
+
 // outNotes are the user's notes that still wait, without the ones that waited
 // too long.
 func (s *Server) outNotes(user string) []linkNote {
@@ -174,6 +192,13 @@ func (s *Server) onOps(_ string, ops []core.Op, items map[string]*core.Item) {
 			continue
 		}
 		link, origin := fromLink(it)
+		// A step that was given away while it still waited for another has
+		// been unblocked: it is "next" by the rule for every step (SPEC
+		// §6.2), and goes on to wait for the one who has it. That is a
+		// batch of its own, after this one: the space is still locked here.
+		if op.Actor == core.System && op.Type == core.OpTransition && it.State == core.StNext && it.WaitingOn != "" && it.Owner != "" && s.handed(it.Owner)[it.ID] != "" {
+			go s.waitAgain(it.Owner, it.ID)
+		}
 		// The owner made a handed-over action their own again (cleared whom
 		// it waits for, or moved it): the hand-over is over.
 		if op.Type != core.OpComment && link == "" && s.handed(op.Actor)[it.ID] != "" {

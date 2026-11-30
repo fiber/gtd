@@ -344,6 +344,10 @@ know them" on their page.
   it back with a reason, your thread says so. Closing your action is your step.
 - **Anyone else** is a name: the action stays yours and goes on Waiting for under
   that name.
+- **A step that still waits for another** (planned) can be given to a colleague
+  too. Their copy says what comes first. Yours stays planned until that is done
+  and then waits for them. A linked server or an agent only takes what can be
+  started now.
 - **A linked server** (someone who runs their own gtd, or an agent's runner) shows
   as **Hand over to …**; it works like the first case across servers.
 

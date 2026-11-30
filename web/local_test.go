@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/fiber/gtd/core"
 	"github.com/fiber/gtd/wizard"
@@ -336,5 +337,55 @@ func TestClarifyGivesToUser(t *testing.T) {
 	jo.ok("GET", "/api/v1/inbox", nil, &in)
 	if len(in.Captures) != 1 || !strings.Contains(in.Captures[0].Title, "Fix the gate latch") {
 		t.Errorf("jo's inbox: %+v", in.Captures)
+	}
+}
+
+// TestGivePlannedStep: a step that still waits for another can be given to a
+// colleague. Their copy says what comes first; when that is done, the step
+// waits for them and is still theirs to do.
+func TestGivePlannedStep(t *testing.T) {
+	s := newSite(t)
+	robin, jo := s.login("robin"), s.login("jo")
+	p := robin.create("robin", map[string]any{"kind": "project", "title": "Gate"})
+	first := robin.create("robin", map[string]any{"kind": "action", "title": "Buy a latch", "project": p})
+	step := robin.create("robin", map[string]any{"kind": "action", "title": "Fit the latch", "project": p, "blocked_by": []string{first}})
+	var iv ItemView
+	robin.ok("GET", "/api/v1/items/"+step, nil, &iv)
+	if iv.State != core.StPlanned {
+		t.Fatalf("the step is %s, want planned", iv.State)
+	}
+	robin.ok("POST", "/api/v1/items/"+step+"/delegate", map[string]string{"to": "Jo"}, nil)
+	iv = ItemView{}
+	robin.ok("GET", "/api/v1/items/"+step, nil, &iv)
+	if iv.State != core.StPlanned || iv.WaitingOn != "Jo" || iv.HandedTo != "@jo" {
+		t.Errorf("given while planned: %s waiting_on=%q handed_to=%q", iv.State, iv.WaitingOn, iv.HandedTo)
+	}
+	var in struct{ Captures []Brief }
+	jo.ok("GET", "/api/v1/inbox", nil, &in)
+	var copy ItemView
+	jo.ok("GET", "/api/v1/items/"+in.Captures[0].ID, nil, &copy)
+	if !strings.Contains(copy.Original+copy.Body+copy.Title, `waits for "Buy a latch" first`) {
+		t.Errorf("jo's copy does not say what comes first: %q / %q", copy.Title, copy.Body)
+	}
+	var f ItemView
+	robin.ok("GET", "/api/v1/items/"+first, nil, &f)
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "transition", "item": first, "base_rev": f.Rev,
+		"changes": []map[string]any{{"field": "state", "old": f.State, "new": "done"}}}}}, nil)
+	// Unblocked, it is next for a moment and then waits for jo again.
+	for range 100 {
+		iv = ItemView{}
+		robin.ok("GET", "/api/v1/items/"+step, nil, &iv)
+		if iv.State == core.StWaiting {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if iv.State != core.StWaiting || iv.HandedTo != "@jo" {
+		t.Errorf("after the first step: %s handed_to=%q, want waiting for @jo", iv.State, iv.HandedTo)
+	}
+	var thread []struct{ Body string }
+	jo.ok("GET", "/api/v1/items/"+in.Captures[0].ID+"/comments", nil, &thread)
+	if len(thread) != 0 {
+		t.Errorf("jo was told something: %+v", thread)
 	}
 }

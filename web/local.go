@@ -76,8 +76,12 @@ func cmpOr(a, b string) string {
 // giveTo hands an open action of the user's to another user: the action
 // waits for them, and a copy lands in their inbox.
 func (s *Server) giveTo(user string, it *core.Item, st *core.State, apply func(...core.Op) error, to *core.User) error {
-	if !s.canHandOver(user, it) {
-		return fmt.Errorf("%w: item %s (%s, %s) cannot be given to %s: it takes an open action of yours that was not itself given to you", core.ErrInvalid, it.ID, it.Kind, it.State, to.ID)
+	// A colleague can also be given a step that still waits for another
+	// (planned): they see it coming. A linked server or an agent is not.
+	if planned := *it; !s.canHandOver(user, it) {
+		if planned.State = core.StNext; it.State != core.StPlanned || !s.canHandOver(user, &planned) {
+			return fmt.Errorf("%w: item %s (%s, %s) cannot be given to %s: it takes an open action of yours that was not itself given to you", core.ErrInvalid, it.ID, it.Kind, it.State, to.ID)
+		}
 	}
 	if was := s.handedNow(user, it); was != "" {
 		return fmt.Errorf("%w: item %s was handed to %q already", core.ErrConflict, it.ID, was)
@@ -109,7 +113,19 @@ func (s *Server) giveTo(user string, it *core.Item, st *core.State, apply func(.
 		}
 	}
 	from := localMark + user
-	if _, err := theirs.CaptureOnce(linkOp(from, to.ID, "hand/"+it.ID), handText(it), "",
+	text := handText(it)
+	if it.State == core.StPlanned {
+		var first []string
+		for _, b := range it.BlockedBy {
+			if x := st.Item(b); x != nil && x.State != core.StDone && x.State != core.StDropped && x.State != core.StTrashed {
+				first = append(first, x.Title)
+			}
+		}
+		if len(first) > 0 {
+			text += "\n\n(Not yet: it waits for \"" + strings.Join(first, "\", \"") + "\" first.)"
+		}
+	}
+	if _, err := theirs.CaptureOnce(linkOp(from, to.ID, "hand/"+it.ID), text, "",
 		core.Source{Via: core.ViaHandover, Ref: from + ":" + it.ID}, slices.Clone(it.Attachments)); err != nil {
 		return err
 	}
