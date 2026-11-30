@@ -240,6 +240,7 @@ func (s *Server) initApp() {
 	m.HandleFunc("GET /api/v1/me/calendars", s.user(s.calendarFeeds))
 	m.HandleFunc("POST /api/v1/me/calendars", s.user(s.calendarFeeds))
 	m.HandleFunc("POST /api/v1/me/calendars/{id}/refresh", s.user(s.calendarFeeds))
+	m.HandleFunc("POST /api/v1/me/calendars/{id}/address", s.user(s.calendarAddress))
 	m.HandleFunc("PUT /api/v1/me/calendars/{id}", s.user(s.calendarFeeds))
 	m.HandleFunc("DELETE /api/v1/me/calendars/{id}", s.user(s.calendarFeeds))
 	m.HandleFunc("GET /api/v1/next", s.user(s.nextUp))

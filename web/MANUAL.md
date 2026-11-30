@@ -393,7 +393,10 @@ your whole work area, from one server to the other:
 ## Calendar
 
 gtd shows your calendars; it never changes them. Subscribe under **Settings ›
-Calendars** with the address your provider gives for the calendar.
+Calendars** with the address your provider gives for the calendar. That address
+lets anyone read the calendar, so gtd does not show it again; **Show address** on
+a calendar gives it back to you against your password, for subscribing to the same
+calendar on another server.
 
 - **Today** and **Calendar** show the appointments. An online meeting has **Join**.
 - The title bar counts down to your next appointment.

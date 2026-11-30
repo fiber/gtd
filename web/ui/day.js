@@ -199,6 +199,16 @@ class Calendars extends View {
     if (res) this.take(res);
   }
 
+  // The address of one's own calendar, shown again against the password:
+  // to subscribe to it elsewhere.
+  async showAddress(e, f) {
+    e.preventDefault();
+    const res = await this.run(() => store.calendarAddress(f.id, e.target.password.value));
+    if (!res) return;
+    this.shown = res.url;
+    this.requestUpdate();
+  }
+
   async setEve(f, on) {
     const res = await this.run(() => store.setCalendar(f.id, { eve: on }));
     if (res) this.take(res);
@@ -227,8 +237,16 @@ class Calendars extends View {
             <label class="check" title=${t('calendar.eve_hint')}><input type="checkbox" .checked=${!!f.eve} @change=${(e) => this.setEve(f, e.target.checked)}> ${t('calendar.eve')}</label>
             ${f.file
             ? html`<label class="button">${t('calendar.file_replace')}<input type="file" accept=".ics,text/calendar" hidden ?disabled=${this.busy} @change=${(e) => this.replaceFile(f, e)}></label>`
-            : html`<button ?disabled=${this.busy} @click=${() => this.again(f)}>${t('calendar.again')}</button>`}
-            <button @click=${() => this.remove(f)}>${t('action.remove')}</button></span></div>`)}
+            : html`<button ?disabled=${this.busy} @click=${() => this.again(f)}>${t('calendar.again')}</button>
+              <button title=${t('calendar.show_hint')} @click=${() => { this.asking = this.asking === f.id ? null : f.id; this.shown = null; this.requestUpdate(); }}>${t('calendar.show')}</button>`}
+            <button @click=${() => this.remove(f)}>${t('action.remove')}</button></span></div>
+        ${this.asking === f.id ? html`<form class="notice handback" @submit=${(e) => this.showAddress(e, f)}>
+          ${this.shown ? html`<code class="token">${this.shown}</code>
+            <button type="button" @click=${() => navigator.clipboard?.writeText(this.shown).then(() => toast(t('done.copied')))}>${t('calendar.copy')}</button>
+            <button type="button" @click=${() => { this.asking = this.shown = null; this.requestUpdate(); }}>${t('action.close')}</button>`
+          : html`<span>${t('calendar.show_hint')}</span>
+            <input type="password" name="password" required autocomplete="current-password" placeholder=${t('settings.password_current')}>
+            <button type="submit">${t('calendar.show')}</button>`}</form>` : nothing}`)}
       ${feeds.some((f) => f.people) || (this.mine || []).length ? html`
         <div class="field"><label>${t('calendar.mine')}</label>
           <input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" .value=${(this.mine || []).join(', ')}

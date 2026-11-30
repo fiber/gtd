@@ -285,6 +285,37 @@ func (s *Server) unlocked(r *http.Request) bool {
 	return s.st.Now().Before(s.app.unlocked[c.Value])
 }
 
+// confirmPassword checks the web user's password again, for something that
+// should not happen just because a browser was left open. Wrong attempts
+// count like failed logins.
+func (s *Server) confirmPassword(a actor, password string) error {
+	if !a.cookie {
+		return errForbidden
+	}
+	u := s.st.User(a.user)
+	now := s.st.Now()
+	ap := s.app
+	ap.mu.Lock()
+	f := ap.failures[a.user]
+	locked := f != nil && f.count >= maxFailures && now.Before(f.until)
+	ap.mu.Unlock()
+	if locked {
+		return &keyError{http.StatusTooManyRequests, "login.locked", "password"}
+	}
+	if u == nil || u.PasswordHash == "" || bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(password)) != nil {
+		ap.mu.Lock()
+		if f == nil || now.After(f.until) {
+			f = &failure{}
+			ap.failures[a.user] = f
+		}
+		f.count++
+		f.until = now.Add(time.Minute)
+		ap.mu.Unlock()
+		return &keyError{http.StatusBadRequest, "password.wrong", "password"}
+	}
+	return nil
+}
+
 // unlock opens administration for the admin's web session, against their
 // password. Wrong attempts count like failed logins.
 func (s *Server) unlock(w http.ResponseWriter, r *http.Request, a actor) error {
@@ -298,27 +329,11 @@ func (s *Server) unlock(w http.ResponseWriter, r *http.Request, a actor) error {
 	if !a.admin || !a.cookie || err != nil {
 		return errForbidden
 	}
-	u := s.st.User(a.user)
+	if err := s.confirmPassword(a, in.Password); err != nil {
+		return err
+	}
 	now := s.st.Now()
 	ap := s.app
-	ap.mu.Lock()
-	f := ap.failures[a.user]
-	locked := f != nil && f.count >= maxFailures && now.Before(f.until)
-	ap.mu.Unlock()
-	if locked {
-		return &keyError{http.StatusTooManyRequests, "login.locked", "password"}
-	}
-	if u == nil || u.PasswordHash == "" || bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(in.Password)) != nil {
-		ap.mu.Lock()
-		if f == nil || now.After(f.until) {
-			f = &failure{}
-			ap.failures[a.user] = f
-		}
-		f.count++
-		f.until = now.Add(time.Minute)
-		ap.mu.Unlock()
-		return &keyError{http.StatusBadRequest, "password.wrong", "password"}
-	}
 	ap.mu.Lock()
 	for k, until := range ap.unlocked { // forget what has run out
 		if now.After(until) {

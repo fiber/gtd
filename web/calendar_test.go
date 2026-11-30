@@ -212,6 +212,18 @@ func TestCalendarFeeds(t *testing.T) {
 	if strings.Contains(body, "s3cr3t") || strings.Contains(body, "basic.ics") {
 		t.Errorf("the answer gives the address away: %s", body)
 	}
+	// The owner gets the address back against their password, and only so.
+	var shown struct{ URL string }
+	if code, body := robin.do("POST", "/api/v1/me/calendars/"+f.ID+"/address", map[string]string{"password": "wrong"}, nil); code != 400 || strings.Contains(body, "s3cr3t") {
+		t.Errorf("the address with a wrong password: %d %s", code, body)
+	}
+	robin.ok("POST", "/api/v1/me/calendars/"+f.ID+"/address", map[string]string{"password": password}, &shown)
+	if !strings.Contains(shown.URL, "s3cr3t") || !strings.HasPrefix(shown.URL, "https://") {
+		t.Errorf("the address shown: %q", shown.URL)
+	}
+	if code, _ := s.login("dana").do("POST", "/api/v1/me/calendars/"+f.ID+"/address", map[string]string{"password": password}, nil); code != 404 {
+		t.Errorf("someone else asks for the address: %d, want 404", code)
+	}
 	if code, body := robin.do("GET", "/api/v1/me/calendars", nil, nil); code != 200 || strings.Contains(body, "s3cr3t") {
 		t.Errorf("the list gives the address away: %d %s", code, body)
 	}

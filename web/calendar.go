@@ -295,6 +295,30 @@ func (s *Server) WatchCalendars(ctx context.Context) {
 	}
 }
 
+// calendarAddress shows the user the address of one of their own calendars
+// again, against their password: to subscribe to it somewhere else, on
+// another gtd server for one. It is otherwise never sent to the browser.
+//
+//	POST /me/calendars/{id}/address {password} → {url}
+func (s *Server) calendarAddress(w http.ResponseWriter, r *http.Request, a actor) error {
+	var in struct {
+		Password string `json:"password"`
+	}
+	if err := body(r, &in); err != nil {
+		return err
+	}
+	if err := s.confirmPassword(a, in.Password); err != nil {
+		return err
+	}
+	for _, f := range s.calFeeds(a.user) {
+		if f.ID == r.PathValue("id") && !f.File {
+			w.Header().Set("Cache-Control", "no-store")
+			return reply(w, map[string]string{"url": f.URL})
+		}
+	}
+	return fmt.Errorf("%w: calendar %s", core.ErrNotFound, r.PathValue("id"))
+}
+
 // ---- the user's feeds (Settings) ----
 
 // calFeedView is a feed as the client sees it: without its address.
