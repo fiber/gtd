@@ -354,7 +354,11 @@ button.show-more { width: 100%; margin-top: 6px; border-style: dashed; color: va
 .body pre code { background: none; padding: 0; }
 .body blockquote { margin: .6em 0; padding: 1px 0 1px 12px; border-left: 3px solid var(--accent); color: var(--muted); }
 .body table { border-collapse: collapse; display: block; overflow-x: auto; font-size: .92rem; }
-.body th, .body td { border-bottom: 1px solid var(--line); padding: 5px 14px 5px 0; text-align: left; }
+/* In a table a word stays whole: "anywhere" (from .body) would let a narrow
+   column shrink to one letter per line. A table too wide scrolls sideways. */
+.body th, .body td { border-bottom: 1px solid var(--line); padding: 5px 14px 5px 0; text-align: left; vertical-align: top; overflow-wrap: break-word; }
+.body th { white-space: nowrap; }
+.body td code { white-space: nowrap; }
 .body th { font-weight: 750; border-bottom: 2px solid var(--text); }
 .body li:has(> input[type=checkbox]) { list-style: none; margin-left: -1.4em; }
 .body input[type=checkbox] { accent-color: var(--accent); vertical-align: -2px; margin-right: 4px; }
