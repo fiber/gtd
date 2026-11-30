@@ -388,6 +388,14 @@ A table per kind of allowed `state` transitions. Invalid → error (409 at the A
   notification ("blocker dropped").
 - Reopening a done blocker moves dependents that aren't done back to `planned`.
 
+Steps beside an action (`core/grow.go`): `StepBeside` adds an action before or
+after an existing one, with the same projects and areas, owned by the user;
+"before" makes the existing one wait for it (if asked), "after" makes the new one
+wait. `ProjectAround` makes a project with an open action's title and moves the
+action and its chain (open actions tied by `blocked_by` in either direction, same
+home project) into it; inside a project it is a sub-project. `Delegate` gives an
+open action to a member of its shared space (owner) or to a name (`waiting_on`).
+
 ### 6.3 Project liveness
 A project is **alive** if it or any descendant project has an action in `next` or
 `waiting`, a deferred action, or a `planned` action whose open blockers are owned by

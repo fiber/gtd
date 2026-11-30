@@ -225,6 +225,11 @@ becomes their next action and shows up in their inbox under "From others" as
 can also **hand it back** from the action's page, with a reason that goes into its
 thread; you are told.
 
+Later, from the action's own page, **Delegate…** does the same: type who takes it.
+A member of the space becomes its owner and sees it with everything you wrote in
+it. Anyone else is a name: the action stays yours, notes and all, and goes on your
+Waiting for list under that name. There is no need for a second action "ask Kim to…".
+
 For someone who is not a user here, choose **Someone else** and type the name: that
 is simply something you are waiting for.
 
@@ -332,6 +337,19 @@ wait for and ends with an arrow at each of them. Point at an action and its line
 light up. The list is in the order things can be done: what waits for nothing on
 top, then what waits for that, and so on. To put a new step before another, drag
 that other one onto the new step; the list sorts itself.
+
+**When an action grows.** Under an action's text are four buttons:
+
+- **+ Before this**: something has to happen first. Type it, press Enter. The new
+  action is in the same project, and this one waits for it. Untick "This waits for
+  it" if it is merely an earlier step.
+- **+ After this**: the follow-up. It waits until this one is done, then it is a
+  next action. Add it just before you press Done, or afterwards.
+- **Make it a project**: the action has turned out to be more than one step. A new
+  project gets its title, and the action moves in together with the steps tied to
+  it. Then reword the title as the finished result. Inside a project this makes a
+  sub-project.
+- **Delegate…**: see "Working with others".
 
 The **thread** is for the running commentary of a project. Type "The plumber says the pipe has to be replaced, two days of work" and press Add. Each entry has **Make this an action**.
 Use the thread instead of a new capture when you already know which project a thought

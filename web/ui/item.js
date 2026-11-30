@@ -16,12 +16,13 @@ class Note extends View {
   static properties = {
     itemId: {}, item: { state: true }, comments: { state: true }, editing: { state: true },
     preview: { state: true }, picks: { state: true }, showOriginal: { state: true }, more: { state: true },
-    showPreview: { state: true }, saveState: { state: true }, saved: { state: true }, moving: { state: true }, proposals: { state: true }, asking: { state: true },
+    showPreview: { state: true }, saveState: { state: true }, saved: { state: true }, moving: { state: true }, proposals: { state: true }, asking: { state: true }, grow: { state: true },
   };
 
   willUpdate(changed) {
     if (changed.has('itemId') && changed.get('itemId') !== undefined) {
       this.editing = false;
+      this.grow = null;
       this.item = null;
       this.reload();
     }
@@ -387,6 +388,72 @@ class Note extends View {
     if (res) go('/i/' + res.ops[0].item + '?edit=1');
   }
 
+  // What grows out of an action: a step before or after it, a project around
+  // it, giving it to someone. The server decides what each means.
+  async addStep(e) {
+    e.preventDefault();
+    const f = e.target, where = this.grow, title = f.title.value.trim();
+    if (!title) return;
+    const res = await this.run(() => store.stepBeside(this.item.id, where, title, where === 'after' || f.link.checked));
+    if (!res) return;
+    this.grow = null;
+    toast(t('grow.added', { title }), false, { label: t('grow.open'), run: () => go('/i/' + res.id) });
+    await this.reload();
+  }
+
+  async makeProject() {
+    const res = await this.run(() => store.projectAround(this.item.id));
+    if (!res) return;
+    toast(t('grow.project_made', { n: res.moved }));
+    go('/i/' + res.id);
+  }
+
+  async delegate(e) {
+    e.preventDefault();
+    const to = e.target.to.value.trim();
+    if (!to) return;
+    const res = await this.run(() => store.delegate(this.item.id, to));
+    if (!res) return;
+    this.grow = null;
+    toast(res.owner ? t('grow.delegated_owner', { name: res.owner }) : t('grow.delegated_name', { name: res.waiting_on }));
+    await this.reload();
+  }
+
+  // The buttons for it, under the text, and the one-line form of the one chosen.
+  growing(it) {
+    if (it.kind !== 'action' || it.state === 'trashed') return nothing;
+    const open = !['done', 'dropped'].includes(it.state);
+    const pick = (what) => () => {
+      this.grow = this.grow === what ? null : what;
+      this.updateComplete.then(() => this.querySelector('form.grow input[type=text]')?.focus());
+    };
+    const shared = store.space(it.space)?.kind === 'shared';
+    const names = [...new Set([...(shared ? store.space(it.space).members : []), ...(it.options.people || [])])].filter((n) => n !== store.me.user.id);
+    return html`
+      <div class="buttons grow">
+        ${open ? html`<button class=${this.grow === 'before' ? 'on' : ''} title=${t('grow.before_hint')} @click=${pick('before')}>${t('grow.before')}</button>` : nothing}
+        <button class=${this.grow === 'after' ? 'on' : ''} title=${t('grow.after_hint')} @click=${pick('after')}>${t('grow.after')}</button>
+        ${open ? html`<button title=${t('grow.project_hint')} @click=${() => this.makeProject()}>${t('grow.project')}</button>
+          <button class=${this.grow === 'delegate' ? 'on' : ''} @click=${pick('delegate')}>${t('grow.delegate')}</button>` : nothing}
+      </div>
+      ${this.grow === 'before' || this.grow === 'after' ? html`
+        <form class="notice handback grow" @submit=${(e) => this.addStep(e)}>
+          <input type="text" name="title" required maxlength="200" placeholder=${this.grow === 'before' ? t('grow.before_title') : t('grow.after_title')} aria-label=${this.grow === 'before' ? t('grow.before_title') : t('grow.after_title')}>
+          ${this.grow === 'before' ? html`<label class="check"><input type="checkbox" name="link" checked> <span>${t('grow.link')}</span></label>` : nothing}
+          <button type="submit" class="primary">${t('action.add')}</button>
+          <button type="button" @click=${() => { this.grow = null; }}>${t('action.cancel')}</button>
+          <small>${this.grow === 'before' ? t('grow.before_hint') : t('grow.after_hint')}</small>
+        </form>` : nothing}
+      ${this.grow === 'delegate' ? html`
+        <form class="notice handback grow" @submit=${(e) => this.delegate(e)}>
+          <input type="text" name="to" required maxlength="100" list="delegates" placeholder=${t('grow.delegate_to')} aria-label=${t('grow.delegate_to')}>
+          <datalist id="delegates">${names.map((n) => html`<option value=${n}></option>`)}</datalist>
+          <button type="submit" class="primary">${t('grow.delegate_do')}</button>
+          <button type="button" @click=${() => { this.grow = null; }}>${t('action.cancel')}</button>
+          <small>${shared ? t('grow.delegate_hint') : t('grow.delegate_hint_personal')}</small>
+        </form>` : nothing}`;
+  }
+
   // Hand an action to the person on a linked server. It stays here, waiting.
   async handOver(link) {
     if (!await this.run(() => store.handOver(this.item.id, link))) return;
@@ -749,6 +816,7 @@ class Note extends View {
         <div class="item-cols">
         <div class="item-main">
         ${this.body()}
+        ${editable && !this.editing ? this.growing(it) : nothing}
 
         ${(it.attachments || []).length ? html`<div class="related"><label>${t('item.attachments')}</label>
           ${it.attachments.map((a) => html`<span class="chip file"><a href=${'api/v1/att/' + a.sha256} target="_blank" rel="noopener">${a.name}</a>

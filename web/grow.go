@@ -1,0 +1,111 @@
+package web
+
+import (
+	"fmt"
+	"net/http"
+	"strings"
+
+	"github.com/fiber/gtd/core"
+)
+
+// What grows out of an action on its page (core/grow.go): a step before or
+// after it, a project around it, and giving it to someone. Each is a few
+// ordinary ops of the user, applied together.
+
+// growing finds the action and the state of its space.
+func (s *Server) growing(r *http.Request, a actor) (*core.State, *core.Item, func(...core.Op) error, error) {
+	v, err := s.st.View(a.user)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	it, err := v.Find(r.PathValue("id"))
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	st, err := v.State(it.Space)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return st, it, func(ops ...core.Op) error { _, err := v.Apply(it.Space, ops...); return err }, nil
+}
+
+// stepBeside adds an action before or after this one, in the same project.
+//
+//	POST /items/{id}/step {title, where: "before"|"after", link} → {id}
+func (s *Server) stepBeside(w http.ResponseWriter, r *http.Request, a actor) error {
+	var in struct {
+		Title string `json:"title"`
+		Where string `json:"where"`
+		Link  bool   `json:"link"`
+	}
+	if err := body(r, &in); err != nil {
+		return err
+	}
+	if in.Where != "before" && in.Where != "after" {
+		return fmt.Errorf("%w: where %q (want before or after)", core.ErrInvalid, in.Where)
+	}
+	st, it, apply, err := s.growing(r, a)
+	if err != nil {
+		return err
+	}
+	ops, err := core.StepBeside(st, it, s.st.NewID(), in.Title, a.user, in.Where == "before", in.Link)
+	if err != nil {
+		return err
+	}
+	if err := apply(ops...); err != nil {
+		return err
+	}
+	return reply(w, map[string]string{"id": ops[0].Item})
+}
+
+// projectAround makes a project of this action and what is tied to it.
+//
+//	POST /items/{id}/project {} → {id, moved}
+func (s *Server) projectAround(w http.ResponseWriter, r *http.Request, a actor) error {
+	st, it, apply, err := s.growing(r, a)
+	if err != nil {
+		return err
+	}
+	ops, err := core.ProjectAround(st, it, s.st.NewID())
+	if err != nil {
+		return err
+	}
+	if err := apply(ops...); err != nil {
+		return err
+	}
+	return reply(w, map[string]any{"id": ops[0].Item, "moved": len(ops) - 1})
+}
+
+// delegate gives this action to someone: a member of its shared space, by
+// ID or by name, becomes its owner; anyone else is who it waits for.
+//
+//	POST /items/{id}/delegate {to} → {owner} or {waiting_on}
+func (s *Server) delegate(w http.ResponseWriter, r *http.Request, a actor) error {
+	var in struct {
+		To string `json:"to"`
+	}
+	if err := body(r, &in); err != nil {
+		return err
+	}
+	st, it, apply, err := s.growing(r, a)
+	if err != nil {
+		return err
+	}
+	to := strings.TrimSpace(in.To)
+	for _, m := range st.Space.Members {
+		if u := s.st.User(m); u != nil && u.Name != "" && strings.EqualFold(u.Name, to) {
+			to = m
+		}
+	}
+	ops, member, err := core.Delegate(st, it, a.user, to)
+	if err != nil {
+		return err
+	}
+	if err := apply(ops...); err != nil {
+		return err
+	}
+	if member {
+		return reply(w, map[string]string{"owner": strings.ToLower(to)})
+	}
+	return reply(w, map[string]string{"waiting_on": to})
+}

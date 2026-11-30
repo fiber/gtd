@@ -533,6 +533,10 @@ div.facts { display: block; }
 .settings form.password { border: 1px dashed var(--line-strong); border-radius: 10px; padding: 10px 12px; margin: 10px 0 14px; max-width: 420px; }
 .notice.handback { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .notice.handback input { flex: 1; min-width: 180px; }
+.notice.grow input[type=checkbox] { flex: none; min-width: 0; }
+.notice.grow small { flex-basis: 100%; color: var(--muted); }
+.buttons.grow { margin: 14px 0 6px; }
+.buttons.grow button.on { border-color: var(--accent); }
 .notice.follows small { display: block; font-weight: 400; overflow-wrap: anywhere; }
 .row code.token, .row small.from { display: block; margin-top: 4px; overflow-wrap: anywhere; }
 .note-card .meta .similar { margin-left: 6px; padding: 1px 8px; font-size: .78rem; font-weight: 600; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--muted); }
