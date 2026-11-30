@@ -330,3 +330,49 @@ func TestNoLongWait(t *testing.T) {
 		t.Errorf("after %v: %v", time.Since(start), err)
 	}
 }
+
+// TestLocal: a model on one's own machines, over the chat-completions API.
+// It counts as local, needs no key, and its scratchpad is not the answer.
+func TestLocal(t *testing.T) {
+	var seen map[string]any
+	var header http.Header
+	var path string
+	reply := `{"choices":[{"message":{"role":"assistant","content":"<think>hm</think>\nHallo"},"finish_reason":"stop"}]}`
+	code := 200
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		header, path = r.Header.Clone(), r.URL.String()
+		body, _ := io.ReadAll(r.Body)
+		json.Unmarshal(body, &seen)
+		w.WriteHeader(code)
+		io.WriteString(w, reply)
+	}))
+	defer srv.Close()
+	if _, err := New(Options{Provider: "local", Model: "m"}); err == nil {
+		t.Error("local without a url was accepted")
+	}
+	p, err := New(Options{Provider: "local", BaseURL: srv.URL + "/v1/", Model: "gemma-test"})
+	if err != nil || !p.Local() || p.Name() != "local gemma-test" {
+		t.Fatalf("new: %v %v", p, err)
+	}
+	got, err := p.Ask(context.Background(), "be brief", "hi")
+	if err != nil || got != "Hallo" {
+		t.Fatalf("ask: %q %v", got, err)
+	}
+	msgs, _ := json.Marshal(seen["messages"])
+	if path != "/v1/chat/completions" || header.Get("Authorization") != "" || seen["model"] != "gemma-test" || seen["max_tokens"] != float64(4096) ||
+		string(msgs) != `[{"content":"be brief","role":"system"},{"content":"hi","role":"user"}]` {
+		t.Errorf("request: %s auth=%q %v", path, header.Get("Authorization"), seen)
+	}
+	keyed, _ := New(Options{Provider: "local", BaseURL: srv.URL + "/v1", Model: "m", APIKey: "k"})
+	if keyed.Ask(context.Background(), "s", "m"); header.Get("Authorization") != "Bearer k" {
+		t.Errorf("with a key: %q", header.Get("Authorization"))
+	}
+	reply = `{"choices":[{"message":{"content":"half"},"finish_reason":"length"}]}`
+	if _, err := p.Ask(context.Background(), "s", "m"); err == nil || !strings.Contains(err.Error(), "output limit") {
+		t.Errorf("cut off: %v", err)
+	}
+	code, reply = 404, `{"error":{"message":"model not found"}}`
+	if _, err := p.Ask(context.Background(), "s", "m"); !errors.Is(err, ErrModel) || !strings.Contains(err.Error(), "/v1/chat/completions") {
+		t.Errorf("unknown model: %v", err)
+	}
+}

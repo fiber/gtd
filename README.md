@@ -351,6 +351,27 @@ ai:
 others can read it). Every user who presses an AI button uses this key, unless they
 have set up their own.
 
+**A model on your own machines.** With `provider: local` gtd talks to a model
+server of yours over the chat-completions API (`POST <url>/chat/completions`, as
+vLLM, llama.cpp, Ollama, LiteLLM and others offer it):
+
+```yaml
+ai:
+  provider: local
+  url: http://ai-farm.internal:8000/v1   # the server's address up to /v1
+  model: gemma4-32b                      # the name the server knows the model by
+  # api_key: "…"                         # only if the server wants one
+  # max_tokens: 4096                     # output cap; that is the default for local
+```
+
+This is the provider that counts as local: text marked **Local AI only**, which is
+the default for everything, goes to it and to no cloud model. gtd takes your word
+for it: it cannot check where the address leads. If `proxy` is set, put the model
+server's host into `no_proxy`, or the requests go to the web proxy. A smaller model
+follows the prompts less strictly than the large cloud models; what does not fit
+the expected shape is rejected, so a button may answer "nothing usable" where a
+cloud model would have answered.
+
 **Each user's own provider.** Under Settings › AI a user can enter their own provider
 (Anthropic or Gemini), API key and, if they want, a model. Their AI buttons then use
 their account and not the server's; removing it falls back to the server's. The

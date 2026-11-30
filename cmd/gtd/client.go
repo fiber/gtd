@@ -51,7 +51,8 @@ type config struct {
 	// AI is the generation backend, with the same keys as nuro's config: one
 	// provider per server. Without api_key there is no AI and nothing misses it.
 	AI struct {
-		Provider  string `yaml:"provider"` // anthropic (default) | gemini
+		Provider  string `yaml:"provider"` // anthropic (default) | gemini | local
+		URL       string `yaml:"url"`      // local: the model server's address up to /v1
 		APIKey    string `yaml:"api_key"`
 		Model     string `yaml:"model"`      // the provider's default when empty
 		MaxTokens int    `yaml:"max_tokens"` // output cap, default 16000

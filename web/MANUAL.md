@@ -666,6 +666,10 @@ model, every ✦ button then leaves everything out and says so, until you set th
 default to **Also a cloud model**. An area, project or item can be stricter than
 the default, never looser.
 
+A server can also be set up with a model on its own machines (`provider: local` in
+`config.yaml`, see the README). Settings then names it as "local …", and
+everything marked Local AI only may go to it.
+
 AI is only ever used when you press a ✦ button, and only on what the tier allows.
 Assistants connected with a token are held to the same tiers.
 

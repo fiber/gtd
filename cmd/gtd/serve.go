@@ -194,14 +194,18 @@ func serve(g globals, stdout, stderr io.Writer) error {
 		}
 	}
 	app.Look = web.Look{Bar: cfg.Server.Color, Text: cfg.Server.Text, Brand: cfg.Server.Brand, Logo: cfg.Server.Logo, LogoBG: cfg.Server.LogoBG, Accent: strings.ToLower(cfg.Server.Accent)}
-	if cfg.AI.APIKey != "" {
-		p, err := ai.New(ai.Options{Provider: cfg.AI.Provider, APIKey: cfg.AI.APIKey, Model: cfg.AI.Model, MaxTokens: cfg.AI.MaxTokens})
+	if cfg.AI.APIKey != "" || strings.EqualFold(cfg.AI.Provider, "local") {
+		o := ai.Options{Provider: cfg.AI.Provider, APIKey: cfg.AI.APIKey, Model: cfg.AI.Model, MaxTokens: cfg.AI.MaxTokens}
+		if strings.EqualFold(cfg.AI.Provider, "local") {
+			o.BaseURL = cfg.AI.URL
+		}
+		p, err := ai.New(o)
 		if err != nil {
 			return fmt.Errorf("config.yaml: %w", err)
 		}
 		app.AI = p
 		fmt.Fprintf(stdout, "gtd: ai: %s (asked only on a user's request, for spaces that allow it)\n", p.Name())
-		if info, err := os.Stat(filepath.Join(g.data, "config.yaml")); err == nil && info.Mode().Perm()&0o077 != 0 {
+		if info, err := os.Stat(filepath.Join(g.data, "config.yaml")); cfg.AI.APIKey != "" && err == nil && info.Mode().Perm()&0o077 != 0 {
 			fmt.Fprintf(stderr, "gtd: config.yaml holds an API key and is readable by others (mode %04o): chmod 600 it\n", info.Mode().Perm())
 		}
 	}

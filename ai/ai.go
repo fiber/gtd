@@ -45,23 +45,34 @@ var (
 
 // Options is the `ai:` section of config.yaml.
 type Options struct {
-	Provider  string // anthropic (default) | gemini
-	APIKey    string
-	Model     string // the provider's default when empty
-	MaxTokens int    // output cap; 16000 when 0
-	BaseURL   string // for tests; the provider's API when empty
+	Provider  string // anthropic (default) | gemini | local
+	APIKey    string // not needed for local
+	Model     string // the provider's default when empty; required for local
+	MaxTokens int    // output cap; 16000 when 0 (local: 4096)
+	BaseURL   string // local: the server's address up to /v1; else for tests
 }
 
 // New builds the configured provider. An unknown name is an error: a typo
 // must not quietly use another vendor's key.
 func New(o Options) (Provider, error) {
+	client := &http.Client{Timeout: 5 * time.Minute}
+	if strings.EqualFold(strings.TrimSpace(o.Provider), "local") {
+		// A model on the operator's own machines: an address and a model
+		// name; a key only if the server wants one.
+		if o.BaseURL == "" || o.Model == "" {
+			return nil, errors.New("ai: provider local needs url (the server's address up to /v1) and model")
+		}
+		if o.MaxTokens <= 0 {
+			o.MaxTokens = 4096
+		}
+		return &local{o, client}, nil
+	}
 	if strings.TrimSpace(o.APIKey) == "" {
 		return nil, errors.New("ai: no api_key")
 	}
 	if o.MaxTokens <= 0 {
 		o.MaxTokens = 16000
 	}
-	client := &http.Client{Timeout: 5 * time.Minute}
 	switch strings.ToLower(strings.TrimSpace(o.Provider)) {
 	case "", "anthropic":
 		if o.Model == "" {
@@ -80,7 +91,7 @@ func New(o Options) (Provider, error) {
 		}
 		return &gemini{o, client}, nil
 	}
-	return nil, fmt.Errorf("ai: unknown provider %q (want anthropic or gemini)", o.Provider)
+	return nil, fmt.Errorf("ai: unknown provider %q (want anthropic, gemini or local)", o.Provider)
 }
 
 // backoff is the first wait between attempts; tests shorten it.
