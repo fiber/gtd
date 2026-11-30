@@ -181,14 +181,81 @@ class Notes extends View {
 }
 customElements.define('gtd-notes', Notes);
 
+// Help: the manual (a reference by topic, with its contents and a filter) and
+// the introduction to the method. Both are Markdown the server renders.
 class Help extends View {
-  static properties = { html: { state: true } };
+  static keep = ['doc', 'q'];
+  static properties = { html: { state: true }, doc: { state: true }, q: { state: true }, toc: { state: true } };
+
+  constructor() {
+    super();
+    this.doc = 'manual';
+    this.q = '';
+  }
+
   async reload() {
-    const res = await this.run(() => store.help());
+    const res = await this.run(() => store.help(this.doc));
     if (res) this.html = res.html;
   }
+
+  show(doc) {
+    this.doc = doc;
+    this.q = '';
+    this.html = '';
+    this.reload();
+  }
+
+  // After the text is in the page: its headings get addresses and become the
+  // contents, and the filter hides the sections that do not have the words.
+  updated(changed) {
+    if (!changed.has('html') && !changed.has('q')) return;
+    const body = this.querySelector('article');
+    if (!body) return;
+    const words = (this.q || '').toLowerCase().split(/\s+/).filter(Boolean);
+    const toc = [];
+    let section = [], head = null;
+    const close = () => {
+      if (!head) return;
+      const text = section.map((el) => el.textContent.toLowerCase()).join(' ');
+      const hit = words.every((w) => text.includes(w));
+      section.forEach((el) => { el.hidden = !hit; });
+      if (hit) toc.push({ id: head.id, title: head.textContent });
+    };
+    [...body.children].forEach((el, n) => {
+      if (el.tagName === 'H2') {
+        close();
+        head = el;
+        el.id = 'h-' + n;
+        section = [];
+      }
+      if (head) section.push(el);
+    });
+    close();
+    if (JSON.stringify(toc) !== JSON.stringify(this.toc)) this.toc = toc;
+  }
+
+  jump(e, id) {
+    e.preventDefault();
+    this.querySelector('#' + id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   render() {
-    return html`<article class="body help" .innerHTML=${this.html || ''}></article>`;
+    return html`
+      <header class="bar">
+        <h1>${t('nav.help')}</h1>
+        <div class="tabs">
+          <button class=${this.doc === 'manual' ? 'on' : ''} @click=${() => this.show('manual')}>${t('help.manual')}</button>
+          <button class=${this.doc === 'intro' ? 'on' : ''} @click=${() => this.show('intro')}>${t('help.intro')}</button>
+        </div>
+        <input type="search" .value=${this.q || ''} placeholder=${t('help.filter')} @input=${(e) => { this.q = e.target.value; }}>
+      </header>
+      <div class="help-cols">
+        <nav class="help-toc" aria-label=${t('help.contents')}>
+          ${(this.toc || []).map((h) => html`<a href=${'#' + h.id} @click=${(e) => this.jump(e, h.id)}>${h.title}</a>`)}
+          ${this.q && !(this.toc || []).length ? html`<p class="empty">${t('help.nothing')}</p>` : nothing}
+        </nav>
+        <article class="body help" .innerHTML=${this.html || ''}></article>
+      </div>`;
   }
 }
 customElements.define('gtd-help', Help);

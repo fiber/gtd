@@ -88,8 +88,12 @@ func TestNotesAndIdeas(t *testing.T) {
 
 	var help struct{ HTML string }
 	robin.ok("GET", "/api/v1/help", nil, &help)
-	if !strings.Contains(help.HTML, "<h1>Using gtd</h1>") || !strings.Contains(help.HTML, "<table>") {
-		t.Errorf("help does not render the tutorial: %.200s", help.HTML)
+	if !strings.Contains(help.HTML, "<h1>gtd manual</h1>") || !strings.Contains(help.HTML, "<table>") {
+		t.Errorf("help does not render the manual: %.200s", help.HTML)
+	}
+	robin.ok("GET", "/api/v1/help?doc=intro", nil, &help)
+	if !strings.Contains(help.HTML, "<h1>Using gtd</h1>") {
+		t.Errorf("help does not render the introduction: %.200s", help.HTML)
 	}
 	if code, _ := s.anon().do("GET", "/api/v1/help", nil, nil); code != 401 {
 		t.Errorf("help without login: %d", code)

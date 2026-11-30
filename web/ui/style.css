@@ -1008,3 +1008,14 @@ button.find-similar { position: fixed; z-index: 30; transform: translateX(-50%);
 .about-project { margin: 12px 0; padding: 8px 12px; border-left: 3px solid var(--line); background: color-mix(in srgb, var(--accent-soft) 45%, transparent); border-radius: 0 var(--r-m) var(--r-m) 0; }
 .about-project > summary { cursor: pointer; color: var(--muted); font-size: .88rem; }
 .about-project .body { max-height: 40vh; overflow: auto; font-size: .92rem; margin-top: 6px; }
+
+/* Help: the manual with its contents beside it */
+.help-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 28px; }
+.help-toc { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 14px; font-size: .88rem; }
+.help-toc a { color: var(--muted); text-decoration: none; }
+.help-toc a:hover { color: var(--accent-strong); }
+@media (min-width: 1000px) {
+  .help-cols { grid-template-columns: 210px minmax(0, 1fr); align-items: start; }
+  .help-toc { position: sticky; top: 12px; flex-direction: column; flex-wrap: nowrap; max-height: calc(100vh - 40px); overflow: auto; }
+}
+article.help table { font-size: .92rem; }

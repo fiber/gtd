@@ -1,0 +1,514 @@
+# gtd manual
+
+This is the reference: every page and button, by topic. If you are new, read
+**Getting started** (the other tab) first; it explains the method. Names of pages
+and buttons are the English ones; German is in Settings.
+
+## How do I…
+
+| I want to | Where |
+|---|---|
+| get a thought out of my head | **Capture**, or `c`, or Ctrl+N from any page. See *Capture*. |
+| decide what a capture is | **Inbox › Process inbox**. See *Clarify*. |
+| see what to do now | **Engage**. See *Engage*. |
+| see only one area's actions | Open the area, or **Engage › Area**. See *Areas*. |
+| add a step that must come first, or a follow-up | **+ Before this** / **+ After this** on the action. See *When an action grows*. |
+| turn an action into a project | **Make it a project** on the action. |
+| give an action to someone | **Delegate…** on the action. See *Delegating*. |
+| know what "talk to Megan" was about | Open it: **From the project** shows the project's text and notes. |
+| prepare a meeting | Tag the appointment, then **People › the person**. See *Calendar* and *People*. |
+| keep what I wrote on an action as reference | **New note from this** on the action. See *Notes*. |
+| wait for a code change to merge | Set **Waiting for** to `gerrit:1234`. See *Signals and flags*. |
+| see what I finished lately | **Review › What got done**. See *Done*. |
+| let an AI agent work for me | A token for it, limited to an area. See *Agents*. |
+| keep something away from AI | **Restriction** on the item, project or area. See *What may leave*. |
+| find something again | **Search**. See *Search*. |
+| stop the wording hints | **Settings › Learning the method**. |
+
+## The model
+
+Everything is one tree, and each thing has one place in it.
+
+- An **area** is a part of your life or work you look after for as long as you have
+  it. It has no goal and never finishes. It can hold sub-areas, projects, actions
+  and notes.
+- A **project** is an outcome: it is done when its title is true. It can hold
+  sub-projects, actions and notes.
+- An **action** is one thing you can do in one go.
+- A **note** is something worth keeping. It belongs to a project or an area.
+- A **capture** is a raw thought in the inbox that is none of these yet.
+
+The outcome of a project is its title; there is no separate field. "Kitchen
+renovated" is a project. "Home" is an area.
+
+### States
+
+| Of | State | Meaning |
+|---|---|---|
+| Action | **Next** | You could do it now. Engage shows these. |
+| | **Planned** | It waits for another action. It becomes next by itself when that one is done. |
+| | **Waiting** | It waits for a person or for a signal from outside. |
+| | **Someday** | Maybe, one day. Not a commitment. |
+| | **Done**, **Dropped**, **Trashed** | Finished; decided against; a mistake. Nothing is deleted for good. |
+| Project | **Active**, **Someday**, finished | An active project without a next action is **stuck** and flagged. |
+| Note | **Unsorted**, **Filed**, **Archived** | Unsorted until it has a project or area. |
+| Area | **Active**, **Retired** | |
+
+### The details of an action
+
+- **Context**: where or with what you can do it: Calls, Computer, Errands, Home,
+  Office, Anywhere, or **Agenda** for things to raise with one person.
+- **Time needed** and **Energy**: so Engage can offer what fits.
+- **Not before**: hidden until that day; it comes back marked "back today".
+- **Target**: when you would like it done. **Due**: a hard deadline. Use it rarely.
+- **Waiting for**: a person's name, or a signal such as `gerrit:1234`.
+- **Waits for**: the actions that must be done first.
+- **Repeat**: see *Repeating actions*.
+- **Restriction**: see *What may leave*.
+
+## Capture
+
+Open gtd, type, press Enter. Nothing else happens, on purpose.
+
+- One thought per capture. The first line becomes the title; the whole text becomes
+  the notes.
+- Shift+Enter adds a line. Pasting several lines asks whether that is one item or
+  one per line.
+- Paste or drop an image or file into the field, or use the camera and paperclip.
+- `c` jumps to Capture. Ctrl+N (or Alt+N) opens a quick capture on any page without
+  leaving it.
+- From a terminal: `gtd add "text"`.
+- **Already there?** While you type, up to four existing items that say the same are
+  listed. **Add to this instead** puts your text into that item's thread.
+- With a linked server, pick **→ name** before capturing to send it there.
+- **Privacy** (the eye in the title bar) hides everything from the past on the
+  capture screen, for when you share your screen.
+- Without a connection it says "Kept on this device" and is sent later.
+
+## Clarify
+
+**Inbox › Process inbox** shows one capture at a time, oldest first. The capture is
+on the left, your decisions on the right.
+
+It asks four things:
+
+| Field | What you decide |
+|---|---|
+| **Becomes** | Action, Project, Reference (a note) or Someday. |
+| **Title** | For an action, what you will do, starting with a verb. For a project, the finished result. |
+| **Project** | Only when it becomes a project: a new one, or an existing one to add a step to. A new project also asks for its next action. |
+| **Who does it** | You, or someone else: then name them. |
+
+Everything else is under **More**: notes, area, context, time, energy, the three
+dates, restriction. More stays open or closed as you left it and says how many
+fields are set. All of it can be set later on the item's page.
+
+- **Save and next** (Enter) saves and shows the next capture.
+- **Done in 2 minutes** is for what you just did instead of filing it.
+- **Trash** throws it away. **Later** puts it three places back.
+- Alt+1, Alt+2, … press the buttons from the keyboard.
+- With an AI model, **✦ Suggest for all** on the Inbox page reads the whole inbox
+  first; each panel opens with proposals marked ✦. Alt+T takes them all. Nothing is
+  decided until you save.
+- With similarity on, up to three items that resemble the capture are shown.
+  **Duplicate of…** appends the capture to one of them.
+
+## Engage
+
+**Engage** shows what you could do now.
+
+- **The questions**: where you are, how much time, how much energy, and optionally
+  which **Area**. The answers are remembered on the device. Picking a place shows
+  actions for that place plus those marked Anywhere.
+- At most seven actions are shown; **Show all** lifts that.
+- Of each project only its first action is listed; "+2" says two more wait there.
+- Actions without a place vanish once you pick where you are. Engage counts them and
+  offers **Give them a place**: one tap each for place, time and energy.
+- On each action: **Done**, **Defer** (hide until a date), **Not now** (hide until
+  you leave the page), **Focus** (one action alone, with a timer and a capture field).
+- Finishing a project's last open action asks for the next one.
+
+The tabs:
+
+- **Today**: appointments first, then what is due or has its target today or is
+  overdue, and what came back today. It ignores the questions.
+- **Waiting for**: grouped by whom you wait for, the longest wait on top. A name
+  opens that person's page.
+- **Due and targets**: what has a date in the next two weeks.
+
+A line starting with ⚑ above the list is a **flag**: see *Signals and flags*.
+
+Keys: `e` Engage, `j`/`k` move, `x` done, `f` full screen, `/` search, `n` new note.
+
+## The action page
+
+Open any action to see and change everything about it.
+
+- The chips at the top say what it is, its state, and its project (a link to the
+  plan).
+- The buttons move it: Waiting, Someday, Done, Drop, Trash; **New note from this**.
+- **From the project** shows the project's own text and up to eight of its notes.
+- **Write** (or **Edit**) opens the action's own text. It is Markdown, like a note.
+- **Details** on the right holds every field. Changes are stored as you make them.
+- The **thread** at the bottom is the running commentary. Each entry has **Make
+  this an action**.
+- Short hints may appear under the title: see *Learning the method*.
+
+### When an action grows
+
+Four buttons under the action's text:
+
+- **+ Before this**: something has to happen first. Type it, press Enter. The new
+  action is in the same project, and this one waits for it. Untick "This waits for
+  it" if it is only an earlier step.
+- **+ After this**: the follow-up. It waits until this one is done. It also works on
+  an action that is already done.
+- **Make it a project**: a new project gets the action's title, and the action moves
+  in together with the steps tied to it. Reword the title as the result. Inside a
+  project this makes a sub-project.
+- **Delegate…**: see *Delegating*.
+
+### Repeating actions
+
+Set **Repeat** in the details.
+
+- **Every day / 2 days / week / …** counts from the day you did it.
+- **On weekdays…** lets you tick days.
+
+Marking it done makes the next one, hidden until its day. There is only ever one
+open. To stop, drop it or set Repeat to "Does not repeat".
+
+## Projects and plans
+
+**Projects** lists them as a tree. Opening one shows its **plan**:
+
+- its sub-projects, each with done/total and a stuck or slipping flag;
+- its actions, in the order they can be done;
+- a field to add an action;
+- its appointments of the next two weeks, if any are linked;
+- its notes, and a thread.
+
+**Dependencies.** Drag action A onto action B and A waits for B. On a phone, use
+"Waits for" in A's details, or + Before / + After on the action. Lines beside the
+list show who waits for whom; point at an action and its lines light up. The list
+sorts itself: what waits for nothing on top. There is no manual order.
+
+- **✦ Propose steps** (with an AI model) drafts the next steps; tick, reword, add.
+- A project can **build on** others (Details): while one of those moves, it is not
+  stuck.
+- **Might belong here** lists loose notes close to the project, with one tap to
+  file them.
+- A project set to **Someday** is a **theme**: a place to collect ideas without a
+  commitment. Themes are on **Notes › Ideas**.
+
+**Board** shows actions as columns (Inbox, Next, Planned, Waiting, Deferred,
+Someday, Done), narrowed to an area or a project. It is for an overview.
+
+## Areas
+
+**Areas** (the button on the Projects page) lists your areas as a tree, each with its
+active projects and open actions, sub-areas included. An area without an active
+project is flagged.
+
+- **A sub-area**: pick the upper area when you add one, or set **Part of** in an
+  area's details. Example: Work › Network.
+- **An area's page** lists its open actions (next first, then waiting, planned,
+  someday) and its open projects, with a link to the Board for that area.
+- What is in a lower area counts for the upper one everywhere: the area page,
+  Engage's Area choice, Board, Done, and an agent's token.
+- An area can carry a **Restriction** (Local AI only, No AI): everything below it
+  follows.
+- **Retire** an area you no longer have.
+
+## Notes
+
+**Notes** lists every note, most recently changed first. Tabs: Unsorted, Filed,
+Archived. The box filters by words; Enter also finds notes that say the same in
+other words.
+
+- **Create one**: **New note**, the `n` key, from a project's plan (filed there), or
+  **Reference** in Clarify.
+- **The editor**: text on the left, preview on the right (a Preview button on a
+  phone). It saves by itself; Cmd+S saves at once. **Done** closes it.
+- **Link** another item: type `[[` and pick it, or paste its address.
+- **Images and files**: paste, drop, or use the paperclip.
+- **New note from this**: on a note, an empty note that links back. On an action or
+  project, a note that starts with the text and files written there; the action
+  keeps its own.
+- **Task lines**: a line `- [ ] call the plumber` is a candidate action. **Process
+  open tasks** walks through them and makes each an action in the project you choose;
+  the line becomes a link to its action.
+- **✦ Suggest task lines** (with an AI model) proposes a line for every commitment
+  it finds in the text.
+- **Templates**: a space can define templates with extra fields; choose one in the
+  details of an empty note.
+- **Confidential**: tick it in the details and the text is shown only after your
+  PIN, and never to a machine.
+
+### Order among many notes
+
+From the top of the Notes list:
+
+- **Sweep**: unsorted notes in groups about the same thing; decide once per group.
+- **Map**: notes as dots placed by what they are about; clusters are named.
+- **Suggest links**: notes in which a link could be made; tick and link.
+- **Thin notes**: notes with little in them, and why; archive, trash or keep.
+
+On a note's page: **Related notes** with a **Link** button each, **≈ Find similar**
+for a selected passage, and with an AI model **Propose a structure** (headings and
+lists; every sentence is checked to still be there).
+
+## People
+
+**People** (the button on Engage) lists everyone you have something with.
+
+A person's page shows:
+
+- what you want to raise with them (actions with the context Agenda and their name);
+- what you wait for from them, and what they wait for from you;
+- your next appointments with them;
+- what changed since you last talked.
+
+**Brief me** (with an AI model) summarises the page. **After the talk**: paste your
+notes, tick what is settled, save. The notes become a note, and the ticked items
+are done.
+
+To let calendars recognise a person, pin their mail address under "How calendars
+know them" on their page.
+
+### Delegating
+
+**Delegate…** on an action, then type who takes it.
+
+- **Someone with an account on this server** gets a copy in their inbox with your
+  notes and files, marked as from you. Your action stays and waits for them. Neither
+  of you sees anything else of the other's. What either writes in the thread
+  reaches the other, so questions and answers go there. When they finish it or hand
+  it back with a reason, your thread says so. Closing your action is your step.
+- **Anyone else** is a name: the action stays yours and goes on Waiting for under
+  that name.
+- **A linked server** (someone who runs their own gtd, or an agent's runner) shows
+  as **Hand over to …**; it works like the first case across servers.
+
+Something given to you says so at the top of its page, with **Hand back** and a
+field for the reason.
+
+## Calendar
+
+gtd shows your calendars; it never changes them. Subscribe under **Settings ›
+Calendars** with the address your provider gives for the calendar.
+
+- **Today** and **Calendar** show the appointments. An online meeting has **Join**.
+- The title bar counts down to your next appointment.
+- The "…" on an appointment opens what only you see about it:
+  - **Who it is with**: tap your people.
+  - **Project or area**: link it. The project's plan then lists it, with **Prepare**
+    (makes a preparation action dated to that day) and **Notes** (makes a note to
+    write in).
+  - **For information only**: for entries you only need to know about. It shows as
+    **FYI** and the countdown looks past it. For this once, or every time it repeats.
+- An appointment shows your people as initials and everyone else as a count.
+- With contacts uploaded (Settings › Contacts), Today shows birthdays, and an action
+  can name a contact to have their number and address at hand.
+
+## The weekly review
+
+**Review** walks through everything, one decision per screen. It remembers where
+you were and continues on any device. Set your review day in Settings.
+
+**Before you start**, above it, lists what has not moved: waiting-fors, stuck
+projects, untouched next actions, old someday items, and how many inbox items are
+older than two days. **✦ Propose decisions** adds a proposal to each.
+
+1. **Get clear**: the inbox must be empty first.
+2. **Unsorted notes**: file what piled up.
+3. **Projects**, one at a time: keep, someday, done or drop. A kept project needs a
+   next action.
+4. **Stale actions**: next for two weeks without moving.
+5. **Waiting for** longer than a week: nudge, keep or resolved.
+6. **Dates**: slipped, implausible, coming up.
+7. **Someday**: ten each week, the longest unseen.
+8. **Areas**: an area without an active project.
+
+### Done
+
+**What got done**, above the review: everything finished in the last 7, 14, 30 or
+90 days, or between two dates, grouped by project with a count per week.
+
+- Filters: area, project (sub-projects included), who finished it, and optionally
+  what was dropped.
+- The day shown is the day it was finished, even if it was edited later.
+- **Copy as text** gives a status report.
+
+## Search
+
+Type a word you remember or what it was about. Items that contain your words come
+first; those that say the same differently follow, marked "close in meaning". Each
+hit shows the passage that matched, and opening it lands there.
+
+Similarity needs an embedding model on the server; Settings shows whether the index
+is ready, building or offline. It only ever compares within what you can see.
+
+## Agents
+
+An assistant such as Claude connects to gtd with a token you make for it. It can
+read, capture into your inbox, comment, and write notes. It cannot complete, move
+or delete anything.
+
+**Make the token**: Settings › Tokens, type **An assistant or agent (MCP)**.
+
+- **Label**: the agent's name. Its reports carry it.
+- **It runs on our machines**: tick it only if it does. Otherwise it counts as a
+  cloud assistant and sees "Confidential [REDACTED]" for what is restricted.
+- **Limited to an area**: choose one for an agent that works on one thing. It then
+  sees that area's sub-areas, projects, actions and notes and nothing else: no
+  inbox, no other areas, no calendar. What it captures still lands in your inbox,
+  with Clarify opening on that area.
+
+**Connect Claude Code**, once per checkout:
+
+```
+claude mcp add --scope local --transport http gtd https://<server>/gtd/mcp --header "Authorization: Bearer <token>"
+```
+
+**What an agent does there**
+
+- `report`: where its work stands (working, needs you, done, failed). The task
+  appears on the **Agents** page, ordered by what it needs from you.
+- `ask`: one decision it needs, under a short key, with options and what it would
+  choose. On the task's page these are under **Decisions**. **Ask back** keeps one
+  open and the agent answers there; **Decide** makes what you wrote the verdict.
+  Only you can decide.
+- `add_note` and `update_note`: it writes a note, such as a spec, and keeps it
+  current. It can only replace notes an assistant wrote, and never over an edit of
+  yours it has not read.
+- `capture` and `comment`: a thing for your inbox; a line in an item's thread.
+- Reading: `list_inbox`, `list_next_actions`, `list_waiting_for`, `list_projects`,
+  `list_notes`, `list_events`, `get_item`, `get_project`, `search`,
+  `list_agent_work`.
+
+Revoke a token in Settings and that agent is out; what it wrote stays, marked with
+its name.
+
+## Signals and flags
+
+Two ways for something outside to show up without filling your inbox. Both need a
+watcher, a small program that runs beside gtd with a token of type **Only report
+signals**.
+
+- **A signal**: write `gerrit:1234` as what an action waits for (a source, a colon,
+  a name or number, no spaces). When the watcher reports it over, the action is a
+  next action again, marked "back today", with a line in its thread.
+- **A flag**: one line above your next actions, such as "⚑ 3 changes to review and
+  merge". It is one line however many things it counts, and it disappears at zero.
+  It is not an item.
+
+### The Gerrit watcher
+
+`gtdtool watch-gerrit` does both in one pass. Run it from cron on a machine that
+reaches Gerrit over SSH and gtd over HTTPS.
+
+| Option | Meaning |
+|---|---|
+| `-gerrit` | The Gerrit SSH server, `user@host` or a Host from `~/.ssh/config`. |
+| `-port` | Its SSH port (default 29418). `0` leaves it to `~/.ssh/config`. |
+| `-key` | A private key file for this job, without a passphrase; no other key is tried. |
+| `-server` | The gtd server, for example `https://example.org`. |
+| `-token-file` | A file with the token; or set `$GTD_TOKEN`. |
+| `-source` | The name this Gerrit goes by (default `gerrit`). For a second Gerrit run a second watcher with its own name, such as `gerrit-home`, and wait for `gerrit-home:77`. |
+| `-pending` | A Gerrit search. What it finds is counted and shown as the flag. |
+| `-pending-key`, `-pending-text`, `-pending-url` | The flag's name (default `<source>:review`), what it counts, and a page to open. |
+| `-dry-run` | Say what would be reported; report nothing. |
+
+It uses the machine's own `ssh`, so `known_hosts` and `~/.ssh/config` apply, and it
+must work without a prompt. Only signal names and a count leave the machine.
+
+## What may leave
+
+Every item has a **Restriction** in its details:
+
+| Tier | What it means |
+|---|---|
+| **Cloud AI allowed** | No restriction of its own. |
+| **Local AI only** | Only a model on your own machines may read it. |
+| **No AI** | No model reads it. |
+| **No sharing** | It also never leaves the server or reaches another person; its text needs your PIN. |
+
+What holds for an item is the strictest of: its own mark, its project and the
+projects above, its area and the areas above, a protected term it mentions, and the
+AI setting of your space (Settings › AI). The page says which one applies and why.
+
+AI is only ever used when you press a ✦ button, and only on what the tier allows.
+Assistants connected with a token are held to the same tiers.
+
+## Learning the method
+
+- **Hints** appear on an open action or project whose title has a telling shape: a
+  single word, two steps joined by "and", a question, or the same name as its
+  project. They look at the shape only.
+- **✦ Check wording** (with an AI model) says whether the title reads as a next
+  action or an outcome and offers a rewording.
+- The review's **Before you start** says in one sentence why each list matters.
+- **Settings › Learning the method** turns the hints off.
+
+## Without a connection
+
+Add gtd to your phone's home screen. It then opens offline too and says how old
+what you see is.
+
+- **Read**: inbox, Engage, projects and plans, the notes list, calendar, people, and
+  the pages of open actions, projects and recent notes.
+- **Do**: capture (with photos), Done on an action, Add on a plan. They show as "not
+  sent yet" until the server has them.
+- Everything else needs a connection.
+- Confidential notes and anything marked No sharing are never stored on a device.
+- **Settings › Offline** shows what the device holds, with **Refresh now** and
+  **Remove offline data**.
+
+## Settings
+
+- **Language**, **theme**, your **review day**, your own **contexts**.
+- **Learning the method**: the hints.
+- **AI**: your model, and what your space allows (off, local only, any). Protected
+  terms raise whatever mentions them to a stricter tier.
+- **Calendars** and **Contacts**.
+- **Tokens**: capture-only (a phone shortcut, a mail rule), assistant, document
+  sync, signals. A token is shown once.
+- **Linked servers**: another gtd of yours, another person's, or an agent's runner.
+- **Templates**: extra fields for notes, projects or actions.
+- **Offline**: what this device keeps.
+
+### Administration
+
+For admins: the **Administration** button in Settings. It asks for your password
+and stays open for 15 minutes.
+
+- **Users**: add one with an ID, a name and a first password; set a password;
+  deactivate or activate. A new user has their own space, which nobody else sees.
+- **Shared spaces** are being retired: delegation no longer needs them. To end one,
+  press **Into …'s own…** on it, read the preview, then **Dissolve now**.
+  Everything moves into that member's space with its areas, projects, threads and
+  history, under an area named after the space. Open actions of other members become
+  "waiting for" them. There is no undo.
+
+## Command line
+
+`gtd` on the server, for the operator. While the service runs, commands log in with
+an SSH key registered for your user.
+
+| Command | What it does |
+|---|---|
+| `gtd add "text"` | Capture into your inbox. |
+| `gtd grep words` | Search your spaces. |
+| `gtd user add / passwd / list / deactivate / activate / rename` | Manage users. |
+| `gtd space dissolve [-dry-run] <space> <user>` | Dissolve a shared space. |
+| `gtd token add [-mcp [-local] \| -docs \| -signal] / list / rm` | Your own tokens. |
+| `gtd import obsidian [-dry-run] <vault>` | Bring in an Obsidian vault as unsorted notes. |
+| `gtd docs sync -source name <dir>` | Follow documents that live elsewhere. |
+| `gtd snapshot create / list / prune / verify`, `gtd restore <snapshot>` | Snapshots. |
+| `gtd export <dir>`, `gtd import -restore <dir>` | Everything as readable files, and back. |
+| `gtd reindex` | Build the similarity index again. |
+| `gtd agent …` | Work on actions handed over to a link. |
+| `gtd capture-mail` | Capture one mail message from standard input. |
+
+`gtdtool watch-gerrit` is described under *Signals and flags*.

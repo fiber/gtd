@@ -113,4 +113,11 @@ importer/    Obsidian vault import
 - No speculative generality: no flags, options or extension points that no
   milestone needs.
 - Error messages are for an expert operator: precise, with IDs and keys involved.
+- **The manual is part of every change.** `web/MANUAL.md` is the user's reference,
+  shown under Help. A change a user can see (a page, a button, a rule that shows, an
+  option of `gtdtool`, a tool an assistant gets) updates the manual in the same
+  commit: the section it belongs to and, if it answers a new question, the "How do
+  I…" table. `web/TUTORIAL.md` is the introduction to the method and changes only
+  when the daily flow does. `TestManualIsCurrent` fails for a tool, option or page
+  the manual does not name.
 - Commit messages end with the attribution lines the session requires.

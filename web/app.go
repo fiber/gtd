@@ -39,6 +39,9 @@ import (
 //go:embed ui
 var uiFS embed.FS
 
+//go:embed MANUAL.md
+var manual string
+
 //go:embed TUTORIAL.md
 var tutorial string
 
@@ -1512,7 +1515,13 @@ func (s *Server) ideas(w http.ResponseWriter, r *http.Request, a actor) error {
 
 // help returns the tutorial as HTML.
 func (s *Server) help(w http.ResponseWriter, r *http.Request, a actor) error {
-	return reply(w, map[string]string{"html": renderMarkdown(tutorial, tokens{})})
+	// The manual is the reference, by topic; the tutorial is the
+	// introduction to the method (GET /help?doc=intro).
+	doc := manual
+	if r.URL.Query().Get("doc") == "intro" {
+		doc = tutorial
+	}
+	return reply(w, map[string]string{"html": renderMarkdown(doc, tokens{})})
 }
 
 // putContexts sets a shared space's own contexts (besides the canonical

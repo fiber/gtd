@@ -446,7 +446,7 @@ export const store = {
   thinNotes: () => get('/notes/thin'),
   keepThin: (id, keep) => put('/notes/thin/keep', { id, keep }),
   forgetKept: () => request('DELETE', '/notes/thin/keep'),
-  help: () => get('/help'),
+  help: (doc) => get('/help' + (doc === 'intro' ? '?doc=intro' : '')),
   search: (q, opts = {}) => get('/search' + query({ q, ...opts })),
   // The passages closest to a text selected in an item.
   like: (text, from) => post('/like', { text, from }),
