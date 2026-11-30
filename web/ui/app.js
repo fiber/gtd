@@ -37,6 +37,19 @@ const NAV = [
   ['/settings', 'nav.settings', 'settings'],
 ];
 
+// The server's own accent colour, if it has one: set on the page as a whole.
+// Writing on it is dark or light, whichever reads better on that colour.
+function setAccent(look) {
+  const root = document.documentElement;
+  const c = look?.accent;
+  if (!c) { delete root.dataset.accent; return; }
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  root.style.setProperty('--accent-own', c);
+  root.style.setProperty('--on-accent-own', light > 0.4 ? '#0d1014' : '#ffffff');
+  root.dataset.accent = '1';
+}
+
 // barStyle is the title bar in the server's own colours, if it has any.
 function barStyle(look) {
   const out = [];
@@ -395,7 +408,7 @@ class App extends LitElement {
         ${href === '/agents' && this.agentsWaiting ? html`<span class="count">${this.agentsWaiting}</span>` : nothing}
       </a>`;
     return html`
-      <nav style=${barStyle(store.me.look)}>
+      ${setAccent(store.me.look)}<nav style=${barStyle(store.me.look)}>
         <a class="brand" href="./" title=${store.me.server || ''}>${logo(26)}gtd${store.me.look?.bar && store.me.server ? html`<span class="server">${store.me.server}</span>` : nothing}</a>
         ${(store.me.switch || []).map((sw) => html`<a class="switch" href=${sw.url} title=${t('links.switch', { name: sw.name })}>⇄ ${sw.name}</a>`)}
         ${NAV.slice(0, BAR).map(item)}

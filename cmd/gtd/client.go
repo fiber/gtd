@@ -37,6 +37,7 @@ type config struct {
 		Brand  string `yaml:"brand"`   // the word "gtd" beside the logo, if it is to differ from the rest
 		Logo   string `yaml:"logo"`    // the logo's sign
 		LogoBG string `yaml:"logo_bg"` // the square the sign stands on
+		Accent string `yaml:"accent"`  // buttons, chosen chips, links and highlights inside the pages
 	} `yaml:"server"`
 	// Embed selects the embedding adapter (D-24): "internal" runs
 	// EmbeddingGemma in-process from model_dir, "ollama" asks the server at url.

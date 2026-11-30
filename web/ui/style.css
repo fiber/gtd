@@ -95,7 +95,7 @@ nav {
 :root[data-theme=light] .nav-item.on svg { color: #a98bff; }
 .nav-item .count {
   position: absolute; top: 3px; left: calc(50% + 6px); min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px;
-  background: var(--accent); color: #fff; font-size: .64rem; font-weight: 800; line-height: 17px; text-align: center;
+  background: var(--accent); color: var(--on-accent); font-size: .64rem; font-weight: 800; line-height: 17px; text-align: center;
 }
 .nav-more { display: none; }
 .nav-more.open {
@@ -123,9 +123,9 @@ nav {
   .nav-item.tool svg { display: block; width: 18px; height: 18px; }
   .nav-item.tool .text { display: none; }
   /* Capture is the one call to action: a violet pill at the right end. */
-  nav > a.nav-item[href="./"] { order: 9; margin-left: 10px; padding: 0 16px 0 12px; background: var(--accent); color: #fff; font-weight: 700; }
+  nav > a.nav-item[href="./"] { order: 9; margin-left: 10px; padding: 0 16px 0 12px; background: var(--accent); color: var(--on-accent); font-weight: 700; }
   nav > a.nav-item[href="./"]:hover { background: var(--accent-strong); }
-  nav > a.nav-item[href="./"] svg { display: block; width: 17px; height: 17px; color: #fff; }
+  nav > a.nav-item[href="./"] svg { display: block; width: 17px; height: 17px; color: var(--on-accent); }
   .nav-item.more, .scrim { display: none; }
   main { padding: calc(var(--top) + 22px) 28px 40px; max-width: 1240px; }
 }
@@ -296,7 +296,7 @@ button.show-more { width: 100%; margin-top: 6px; border-style: dashed; color: va
 }
 .wizard .buttons.choice button:hover { background: var(--accent-soft); }
 .wizard .buttons.choice button.primary { color: var(--accent-strong); }
-.wizard .buttons.choice button.primary::before { background: var(--accent); color: #fff; }
+.wizard .buttons.choice button.primary::before { background: var(--accent); color: var(--on-accent); }
 .wizard .buttons.form { position: sticky; bottom: calc(var(--bar) + 6px); padding: 10px 0; margin-bottom: 0; background: linear-gradient(to top, var(--surface) 75%, transparent); }
 .wizard .buttons.form button { min-height: 40px; padding: 0 20px; }
 @media (min-width: 860px) { .wizard .buttons.form { bottom: 0; } }
@@ -327,7 +327,7 @@ button.show-more { width: 100%; margin-top: 6px; border-style: dashed; color: va
 .questions .chip.has { font-weight: 750; box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
 .questions .chip.has::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--accent); vertical-align: 1px; }
 .questions .chip.has.on::before { background: #fff; }
-.questions .chip.on { background: var(--accent); color: #fff; }
+.questions .chip.on { background: var(--accent); color: var(--on-accent); }
 .focus { max-width: 680px; margin: 6vh auto 0; text-align: center; }
 .focus h1 { font-size: 2.4rem; margin: 6px 0 8px; }
 .focus .timer { font-size: 1rem; color: var(--faint); margin: 0; font-weight: 600; }
@@ -414,7 +414,7 @@ svg.deps .hot path { fill: var(--accent); }
 .column h2 { margin: 0 2px 7px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .column h2 .count { background: var(--text); color: var(--bg); border-radius: 999px; min-width: 20px; padding: 0 6px; font-size: .7rem; line-height: 20px; text-align: center; }
 .column:nth-child(2) { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
-.column:nth-child(2) h2 .count { background: var(--accent); color: #fff; }
+.column:nth-child(2) h2 .count { background: var(--accent); color: var(--on-accent); }
 .card { min-width: 0; overflow: hidden; flex-direction: column; align-items: stretch; gap: 5px; cursor: grab; padding: 8px 10px; }
 .card .title { color: inherit; font-size: .95rem; }
 
@@ -515,7 +515,7 @@ svg.deps .hot path { fill: var(--accent); }
 .brand svg.logo { vertical-align: -5px; margin-right: 7px; }
 .login h1 img { vertical-align: -6px; margin-right: 10px; }
 .brand::after, .login h1::after { display: none !important; }
-.banner { display: block; position: fixed; z-index: 18; left: 0; right: 0; top: 0; padding: 7px 16px; background: var(--accent); color: #fff; font-weight: 700; font-size: .9rem; text-align: center; }
+.banner { display: block; position: fixed; z-index: 18; left: 0; right: 0; top: 0; padding: 7px 16px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: .9rem; text-align: center; }
 @media (min-width: 860px) { .banner { top: var(--top); } .banner + main { padding-top: calc(var(--top) + 54px); } }
 @media (max-width: 859px) { .banner + main { padding-top: 48px; } }
 .progressbar { height: 4px; background: var(--surface-2); }
@@ -933,7 +933,7 @@ button.find-similar { position: fixed; z-index: 30; transform: translateX(-50%);
   .upnext a:hover { background: rgb(255 255 255 / .16); }
   .upnext b { font-weight: 700; font-variant-numeric: tabular-nums; }
   .upnext .rest { margin-left: 8px; opacity: .78; }
-  .upnext.soon a:first-child, .upnext.busy a:first-child { background: var(--accent); color: #fff; }
+  .upnext.soon a:first-child, .upnext.busy a:first-child { background: var(--accent); color: var(--on-accent); }
   .upnext .join { flex: none; font-weight: 650; }
 }
 .upnext .short { display: none; }
@@ -1043,3 +1043,9 @@ details.carry ol { margin: 8px 0 4px; padding-left: 0; list-style: none; display
 details.carry form.inline { display: flex; flex-wrap: wrap; gap: 8px; }
 details.carry form.inline input { width: auto; flex: 1 1 180px; }
 details.carry small { display: block; color: var(--muted); margin-top: 4px; }
+
+/* A server's own accent colour (config.yaml, server.accent): the shades the
+   pages use are mixed from it, for the light and the dark theme. */
+:root[data-accent] { --accent: var(--accent-own); --accent-strong: color-mix(in srgb, var(--accent-own) 72%, #000); --accent-soft: color-mix(in srgb, var(--accent-own) 13%, #fff); --on-accent: var(--on-accent-own); }
+:root[data-accent][data-theme=dark] { --accent-strong: color-mix(in srgb, var(--accent-own) 72%, #fff); --accent-soft: color-mix(in srgb, var(--accent-own) 20%, #0c0c12); }
+:root[data-accent] .nav-item.on svg { color: var(--accent); }

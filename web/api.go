@@ -898,6 +898,7 @@ type Look struct {
 	Brand  string `json:"brand,omitempty"`
 	Logo   string `json:"logo,omitempty"`
 	LogoBG string `json:"logo_bg,omitempty"`
+	Accent string `json:"accent,omitempty"`
 }
 
 // ---- in-process transport ----

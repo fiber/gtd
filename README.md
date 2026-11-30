@@ -972,10 +972,12 @@ server:
   brand: "#74d16c"     # the word "gtd", if it is to differ from the rest
   logo: "#ffffff"      # the logo's sign
   logo_bg: "#e2001a"   # the square the sign stands on
+  accent: "#e2001a"    # buttons, chosen chips, links and highlights inside the pages
 ```
 
-The buttons and highlights inside the pages keep gtd's own colour, and the icon on
-a phone's home screen stays the standard one.
+The accent's lighter and darker shades are mixed from the one colour, for the light
+and the dark theme, and writing on it turns dark or light as reads better. The icon
+on a phone's home screen stays the standard one.
 
 To move a whole area from one server to the other (your work, when a work server
 is set up), use **Move this area to another server** on the area's page: download

@@ -171,12 +171,12 @@ func serve(g globals, stdout, stderr io.Writer) error {
 	app.SecureCookies = strings.HasPrefix(cfg.Server.BaseURL, "https://")
 	app.Admins = cfg.Admins
 	app.CalProxy = cfg.Calendars.ViaProxy
-	for name, c := range map[string]string{"color": cfg.Server.Color, "text": cfg.Server.Text, "brand": cfg.Server.Brand, "logo": cfg.Server.Logo, "logo_bg": cfg.Server.LogoBG} {
+	for name, c := range map[string]string{"color": cfg.Server.Color, "text": cfg.Server.Text, "brand": cfg.Server.Brand, "logo": cfg.Server.Logo, "logo_bg": cfg.Server.LogoBG, "accent": cfg.Server.Accent} {
 		if c != "" && !regexp.MustCompile(`^#[0-9a-fA-F]{6}$`).MatchString(c) {
 			return fmt.Errorf("config.yaml: server.%s %q: want a colour like \"#1f4d3a\"", name, c)
 		}
 	}
-	app.Look = web.Look{Bar: cfg.Server.Color, Text: cfg.Server.Text, Brand: cfg.Server.Brand, Logo: cfg.Server.Logo, LogoBG: cfg.Server.LogoBG}
+	app.Look = web.Look{Bar: cfg.Server.Color, Text: cfg.Server.Text, Brand: cfg.Server.Brand, Logo: cfg.Server.Logo, LogoBG: cfg.Server.LogoBG, Accent: strings.ToLower(cfg.Server.Accent)}
 	if cfg.AI.APIKey != "" {
 		p, err := ai.New(ai.Options{Provider: cfg.AI.Provider, APIKey: cfg.AI.APIKey, Model: cfg.AI.Model, MaxTokens: cfg.AI.MaxTokens})
 		if err != nil {

@@ -357,8 +357,9 @@ servers, on both) is all that connects them.
   encrypted connections still cannot read it.
 - **Telling them apart**: give each server its own colours in its `config.yaml`,
   under `server:`. `color` is the title bar, `text` the writing and icons on it,
-  `brand` the word "gtd", `logo` the logo's sign and `logo_bg` the square it stands
-  on; each is a value
+  `brand` the word "gtd", `logo` the logo's sign, `logo_bg` the square it stands
+  on, and `accent` the colour of buttons, chosen chips, links and highlights inside
+  the pages; each is a value
   like `"#1f4d3a"`, and what you leave out stays as it is. With a bar colour set,
   the server's name stands beside the logo.
 - **Switching**: in Settings › Linked servers, give a link the address of that
