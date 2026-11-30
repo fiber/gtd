@@ -695,6 +695,16 @@ func (s *Store) Dissolve(from, user string, dry bool) (Dissolved, error) {
 					r.People = append(slices.Clone(r.People), p)
 				}
 			}
+			// Protected terms keep protecting: they hold in the whole
+			// personal space from now on, at the stricter of the two tiers.
+			for _, term := range src.rec.Terms {
+				if !slices.Contains(r.Terms, term) {
+					r.Terms = append(slices.Clone(r.Terms), term)
+				}
+			}
+			if len(src.rec.Terms) > 0 && (len(r.Terms) == len(src.rec.Terms) || core.Stricter(src.rec.TermTier(), r.TermTier())) {
+				r.TermsTier = src.rec.TermTier()
+			}
 			return nil
 		}); err != nil {
 			return rep, err
@@ -729,8 +739,13 @@ func (s *Store) dissolve(src, dst *space, from, user string, dry bool, name func
 	var arrive, leave, then []core.Op
 	area := s.NewID()
 	rep.Area = area
-	then = append(then, core.Op{Via: "cli", Type: core.OpCreate, Item: area, TS: ts,
-		Payload: mustJSON(core.Item{ID: area, Kind: core.KindArea, State: core.StActive, Title: src.rec.Name})})
+	// The area carries the space's AI setting where that was the stricter
+	// one, so that what was kept from a model stays kept (core.Effective).
+	holder := core.Item{ID: area, Kind: core.KindArea, State: core.StActive, Title: src.rec.Name}
+	if was, now := core.SpaceTier(src.rec), core.SpaceTier(dst.rec); core.Stricter(was, now) {
+		holder.Restrict = was
+	}
+	then = append(then, core.Op{Via: "cli", Type: core.OpCreate, Item: area, TS: ts, Payload: mustJSON(holder)})
 	for _, it := range set {
 		rep.Items[it.Kind]++
 		if it.Kind == core.KindAction && it.Owner != "" && it.Owner != user && it.State != core.StDone && it.State != core.StDropped && it.State != core.StTrashed {

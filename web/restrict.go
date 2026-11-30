@@ -37,6 +37,7 @@ func (s *Server) tierReason(lang string, r core.Restriction) string {
 	label := s.tierLabel(lang, r.Tier)
 	key := map[string]string{
 		core.WhyProject:      "item.restrict.why.project",
+		core.WhyArea:         "item.restrict.why.area",
 		core.WhyTerm:         "item.restrict.why.term",
 		core.WhySpace:        "item.restrict.why.space",
 		core.WhyConfidential: "item.restrict.why.confidential",
@@ -45,7 +46,7 @@ func (s *Server) tierReason(lang string, r core.Restriction) string {
 		return label
 	}
 	what := r.Ref
-	if r.Why == core.WhyProject {
+	if r.Why == core.WhyProject || r.Why == core.WhyArea {
 		what = r.Title
 	}
 	return strings.NewReplacer("{label}", label, "{what}", what).Replace(s.t(lang, key))

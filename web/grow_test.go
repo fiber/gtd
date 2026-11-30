@@ -2,6 +2,7 @@ package web
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/fiber/gtd/core"
@@ -61,6 +62,35 @@ func TestGrow(t *testing.T) {
 			if code, _ := c.do("POST", "/api/v1/items/"+a+path, in, nil); code != 404 {
 				t.Errorf("a non-member on %s: %d, want 404", path, code)
 			}
+		}
+	}
+}
+
+// TestAboutProject: an action's page carries what its project says and the
+// notes filed in it; an action without a project, and a project, carry none.
+func TestAboutProject(t *testing.T) {
+	s := newSite(t)
+	robin := s.login("robin")
+	p := robin.create("robin", map[string]any{"kind": "project", "title": "Fabric automated", "body": "Goal: ports ordered through the **API**."})
+	a := robin.create("robin", map[string]any{"kind": "action", "title": "Talk to Megan", "project": p})
+	n1 := robin.create("robin", map[string]any{"kind": "note", "state": "filed", "title": "API limits", "project": p})
+	old := robin.create("robin", map[string]any{"kind": "note", "state": "filed", "title": "Old idea", "project": p})
+	var on ItemView
+	robin.ok("GET", "/api/v1/items/"+old, nil, &on)
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "transition", "item": old, "base_rev": on.Rev,
+		"changes": []map[string]any{{"field": "state", "new": "archived"}}}}}, nil)
+	loose := robin.create("robin", map[string]any{"kind": "action", "title": "Call the bank"})
+	var iv ItemView
+	robin.ok("GET", "/api/v1/items/"+a, nil, &iv)
+	if iv.About == nil || iv.About.ID != p || iv.About.Title != "Fabric automated" || !strings.Contains(iv.About.BodyHTML, "<strong>API</strong>") ||
+		len(iv.About.Notes) != 1 || iv.About.Notes[0].ID != n1 {
+		t.Errorf("the action's project: %+v (archived note %s must be left out)", iv.About, old)
+	}
+	for _, id := range []string{loose, p, n1} {
+		iv = ItemView{}
+		robin.ok("GET", "/api/v1/items/"+id, nil, &iv)
+		if iv.About != nil {
+			t.Errorf("item %s carries a project's text: %+v", id, iv.About)
 		}
 	}
 }

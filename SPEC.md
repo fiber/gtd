@@ -583,6 +583,9 @@ reachable through a gateway").
 - `GET /docs` (the user's document sources) · `GET /docs/{source}` → `{user, space,
   entries}` · `POST /docs/{source}/sync` · `DELETE /docs/{source}[?trash=1]`
   (IMPORT.md §8; also open to a token of scope `docs`)
+- `POST /signals/flags` `{key, count, text?, url?}` (scope `signal`): one standing
+  flag per key with a count, kept in user state and shown with `GET /engage`
+  (`flags`); count 0 takes it down. No item, no op.
 - `GET /signals?source=` → `{signals: [{key, source, waiting}]}` · `POST /signals`
   `{key, said?, url?}` → `{key, moved}` (`core/signal.go`: an action whose "waiting for"
   is `source:name`, like `gerrit:5208`, waits for a signal; reporting it over makes

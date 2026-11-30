@@ -647,12 +647,12 @@ class Note extends View {
       belongs.push(html`<div class="field"><label>${t('item.space')}</label>${select(elsewhere.map((sp) => ({ id: sp.id, title: sp.id === store.me.user.id ? t('clarify.opt.personal') : sp.name })), '',
         (v) => this.moveTo(v, false), it.space === store.me.user.id ? t('clarify.opt.personal') : it.space_name)}</div>`);
     }
-    if (['capture', 'action', 'project', 'note'].includes(it.kind)) {
+    if (['capture', 'action', 'project', 'note', 'area'].includes(it.kind)) {
       // What may leave. The four names, the tier that holds and the reason
       // come from the server.
       const r = it.restriction;
       belongs.push(html`<div class="field stack" title=${t('hint.restrict')}><label>${t('field.restrict')}</label>
-        ${chips(r.options, [it.restrict || ''], (v) => this.setRestrict(v))}
+        ${chips(it.kind === 'area' ? r.options.filter((o) => o.value !== 'private') : r.options, [it.restrict || ''], (v) => this.setRestrict(v))}
         ${r.reason ? html`<span class="tier-why">${r.reason}</span>` : nothing}
         ${r.tier === 'private' ? html`<span class="tier-why">${t('restrict.private_pin')}</span>` : nothing}</div>`);
     }
@@ -915,6 +915,14 @@ class Note extends View {
         <div class="item-cols">
         <div class="item-main">
         ${this.body()}
+        ${it.about && !this.editing ? html`
+          <details class="about-project" open>
+            <summary>${t('item.about_project')} <a href=${'p/' + it.about.id}>${it.about.title}</a></summary>
+            ${it.about.body_html ? html`<div class="body" .innerHTML=${it.about.body_html}></div>` : nothing}
+            ${(it.about.notes || []).length ? html`<div class="related"><label>${t('item.about_notes')}</label>
+              ${it.about.notes.map((n) => html`<a class="chip link" data-state=${n.state} href=${'i/' + n.id}>${n.title}</a>`)}
+              ${it.about.more ? html`<a class="chip" href=${'p/' + it.about.id}>${t('prep.more', { n: it.about.more })}</a>` : nothing}</div>` : nothing}
+          </details>` : nothing}
         ${editable && !this.editing ? this.growing(it) : nothing}
         ${it.kind === 'area' ? html`
           <section class="area-open">

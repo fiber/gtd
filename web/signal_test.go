@@ -153,3 +153,61 @@ func TestSignals(t *testing.T) {
 		t.Errorf("by hand: %+v", res)
 	}
 }
+
+// TestFlags: a watcher's token raises one flag with a count, changes it and
+// takes it down; the user sees it with their next actions. The token still
+// opens nothing else.
+func TestFlags(t *testing.T) {
+	s := newSite(t)
+	robin := s.login("robin")
+	plain, _, err := s.st.AddToken("robin", "watcher", "", []string{"signal"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	post := func(body string) int {
+		req, _ := http.NewRequest("POST", s.url+"/api/v1/signals/flags", strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+plain)
+		req.Header.Set("Content-Type", "application/json")
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	flags := func(c *client) []Flag {
+		var out struct{ Flags []Flag }
+		c.ok("GET", "/api/v1/engage", nil, &out)
+		return out.Flags
+	}
+	if got := flags(robin); len(got) != 0 {
+		t.Fatalf("flags at the start: %+v", got)
+	}
+	if code := post(`{"key":"Gerrit:Review","count":52,"text":"changes  to review and merge","url":"https://gerrit.example.org/dashboard/self"}`); code != 200 {
+		t.Fatalf("raising the flag: %d", code)
+	}
+	if got := flags(robin); len(got) != 1 || got[0].Key != "gerrit:review" || got[0].Count != 52 || got[0].Text != "changes to review and merge" || got[0].URL == "" || got[0].At.IsZero() {
+		t.Errorf("the flag: %+v", got)
+	}
+	post(`{"key":"gerrit:review","count":1}`)
+	if got := flags(robin); len(got) != 1 || got[0].Count != 1 {
+		t.Errorf("after the count changed: %+v", got)
+	}
+	if got := flags(s.login("jo")); len(got) != 0 {
+		t.Errorf("jo sees robin's flag: %+v", got)
+	}
+	post(`{"key":"gerrit:review","count":0}`)
+	if got := flags(robin); len(got) != 0 {
+		t.Errorf("after it went down: %+v", got)
+	}
+	for _, bad := range []string{`{"key":"no colon","count":1}`, `{"key":"gerrit:review","count":-1}`, `{"key":"gerrit:review","count":1,"url":"javascript:alert(1)"}`} {
+		if code := post(bad); code != 400 {
+			t.Errorf("%s: %d", bad, code)
+		}
+	}
+	req, _ := http.NewRequest("GET", s.url+"/api/v1/engage", nil)
+	req.Header.Set("Authorization", "Bearer "+plain)
+	if res, err := http.DefaultClient.Do(req); err != nil || res.StatusCode != 403 {
+		t.Errorf("the watcher's token reads Engage: %v %v", res, err)
+	}
+}

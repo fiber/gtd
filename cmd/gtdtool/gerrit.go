@@ -33,6 +33,8 @@ type gerritWatch struct {
 	server, tokenFile string
 	dry               bool
 	http              *http.Client
+	// One flag in gtd for everything a Gerrit query finds: "n changes wait".
+	pending, pendingKey, pendingText, pendingURL string
 }
 
 // sshCommand is the ssh that is run; a test puts a made-up one here.
@@ -41,6 +43,9 @@ var sshCommand = "ssh"
 var (
 	changeNumber = regexp.MustCompile(`^gerrit:([0-9]{1,12})$`)
 	sshTarget    = regexp.MustCompile(`^([A-Za-z0-9._-]+@)?[A-Za-z0-9][A-Za-z0-9.-]*$`)
+	// A Gerrit query as it is handed to the remote shell: search operators
+	// and their values, nothing a shell would act on.
+	plainQuery = regexp.MustCompile(`^[A-Za-z0-9 _:=+,.@/-]{1,400}$`)
 )
 
 const queryBatch = 40 // changes per "gerrit query"
@@ -134,9 +139,36 @@ func (w *gerritWatch) run(stdout io.Writer) error {
 		}
 		fmt.Fprintf(stdout, "%s: %s, %d actions are next again\n", s.Key, said, res.Moved)
 	}
+	if w.pending != "" {
+		if err := w.flag(api, token, stdout); err != nil {
+			return err
+		}
+	}
 	if failed > 0 {
 		return fmt.Errorf("watch-gerrit: %d of %d changes could not be handled", failed, len(open.Signals))
 	}
+	return nil
+}
+
+// flag counts what the -pending query finds and sets one flag in gtd to
+// that number: up while there is something, down at zero.
+func (w *gerritWatch) flag(api, token string, stdout io.Writer) error {
+	if !plainQuery.MatchString(w.pending) {
+		return fmt.Errorf("watch-gerrit: -pending %q: a Gerrit search of letters, digits, spaces and _ : = + , . @ / -", w.pending)
+	}
+	found := map[string]gerritChange{}
+	if err := w.ask("-- "+w.pending, found); err != nil {
+		return err
+	}
+	if w.dry {
+		fmt.Fprintf(stdout, "%s: %d pending, would set the flag\n", w.pendingKey, len(found))
+		return nil
+	}
+	in := map[string]any{"key": w.pendingKey, "count": len(found), "text": w.pendingText, "url": w.pendingURL}
+	if err := w.gtd("POST", api+"/flags", token, in, nil); err != nil {
+		return fmt.Errorf("watch-gerrit: %s: %d pending, but setting the flag failed: %w", w.pendingKey, len(found), err)
+	}
+	fmt.Fprintf(stdout, "%s: %d pending\n", w.pendingKey, len(found))
 	return nil
 }
 
@@ -148,6 +180,11 @@ func (w *gerritWatch) query(numbers []string, changes map[string]gerritChange) e
 	for i, n := range numbers {
 		terms[i] = "change:" + n
 	}
+	return w.ask(strings.Join(terms, " OR "), changes)
+}
+
+// ask runs one "gerrit query" and adds the changes it answers, by number.
+func (w *gerritWatch) ask(query string, changes map[string]gerritChange) error {
 	// BatchMode: never ask for a password or passphrase; a job from cron
 	// has nobody to answer. The remote command is one argument for sshd's
 	// shell; it holds digits and fixed words only.
@@ -156,7 +193,7 @@ func (w *gerritWatch) query(numbers []string, changes map[string]gerritChange) e
 		// This key and no other: not the agent's, not the account's default ones.
 		args = append(args, "-i", w.key, "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none")
 	}
-	cmd := exec.Command(sshCommand, append(args, w.gerrit, "gerrit query --format=JSON "+strings.Join(terms, " OR "))...)
+	cmd := exec.Command(sshCommand, append(args, w.gerrit, "gerrit query --format=JSON "+query)...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
@@ -213,6 +250,9 @@ func (w *gerritWatch) gtd(method, at, token string, in, out any) error {
 	data, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
 	if res.StatusCode != http.StatusOK {
 		return fmt.Errorf("gtd answered %s: %s", res.Status, strings.TrimSpace(string(data)))
+	}
+	if out == nil {
+		return nil
 	}
 	return json.Unmarshal(data, out)
 }

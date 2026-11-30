@@ -388,6 +388,10 @@ light up. The list is in the order things can be done: what waits for nothing on
 top, then what waits for that, and so on. To put a new step before another, drag
 that other one onto the new step; the list sorts itself.
 
+An action's page shows **From the project** above its own text: what the project
+says and the notes filed in it. "Talk to Megan" is then never without what it is
+about.
+
 **When an action grows.** Under an action's text are four buttons:
 
 - **+ Before this**: something has to happen first. Type it, press Enter. The new
@@ -411,7 +415,9 @@ quick fixes. **Areas** are your areas of focus (Home, Health, Finances); an area
 with no active project is flagged. An area has no goal and no end; that is what
 tells it from a project. Areas can lie in one another (Work › Network): choose
 **Part of** in an area's details, or pick the upper area when you add one. What is
-in a lower area counts for the upper one too. Open an area to see its open actions and
+in a lower area counts for the upper one too. An area can
+also say what may leave: mark it **Local AI only** or **No AI** in its details and
+everything below it, sub-areas, projects, actions and notes, follows. Open an area to see its open actions and
 projects in one list; in **Engage**, the **Area** choice narrows your next actions to
 one area.
 

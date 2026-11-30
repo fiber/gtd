@@ -162,3 +162,37 @@ func TestSubAreas(t *testing.T) {
 		t.Errorf("open actions under work: %d, want 2", len(actions))
 	}
 }
+
+// TestRestrictFromArea: a mark on an area holds for what is in it, in its
+// sub-areas and in their projects; the stricter of area and own mark wins.
+func TestRestrictFromArea(t *testing.T) {
+	w := personal(t)
+	w.st.Space.AI = AIAny
+	mk := func(it Item) {
+		t.Helper()
+		it.Title = it.ID
+		w.must(w.create("robin", it))
+	}
+	mk(Item{ID: "work", Kind: KindArea, Restrict: RestrictLocal})
+	mk(Item{ID: "net", Kind: KindArea, Parent: "work"})
+	mk(Item{ID: "home", Kind: KindArea})
+	mk(Item{ID: "p", Kind: KindProject, Area: "net"})
+	mk(Item{ID: "in-project", Kind: KindAction, Project: "p"})
+	mk(Item{ID: "in-area", Kind: KindNote, Area: "net", State: StFiled})
+	mk(Item{ID: "stricter", Kind: KindAction, Area: "work", Restrict: RestrictNoAI})
+	mk(Item{ID: "elsewhere", Kind: KindAction, Area: "home"})
+	mk(Item{ID: "nowhere", Kind: KindAction})
+	for id, want := range map[string]string{"net": "local/area", "p": "local/area", "in-project": "local/area", "in-area": "local/area",
+		"stricter": "no_ai/own", "elsewhere": "/", "nowhere": "/", "work": "local/own"} {
+		r := Effective(w.st, w.st.Items[id])
+		if got := r.Tier + "/" + r.Why; got != want {
+			t.Errorf("%s: %s, want %s", id, got, want)
+		}
+	}
+	if r := Effective(w.st, w.st.Items["in-project"]); r.Title != "work" {
+		t.Errorf("the reason names %q, want the area work", r.Title)
+	}
+	if err := w.create("robin", Item{ID: "locked", Kind: KindArea, Title: "x", Restrict: RestrictPrivate}); err == nil {
+		t.Error("an area behind the PIN is accepted")
+	}
+}

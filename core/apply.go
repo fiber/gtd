@@ -753,8 +753,8 @@ func validate(ws *State, it *Item) error {
 		if tierRank(it.Restrict) < 0 {
 			return bad("restriction %q (want \"\", %q, %q or %q)", it.Restrict, RestrictLocal, RestrictNoAI, RestrictPrivate)
 		}
-		if it.Kind != KindCapture && it.Kind != KindAction && it.Kind != KindProject && it.Kind != KindNote {
-			return bad("a %s has no restriction: captures, actions, projects and notes have", it.Kind)
+		if it.Kind == KindArea && it.Restrict == RestrictPrivate {
+			return bad("an area is not locked behind the PIN: mark it %q or %q", RestrictLocal, RestrictNoAI)
 		}
 	}
 	if it.Contact != "" {

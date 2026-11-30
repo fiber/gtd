@@ -22,6 +22,7 @@ const (
 	WhyOwn          = "own"          // its own mark
 	WhyProject      = "project"      // the project it is in, or one above that
 	WhyTerm         = "term"         // it mentions one of the space's protected terms
+	WhyArea         = "area"         // the area it is in, or one above that
 	WhySpace        = "space"        // the space's AI setting
 	WhyConfidential = "confidential" // a confidential note goes to no model
 )
@@ -150,6 +151,9 @@ func EffectiveText(st *State, text string) Restriction {
 	return Effective(st, &Item{Kind: KindCapture, Original: text})
 }
 
+// SpaceTier is the tier a space's AI setting gives everything in it.
+func SpaceTier(sp *Space) string { return spaceFloor(sp) }
+
 // spaceFloor is the tier a space's AI setting gives everything in it.
 func spaceFloor(sp *Space) string {
 	if sp == nil {
@@ -164,8 +168,8 @@ func spaceFloor(sp *Space) string {
 	return RestrictLocal
 }
 
-// inherent is what an item's own mark, its text and its place in the
-// project tree say, without the space's setting.
+// inherent is what an item's own mark, its text and its place in the tree
+// of projects and areas say, without the space's setting.
 func inherent(st *State, it *Item, depth int) Restriction {
 	var r Restriction
 	if it.Restrict != RestrictOpen {
@@ -182,10 +186,29 @@ func inherent(st *State, it *Item, depth int) Restriction {
 	}
 	if p := st.Item(up); up != "" && p != nil && p.Kind == KindProject && depth < 64 {
 		if pr := inherent(st, p, depth+1); Stricter(pr.Tier, r.Tier) {
-			if pr.Why != WhyProject { // it starts at this project
+			if pr.Why != WhyProject && pr.Why != WhyArea { // it starts at this project
 				pr = Restriction{Tier: pr.Tier, Why: WhyProject, Ref: p.ID, Title: p.Title}
 			}
 			r = pr
+		}
+	}
+	// The areas it is in, and the areas above those: a mark on an area holds
+	// for everything below it. (What is in a project gets its project's
+	// areas through the project, above.)
+	ups := it.Areas()
+	if it.Kind == KindArea {
+		ups = []string{it.Parent}
+	}
+	for _, id := range ups {
+		for n := 0; id != "" && n < 50; n++ {
+			a := st.Item(id)
+			if a == nil || a.Kind != KindArea {
+				break
+			}
+			if Stricter(a.Restrict, r.Tier) {
+				r = Restriction{Tier: a.Restrict, Why: WhyArea, Ref: a.ID, Title: a.Title}
+			}
+			id = a.Parent
 		}
 	}
 	return r

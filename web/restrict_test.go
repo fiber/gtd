@@ -118,8 +118,8 @@ func TestRestrictionOnPages(t *testing.T) {
 		t.Errorf("an unknown tier: %d %s", code, body)
 	}
 	area := rs.robin.create("robin", map[string]any{"kind": "area", "title": "Work"})
-	if code, body := rs.patch(area, map[string]any{"restrict": "local"}); code != 400 {
-		t.Errorf("an area with a restriction: %d %s", code, body)
+	if code, body := rs.patch(area, map[string]any{"restrict": "private"}); code != 400 {
+		t.Errorf("an area behind the PIN: %d %s", code, body)
 	}
 	// Protected terms: members only, checked.
 	jo := rs.login("jo")

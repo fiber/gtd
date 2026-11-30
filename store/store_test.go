@@ -1253,7 +1253,11 @@ func TestDissolve(t *testing.T) {
 	check0(s.AddUser(core.User{ID: "robin", Name: "Robin"}))
 	check0(s.AddUser(core.User{ID: "dana", Name: "Dana"}))
 	check0(s.CreateSpace("net", "NET shared", []string{"robin", "dana"}))
-	check0(s.UpdateSpace("net", func(r *core.Space) error { r.People = []string{"Kim"}; return nil }))
+	check0(s.UpdateSpace("net", func(r *core.Space) error {
+		r.People, r.AI, r.Terms = []string{"Kim"}, core.AIOff, []string{"Acme"}
+		return nil
+	}))
+	check0(s.UpdateSpace("robin", func(r *core.Space) error { r.AI = core.AIAny; return nil }))
 	robin, dana := must(s.View("robin")), must(s.View("dana"))
 	mk := func(v *View, space string, it core.Item) string {
 		t.Helper()
@@ -1295,8 +1299,20 @@ func TestDissolve(t *testing.T) {
 	check0(err)
 	get := func(id string) *core.Item { return must(robin.Item("robin", id)) }
 	top := rep.Area
-	if a := get(top); a.Kind != core.KindArea || a.Title != "NET shared" {
+	if a := get(top); a.Kind != core.KindArea || a.Title != "NET shared" || a.Restrict != core.RestrictNoAI {
 		t.Errorf("the area for the space: %+v", a)
+	}
+	// What the space kept from every model stays kept, by way of that area;
+	// robin's own things are as open as before.
+	st := must(robin.State("robin"))
+	if r := core.Effective(st, get("a1")); r.Tier != core.RestrictNoAI || r.Why != core.WhyArea {
+		t.Errorf("an action of the dissolved space: %+v", r)
+	}
+	if r := core.Effective(st, get("mine")); r.Tier != core.RestrictOpen {
+		t.Errorf("robin's own action: %+v", r)
+	}
+	if !slices.Contains(st.Space.Terms, "Acme") {
+		t.Errorf("the protected terms: %v", st.Space.Terms)
 	}
 	if get("ops").Parent != top || get("p").Area != "ops" || get("sub").Parent != "p" || get("loose").Area != top || get("n1").Project != "p" || get("n2").Area != top {
 		t.Errorf("the tree: ops<%s p@%s sub<%s loose@%s n1/%s n2@%s", get("ops").Parent, get("p").Area, get("sub").Parent, get("loose").Area, get("n1").Project, get("n2").Area)

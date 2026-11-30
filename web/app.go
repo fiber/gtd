@@ -211,6 +211,7 @@ func (s *Server) initApp() {
 	m.HandleFunc("POST /api/v1/items/{id}/step", s.user(s.stepBeside))
 	m.HandleFunc("POST /api/v1/items/{id}/wording", s.user(s.wording))
 	m.HandleFunc("GET /api/v1/done", s.user(s.done))
+	m.HandleFunc("POST /api/v1/signals/flags", s.user(s.setFlag))
 	m.HandleFunc("POST /api/v1/items/{id}/project", s.user(s.projectAround))
 	m.HandleFunc("POST /api/v1/items/{id}/delegate", s.user(s.delegate))
 	m.HandleFunc("POST /api/v1/items/{id}/handback", s.user(s.handBack))
@@ -1127,7 +1128,7 @@ func (s *Server) engage(w http.ResponseWriter, r *http.Request, a actor) error {
 	slices.Sort(active.Time)
 	slices.Sort(active.Energy)
 	slices.SortFunc(areas, func(x, y Named) int { return strings.Compare(strings.ToLower(x.Title), strings.ToLower(y.Title)) })
-	return reply(w, map[string]any{"items": out, "contexts": contexts, "active": active, "unplaced": unplaced, "places": places, "areas": areas})
+	return reply(w, map[string]any{"items": out, "contexts": contexts, "active": active, "unplaced": unplaced, "places": places, "areas": areas, "flags": s.flags(a.user)})
 }
 
 // byWhom orders the Waiting for list by who is waited for: one group per

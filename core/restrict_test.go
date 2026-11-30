@@ -163,8 +163,8 @@ func TestRestrictField(t *testing.T) {
 	if err := w.patch("robin", "act", "restrict", "secret"); !errors.Is(err, ErrInvalid) {
 		t.Errorf("an unknown tier: %v", err)
 	}
-	if err := w.patch("robin", "work", "restrict", RestrictLocal); !errors.Is(err, ErrInvalid) {
-		t.Errorf("an area with a mark: %v", err)
+	if err := w.patch("robin", "work", "restrict", RestrictPrivate); !errors.Is(err, ErrInvalid) {
+		t.Errorf("an area behind the PIN: %v", err)
 	}
 	w.must(w.patch("robin", "act", "restrict", RestrictOpen))
 	if w.st.Items["act"].Restrict != "" {

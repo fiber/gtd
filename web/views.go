@@ -258,6 +258,18 @@ func editForm(body string, tk tokens) (string, []Ref) {
 	return text, refs
 }
 
+// ProjectAbout is a project as an action's page shows it: its own text and
+// the notes filed in it.
+type ProjectAbout struct {
+	ID       string  `json:"id"`
+	Title    string  `json:"title"`
+	BodyHTML string  `json:"body_html,omitempty"`
+	Notes    []Named `json:"notes,omitempty"` // newest first, without archived ones
+	More     int     `json:"more,omitempty"`  // notes not listed
+}
+
+const aboutNotes = 8
+
 // ItemView is one item with everything its page shows.
 type ItemView struct {
 	*core.Item
@@ -281,6 +293,9 @@ type ItemView struct {
 	Rollup       *core.Rollup  `json:"rollup,omitempty"`
 	Warnings     []ItemWarning `json:"warnings"`
 	Hints        []string      `json:"hints,omitempty"` // how the title is put (core/coach.go), unless the user turned hints off
+	// For an action in a project: what the project says, so that "talk to
+	// Megan" can be read with what it is about.
+	About *ProjectAbout `json:"about,omitempty"`
 	// For an area: what is open in it (core.AreaOpen).
 	AreaProjects []Brief         `json:"area_projects,omitempty"`
 	AreaActions  []Brief         `json:"area_actions,omitempty"`
@@ -516,6 +531,29 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 	}
 	if u := s.st.User(v.User()); u != nil && !u.NoCoach {
 		iv.Hints = core.TitleHints(st, it)
+	}
+	if p := st.Item(it.Project); it.Kind == core.KindAction && p != nil && p.State != core.StTrashed {
+		about := &ProjectAbout{ID: p.ID, Title: p.Title}
+		if strings.TrimSpace(p.Body) != "" {
+			about.BodyHTML = renderMarkdown(p.Body, s.tokensFor(v, p, lang))
+		}
+		var notes []*core.Item
+		st.Each(func(n *core.Item) {
+			if n.Kind == core.KindNote && n.ForProject(p.ID) && (n.State == core.StFiled || n.State == core.StUnsorted) {
+				notes = append(notes, n)
+			}
+		})
+		sort.Slice(notes, func(i, j int) bool { return notes[i].ID > notes[j].ID })
+		for i, n := range notes {
+			if i == aboutNotes {
+				about.More = len(notes) - aboutNotes
+				break
+			}
+			about.Notes = append(about.Notes, Named{ID: n.ID, Title: n.Title, State: n.State})
+		}
+		if about.BodyHTML != "" || len(about.Notes) > 0 {
+			iv.About = about
+		}
 	}
 	if it.Kind == core.KindArea {
 		projects, actions := core.AreaOpen(st, it.ID)

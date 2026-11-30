@@ -718,6 +718,23 @@ handed to the agent with its next report. Put this into the agent's instructions
 (for Claude Code: the project's `CLAUDE.md`):
 
 ```markdown
+**A flag instead of an item per event.** Some things outside are not one thing to
+wait for but a pile that comes and goes: changes the review bot has passed and that
+you still have to look at and merge. For those the watcher sets one flag with a
+number, however many there are, and gtd shows it above your next actions until the
+number is zero:
+
+```sh
+gtdtool watch-gerrit -gerrit you@gerrit.example.org -key ~/.ssh/gtd-watch \
+  -server https://example.org -token-file ~/.gtd-signal-token \
+  -pending "status:open label:Code-Review=+1,user=reviewbot -owner:self" \
+  -pending-url https://gerrit.example.org/dashboard/self
+```
+
+`-pending` is a Gerrit search; what it finds is counted, and nothing about the
+changes is sent. No item is created and nothing changes state: the flag is a fact
+beside your lists, like an appointment.
+
 ## Reporting to gtd
 You have the MCP server `gtd`. Use its `report` tool so that I can see where your work stands:
 - agent: "claude-code"; session: this repository and branch, the same every time.

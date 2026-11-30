@@ -142,3 +142,62 @@ func TestWatchGerrit(t *testing.T) {
 		t.Errorf("no token: %v", err)
 	}
 }
+
+// TestPendingFlag: with -pending, the changes a Gerrit search finds become
+// one number in gtd, whether there is one or many, and zero takes the flag
+// down. Nothing about the changes themselves is sent.
+func TestPendingFlag(t *testing.T) {
+	var flags []map[string]any
+	gtd := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == "GET" && r.URL.Path == "/gtd/api/v1/signals":
+			fmt.Fprint(w, `{"signals":[]}`)
+		case r.Method == "POST" && r.URL.Path == "/gtd/api/v1/signals/flags":
+			var in map[string]any
+			json.NewDecoder(r.Body).Decode(&in)
+			flags = append(flags, in)
+			fmt.Fprint(w, `{}`)
+		default:
+			http.Error(w, "no", http.StatusNotFound)
+		}
+	}))
+	defer gtd.Close()
+	token := filepath.Join(t.TempDir(), "token")
+	os.WriteFile(token, []byte("gtd_test_token\n"), 0o600)
+	base := []string{"watch-gerrit", "-gerrit", "robin@gerrit.example.org", "-server", gtd.URL, "-token-file", token,
+		"-pending", "status:open label:Code-Review=+1,user=reviewbot -owner:self", "-pending-url", "https://gerrit.example.org/dashboard/self"}
+
+	calls := fakeSSH(t, `{"number":11,"subject":"secret one","status":"NEW"}
+{"number":12,"subject":"secret two","status":"NEW"}
+{"number":13,"subject":"secret three","status":"NEW"}
+{"type":"stats","rowCount":3}
+`, 0)
+	var out strings.Builder
+	if err := run(append(base, "-dry-run"), &out); err != nil || !strings.Contains(out.String(), "gerrit:review: 3 pending, would set the flag") || len(flags) != 0 {
+		t.Errorf("dry run: %v\n%s (%d flags set)", err, out.String(), len(flags))
+	}
+	out.Reset()
+	if err := run(base, &out); err != nil || !strings.Contains(out.String(), "gerrit:review: 3 pending") {
+		t.Fatalf("run: %v\n%s", err, out.String())
+	}
+	if len(flags) != 1 || flags[0]["key"] != "gerrit:review" || flags[0]["count"] != float64(3) || flags[0]["text"] != "changes to review and merge" ||
+		flags[0]["url"] != "https://gerrit.example.org/dashboard/self" || strings.Contains(fmt.Sprint(flags[0]), "secret") {
+		t.Errorf("the flag: %v", flags)
+	}
+	if said, _ := os.ReadFile(calls); !strings.Contains(string(said), "gerrit query --format=JSON -- status:open label:Code-Review=+1,user=reviewbot -owner:self") {
+		t.Errorf("ssh was called with: %s", said)
+	}
+	// Nothing found: the flag goes down.
+	fakeSSH(t, `{"type":"stats","rowCount":0}`+"\n", 0)
+	if err := run(base, &out); err != nil || flags[len(flags)-1]["count"] != float64(0) {
+		t.Errorf("nothing pending: %v, %v", err, flags[len(flags)-1])
+	}
+	// A search that a shell would read is not sent.
+	for _, bad := range []string{"status:open; rm -rf x", "status:open $(id)", "a|b", "x > y"} {
+		args := append([]string{}, base...)
+		args[8] = bad
+		if err := run(args, &out); err == nil || !strings.Contains(err.Error(), "-pending") {
+			t.Errorf("-pending %q: %v", bad, err)
+		}
+	}
+}

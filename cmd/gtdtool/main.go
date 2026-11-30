@@ -29,6 +29,12 @@ const usage = `usage: gtdtool <command>
           -server       the gtd server (default http://127.0.0.1:8640)
           -token-file   a file with a gtd token of scope "signal" (Settings › Tokens); or $GTD_TOKEN
           -dry-run      say what would be reported, report nothing
+          -pending      a Gerrit search, e.g. "status:open label:Code-Review=+1,user=reviewbot".
+                        However many changes it finds, gtd shows one flag with their number
+                        above your next actions, and none when there are none
+          -pending-key  the flag's name (default gerrit:review)
+          -pending-text what the number counts (default "changes to review and merge")
+          -pending-url  a page to open from the flag, e.g. your Gerrit dashboard
 `
 
 func main() {
@@ -54,6 +60,10 @@ func run(args []string, stdout io.Writer) error {
 		fs.StringVar(&w.server, "server", "http://127.0.0.1:8640", "")
 		fs.StringVar(&w.tokenFile, "token-file", "", "")
 		fs.BoolVar(&w.dry, "dry-run", false, "")
+		fs.StringVar(&w.pending, "pending", "", "")
+		fs.StringVar(&w.pendingKey, "pending-key", "gerrit:review", "")
+		fs.StringVar(&w.pendingText, "pending-text", "changes to review and merge", "")
+		fs.StringVar(&w.pendingURL, "pending-url", "", "")
 		if err := fs.Parse(args[1:]); err != nil || fs.NArg() > 0 {
 			return errors.New("watch-gerrit: -gerrit [user@]host [-port 29418] [-key file] [-server url] [-token-file file] [-dry-run]")
 		}

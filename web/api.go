@@ -189,7 +189,7 @@ func (s *Server) any(h handler) http.HandlerFunc {
 						// `gtd docs`: the owner's document sources, and the files they show.
 						slices.Contains(tok.Scopes, store.ScopeDocs) && tok.Link == "" &&
 							(p == "/api/v1/docs" || strings.HasPrefix(p, "/api/v1/docs/") || r.Method == "POST" && p == "/api/v1/attachments") ||
-						slices.Contains(tok.Scopes, store.ScopeSignal) && tok.Link == "" && p == "/api/v1/signals" ||
+						slices.Contains(tok.Scopes, store.ScopeSignal) && tok.Link == "" && (p == "/api/v1/signals" || p == "/api/v1/signals/flags") ||
 						slices.Contains(tok.Scopes, store.ScopeOutbox) && tok.Link != "" &&
 							(r.Method == "GET" && (p == "/api/v1/outbox" || strings.HasPrefix(p, "/api/v1/outbox/")) ||
 								r.Method == "POST" && strings.HasPrefix(p, "/api/v1/outbox/") && strings.HasSuffix(p, "/ack") ||

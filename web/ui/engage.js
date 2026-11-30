@@ -1,7 +1,7 @@
 // Engage: what can I do now? (SPEC §5.3) The questions are remembered per
 // device. The server filters and orders; this file shows at most 7.
 import { store } from './store.js';
-import { t } from './i18n.js';
+import { t, fmtAgo } from './i18n.js';
 import './day.js';
 import { View, html, nothing, row, chips, select, toast, shown } from './widgets.js';
 import { contactCard } from './contacts.js';
@@ -176,6 +176,9 @@ class Engage extends View {
           <a class="button agenda-link" href=${'people/' + encodeURIComponent(c.slice(7))}>${t('people.open', { name: c.slice(7) })}</a>`)}
         ${d?.unplaced ? html`<p class="notice unplaced"><span>${t(d.unplaced === 1 ? 'engage.unplaced_one' : 'engage.unplaced', { n: d.unplaced })}</span>
           <button @click=${() => this.setTab('place')}>${t('engage.place_go')}</button></p>` : nothing}`}
+      ${this.tab === '' || this.tab === 'today' ? (d?.flags || []).map((f) => html`
+        <p class="notice flag"><span>⚑ <b>${f.count}</b> ${f.text || f.key} <small>${f.text ? f.key + ' · ' : ''}${t('flags.as_of', { time: fmtAgo(f.at) })}</small></span>
+          ${f.url ? html`<a class="button" href=${f.url} target="_blank" rel="noopener">${t('flags.open')}</a>` : nothing}</p>`) : nothing}
       ${this.tab === 'today' ? html`<gtd-day></gtd-day>` : nothing}
       ${!d ? nothing : shown.length ? shown.map((b, i) => html`${this.tab === 'waiting' ? this.whom(b, shown, i) : nothing}${row(b, { state: !!this.tab, noWhom: this.tab === 'waiting' && !b.signal, actions: this.tab && this.tab !== 'today' ? null : this.actions(b) })}`)
         : html`<p class="empty">${t(this.tab === 'today' ? 'engage.empty_today' : this.tab ? 'engage.empty_tab' : 'engage.empty')}</p>`}

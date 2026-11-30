@@ -1001,3 +1001,10 @@ button.find-similar { position: fixed; z-index: 30; transform: translateX(-50%);
 .more-fields > summary .chip.proposal { background: var(--accent-soft); color: var(--accent-strong); }
 .admin .dissolve { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0 14px; }
 .admin .dissolve small, .admin .dissolve .notice { flex-basis: 100%; }
+.notice.flag { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+.notice.flag small { color: var(--muted); margin-left: 6px; }
+
+/* An action's page: what its project says */
+.about-project { margin: 12px 0; padding: 8px 12px; border-left: 3px solid var(--line); background: color-mix(in srgb, var(--accent-soft) 45%, transparent); border-radius: 0 var(--r-m) var(--r-m) 0; }
+.about-project > summary { cursor: pointer; color: var(--muted); font-size: .88rem; }
+.about-project .body { max-height: 40vh; overflow: auto; font-size: .92rem; margin-top: 6px; }
