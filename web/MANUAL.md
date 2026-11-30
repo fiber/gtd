@@ -14,6 +14,7 @@ and buttons are the English ones; German is in Settings.
 | see only one area's actions | Open the area, or **Engage › Area**. See *Areas*. |
 | add a step that must come first, or a follow-up | **+ Before this** / **+ After this** on the action. See *When an action grows*. |
 | turn an action into a project | **Make it a project** on the action. |
+| connect Claude Code to gtd | Settings › Tokens, then `claude mcp add …`. See *Connecting Claude Code*. |
 | give an action to someone | **Delegate…** on the action. See *Delegating*. |
 | know what "talk to Megan" was about | Open it: **From the project** shows the project's text and notes. |
 | prepare a meeting | Tag the appointment, then **People › the person**. See *Calendar* and *People*. |
@@ -515,11 +516,58 @@ or delete anything.
   inbox, no other areas, no calendar. What it captures still lands in your inbox,
   with Clarify opening on that area.
 
-**Connect Claude Code**, once per checkout:
+### Connecting Claude Code
 
-```
-claude mcp add --scope local --transport http gtd https://<server>/gtd/mcp --header "Authorization: Bearer <token>"
-```
+gtd is an MCP server at `https://<server>/gtd/mcp`. Claude Code needs three things:
+that address, the transport `http`, and the token in a header.
+
+1. **Make the token** as above and copy it; it is shown once.
+2. **In a terminal, in the project's directory**, run:
+
+   ```
+   claude mcp add --transport http gtd https://<server>/gtd/mcp --header "Authorization: Bearer <token>"
+   ```
+
+   `gtd` is the name the connection gets in Claude Code; any name will do.
+3. **Check it**: `claude mcp list` shows `gtd` as connected. In a session, `/mcp`
+   lists it with its tools, which appear to Claude as `mcp__gtd__capture`,
+   `mcp__gtd__report` and so on. A session that was already open must be
+   restarted to see it.
+
+**Where the connection is stored** (`--scope`):
+
+| Scope | Applies to | Use it for |
+|---|---|---|
+| `local` (the default) | this project, on this machine, for you | an agent that works on one thing, with a token limited to its area |
+| `user` | all your projects on this machine | your own token without an area, so Claude can read and capture wherever you work |
+| `project` | everyone who checks the project out (`.mcp.json` in the repository) | do not use it with a token: the token would be in the repository |
+
+**Several agents, several servers.** Every checkout gets its own `claude mcp add`
+with its own token, so each agent sees its area only. For a work and a home server,
+add both under different names (`gtd-work`, `gtd-home`).
+
+**Telling Claude to use it.** gtd tells a connected assistant what it is and how
+to use the tools; nothing has to be written for that. For an agent that should
+report without being asked, add a line to the project's `CLAUDE.md`, such as
+"Report to gtd when you start a task, when you need a decision and when you are
+done."
+
+**Changing or removing**: `claude mcp get gtd` shows what is stored,
+`claude mcp remove gtd` removes it. A new token means remove and add again.
+
+**If it does not connect**
+
+- *401*: the token is mistyped, revoked, or not of the type "An assistant or agent".
+- *It hangs or times out* on a company network: the request went to the web proxy.
+  Start Claude Code with `NO_PROXY=<server>` for a server inside the network.
+- *A login page comes back* where the site signs users in itself: the web server
+  must let requests with a gtd token through (README, "Sign-in by the web server
+  in front").
+- The token is part of the command: it ends up in the shell's history and in
+  Claude Code's settings file on that machine. Revoke it in Settings if either
+  is seen by someone else.
+
+Claude Desktop and other MCP clients take the same three things.
 
 **What an agent does there**
 
