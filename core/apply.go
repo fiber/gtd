@@ -774,7 +774,7 @@ func validate(ws *State, it *Item) error {
 	}
 	if it.Restrict != RestrictOpen {
 		if tierRank(it.Restrict) < 0 {
-			return bad("restriction %q (want \"\", %q, %q or %q)", it.Restrict, RestrictLocal, RestrictNoAI, RestrictPrivate)
+			return bad("restriction %q (want \"\" for none of its own, %q, %q or %q; there is no mark that allows more than the default under Settings › AI and what may leave)", it.Restrict, RestrictLocal, RestrictNoAI, RestrictPrivate)
 		}
 		if it.Kind == KindArea && it.Restrict == RestrictPrivate {
 			return bad("an area is not locked behind the PIN: mark it %q or %q", RestrictLocal, RestrictNoAI)

@@ -55,7 +55,7 @@ func Stricter(a, b string) bool { return tierRank(a) > tierRank(b) }
 // ValidRestrict checks an item's mark.
 func ValidRestrict(tier string) error {
 	if tierRank(tier) < 0 {
-		return fmt.Errorf("%w: restriction %q (want \"\", %q, %q or %q)", ErrInvalid, tier, RestrictLocal, RestrictNoAI, RestrictPrivate)
+		return fmt.Errorf("%w: restriction %q (want \"\" for none of its own, %q, %q or %q; there is no mark that allows more than the default under Settings › AI and what may leave)", ErrInvalid, tier, RestrictLocal, RestrictNoAI, RestrictPrivate)
 	}
 	return nil
 }
