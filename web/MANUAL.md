@@ -597,6 +597,12 @@ and stays open for 15 minutes.
 
 - **Users**: add one with an ID, a name and a first password; set a password;
   deactivate or activate. A new user has their own space, which nobody else sees.
+- **Sign-in by the site**: a server can be set up (`auth:` in `config.yaml`) to
+  take the sign-in of the web server in front of it, as other applications on the
+  same site do. You are then signed in to gtd whenever you are signed in to the
+  site; **Sign out** goes to the site's own sign-out; and an account without a gtd
+  password is not asked for one. Accounts are still created here, with the user ID
+  the site's sign-in name maps to. The README has the setup.
 - **Shared spaces** are being retired: delegation no longer needs them. To end one,
   press **Into …'s own…** on it, read the preview, then **Dissolve now**.
   Everything moves into that member's space with its areas, projects, threads and

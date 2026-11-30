@@ -5,6 +5,7 @@ package web
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -78,6 +79,9 @@ type Server struct {
 	Admins []string
 	// Look is how this server's pages are coloured (config.yaml, server).
 	Look Look
+	// ProxyAuth: the web server in front of gtd has signed the user in and
+	// says who it is (config.yaml, auth). Zero: gtd signs users in itself.
+	ProxyAuth ProxyAuth
 	// CalProxy: calendars are fetched through the proxy the environment
 	// names, for a server that has no other way out (config.yaml,
 	// calendars.via_proxy).
@@ -160,7 +164,12 @@ const Prefix = "/gtd"
 // cookies) and API clients (bearer tokens). "/" redirects to the app.
 func (s *Server) Handler() http.Handler {
 	h := http.NewServeMux()
-	h.Handle(Prefix+"/", http.StripPrefix(Prefix, s.mux))
+	// Requests on this listener are marked: only here does a header of the
+	// web server in front count as a sign-in (ProxyAuth), never on the socket.
+	marked := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.mux.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), viaHTTPKey{}, true)))
+	})
+	h.Handle(Prefix+"/", http.StripPrefix(Prefix, marked))
 	h.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, Prefix+"/", http.StatusFound)
 	})
@@ -224,6 +233,19 @@ func (s *Server) any(h handler) http.HandlerFunc {
 			}
 			if !bearer {
 				user, valid = s.sessionUser(r)
+				// Signed in by the web server in front: gtd's own session for
+				// that account starts here, and replaces one of someone else.
+				if name := s.proxyUser(r); name != "" && (!valid || user != name) {
+					user, valid = name, false
+					if pu := s.st.User(name); pu != nil && !pu.Disabled {
+						id, now := newToken(), s.st.Now()
+						if err := s.st.PutSession(id, store.Session{User: pu.ID, Created: now, Expires: now.Add(sessionTTL), Device: r.UserAgent()}); err == nil {
+							s.saw(pu.ID, now, true)
+							s.setCookie(w, r, id, int(sessionTTL/time.Second))
+							valid = true
+						}
+					}
+				}
 				// A browser says where a request comes from. Cookies only count for
 				// requests from our own pages.
 				if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" && site != "none" {
@@ -305,6 +327,12 @@ func (s *Server) confirmPassword(a actor, password string) error {
 	ap.mu.Unlock()
 	if locked {
 		return &keyError{http.StatusTooManyRequests, "login.locked", "password"}
+	}
+	if u != nil && u.PasswordHash == "" && s.ProxyAuth.Header != "" {
+		// Signed in by the web server in front, and no gtd password was ever
+		// set for this account: there is nothing to ask for again. Setting
+		// one (Administration, or `gtd user passwd`) brings the question back.
+		return nil
 	}
 	if u == nil || u.PasswordHash == "" || bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(password)) != nil {
 		ap.mu.Lock()
@@ -888,6 +916,48 @@ func (s *Server) repairDissolved(w http.ResponseWriter, r *http.Request, a actor
 		return err
 	}
 	return reply(w, rep)
+}
+
+// ProxyAuth is sign-in by the web server in front of gtd, the way Gerrit's
+// auth.type HTTP works: it has signed the user in by whatever the site uses
+// and names them in a request header. gtd then starts its own session for
+// the account of that name. This is trusted only on the HTTP listener, which
+// must be reachable by that web server alone (gtd listens on localhost), and
+// the web server must set the header itself on every request, replacing
+// whatever a browser sent under that name. Secret, if set, is a second header
+// the web server adds ("Gtd-Proxy-Secret"), so that another program on the
+// same machine cannot pose as it.
+type ProxyAuth struct {
+	Header string            // the header that names the user, e.g. "User-Name"
+	Secret string            // must arrive as Gtd-Proxy-Secret, if set
+	Users  map[string]string // sign-in name (lower case) → gtd user id; others map to themselves
+	Logout string            // where signing out goes: the site's own sign-out
+}
+
+// proxySecretHeader carries ProxyAuth.Secret.
+const proxySecretHeader = "Gtd-Proxy-Secret"
+
+type viaHTTPKey struct{}
+
+// proxyUser is the gtd user the web server in front names for this request,
+// or "" if it names none, or sign-in by header is off, or the request did
+// not come over the HTTP listener.
+func (s *Server) proxyUser(r *http.Request) string {
+	p := s.ProxyAuth
+	if p.Header == "" || r.Context().Value(viaHTTPKey{}) == nil {
+		return ""
+	}
+	if p.Secret != "" && subtle.ConstantTimeCompare([]byte(r.Header.Get(proxySecretHeader)), []byte(p.Secret)) != 1 {
+		return ""
+	}
+	name := strings.ToLower(strings.TrimSpace(r.Header.Get(p.Header)))
+	if name == "" || len(name) > 128 {
+		return ""
+	}
+	if id := p.Users[name]; id != "" {
+		return id
+	}
+	return name
 }
 
 // Look is a server's own colours: the title bar, the writing on it, and the

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
@@ -171,6 +172,22 @@ func serve(g globals, stdout, stderr io.Writer) error {
 	app.SecureCookies = strings.HasPrefix(cfg.Server.BaseURL, "https://")
 	app.Admins = cfg.Admins
 	app.CalProxy = cfg.Calendars.ViaProxy
+	if cfg.Auth.Header != "" {
+		// A header counts as a sign-in only if nobody but the web server in
+		// front can send it: gtd must listen on this machine alone.
+		host, _, err := net.SplitHostPort(cmp.Or(cfg.Server.Listen, "127.0.0.1:8640"))
+		if ip := net.ParseIP(host); err != nil || (host != "localhost" && (ip == nil || !ip.IsLoopback())) {
+			return fmt.Errorf("config.yaml: auth.header is set, but server.listen is %q: sign-in by a header is only safe when gtd listens on 127.0.0.1 behind the web server that sets it", cfg.Server.Listen)
+		}
+		users := map[string]string{}
+		for name, id := range cfg.Auth.Users {
+			users[strings.ToLower(name)] = id
+		}
+		app.ProxyAuth = web.ProxyAuth{Header: cfg.Auth.Header, Secret: cfg.Auth.Secret, Users: users, Logout: cfg.Auth.LogoutURL}
+		if cfg.Auth.Secret == "" {
+			fmt.Fprintf(stderr, "gtd: sign-in by the header %q is on without auth.secret: any program on this machine that can reach %s can pose as any user\n", cfg.Auth.Header, cmp.Or(cfg.Server.Listen, "127.0.0.1:8640"))
+		}
+	}
 	for name, c := range map[string]string{"color": cfg.Server.Color, "text": cfg.Server.Text, "brand": cfg.Server.Brand, "logo": cfg.Server.Logo, "logo_bg": cfg.Server.LogoBG, "accent": cfg.Server.Accent} {
 		if c != "" && !regexp.MustCompile(`^#[0-9a-fA-F]{6}$`).MatchString(c) {
 			return fmt.Errorf("config.yaml: server.%s %q: want a colour like \"#1f4d3a\"", name, c)

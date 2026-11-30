@@ -65,6 +65,17 @@ type config struct {
 		Schedule string     `yaml:"schedule"` // "", hourly or daily
 		Keep     store.Keep `yaml:"keep"`
 	} `yaml:"snapshots"`
+	// Auth: sign-in by the web server in front of gtd (web.ProxyAuth), as
+	// Gerrit's auth.type HTTP does it. header names the request header that
+	// carries the signed-in user's name; users maps such names to gtd user
+	// ids where they differ; secret must then arrive as Gtd-Proxy-Secret;
+	// logout_url is the site's own sign-out.
+	Auth struct {
+		Header    string            `yaml:"header"`
+		Secret    string            `yaml:"secret"`
+		Users     map[string]string `yaml:"users"`
+		LogoutURL string            `yaml:"logout_url"`
+	} `yaml:"auth"`
 	// Proxy is the web proxy this server goes out through, if it has no
 	// direct way: for the link to another gtd server, a cloud model, and
 	// (with calendars.via_proxy) calendars. NoProxy lists hosts that are

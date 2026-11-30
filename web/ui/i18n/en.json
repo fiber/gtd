@@ -1045,6 +1045,8 @@
  "settings.signed_in": "Signed in as {name} on {server}.",
  "settings.space_contexts": "Contexts of {name}",
  "settings.space_contexts_hint": "Comma-separated names, for example Calls US. Every member of the space can use them.",
+ "settings.sso": "You are signed in by this site's own sign-in. gtd has no password for you and needs none.",
+ "settings.sso_with_password": "You are signed in by this site's own sign-in. Your gtd password is asked for again where something needs a second look, such as Administration.",
  "settings.templates": "Templates",
  "settings.templates_hint": "YAML: a list “templates” with key, kind (project, note, action), label, fields (text, number, date, enum) and body.",
  "share.done": "Shared into your inbox.",

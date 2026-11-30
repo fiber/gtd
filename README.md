@@ -86,6 +86,55 @@ no_proxy: [internal.example]      # hosts that are reached directly all the same
 calendars: { via_proxy: true }
 ```
 
+**Sign-in by the web server in front.** Where a site already signs its users in
+and its web server tells each application who they are in a request header (what
+Gerrit calls `auth.type = HTTP`), gtd can take the same header in place of its own
+passwords:
+
+```yaml
+auth:
+  header: User-Name                  # the header that names the signed-in user
+  secret: "a long random string"     # the web server must send it as Gtd-Proxy-Secret
+  users: { rsmith: robin }           # only where a sign-in name differs from the gtd user id
+  logout_url: https://example.org/auth/logout
+```
+
+A request with that header (and the secret) is that user's: gtd starts its own
+session for the account of that name. Accounts are still made by an admin; a name
+without an account is refused. This is only safe because gtd listens on
+`127.0.0.1` and the web server sets the header itself on every request; gtd refuses
+to start with `auth.header` and a `listen` address that is not local. Without
+`secret`, any program on the same machine could pose as any user, and gtd says so
+at start. Requests with an API token (agents, `gtdtool`) do not use the header.
+
+The web server needs two things for `/gtd/`: the same protection and header as the
+other applications, and a way past the site's sign-in for requests that carry a gtd
+token, since a program cannot fill in a login page. With nginx:
+
+```nginx
+location /gtd/ {
+    error_page 418 = @gtd_token;
+    if ($http_authorization ~ "^Bearer gtd_") { return 418; }   # tokens: no site sign-in
+
+    # … here: what protects the other applications, and sets $user …
+    proxy_set_header User-Name $user;
+    proxy_set_header Gtd-Proxy-Secret "a long random string";
+    proxy_set_header Host $host;
+    proxy_pass http://127.0.0.1:8640;
+    client_max_body_size 500m;
+}
+location @gtd_token {
+    proxy_set_header User-Name "";
+    proxy_set_header Gtd-Proxy-Secret "";
+    proxy_set_header Host $host;
+    proxy_pass http://127.0.0.1:8640;
+    client_max_body_size 500m;
+}
+```
+
+An account that has no gtd password is not asked for one where gtd otherwise asks
+again (Administration, showing a calendar's address); one that has a password is.
+
 An admin is whoever the config lists. In the browser an admin manages users and
 shared spaces under Settings › Administration, after giving their password again.
 On the command line, admin commands need that user's SSH key (`gtd user key-add`), or
