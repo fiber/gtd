@@ -61,6 +61,27 @@ type Link struct {
 	// Local: the agent that collects from this link runs on our own
 	// machines. Without it, it counts as a cloud agent (restrict.go).
 	Local bool `json:"local,omitempty"`
+	// Web is the address of the other server's own pages, for the user's
+	// browser: the title bar offers a jump there. It plays no part in the
+	// link itself; the browser may reach it where this server cannot.
+	Web string `json:"web,omitempty"`
+}
+
+// switchTo is a linked server whose pages the user can jump to.
+type switchTo struct {
+	Name string `json:"name"`
+	URL  string `json:"url"`
+}
+
+// switches are the user's links that say where their pages are.
+func switches(links []Link) []switchTo {
+	out := []switchTo{}
+	for _, l := range links {
+		if l.Web != "" {
+			out = append(out, switchTo{l.Name, l.Web})
+		}
+	}
+	return out
 }
 
 // dials says whether this side connects. If not, the other side does, and
@@ -119,6 +140,7 @@ type linkView struct {
 	Token       string `json:"token,omitempty"`       // shown once, when a waiting link is made
 	Agent       bool   `json:"agent,omitempty"`       // an agent's runner collects from it
 	Local       bool   `json:"local,omitempty"`       // that agent runs on our own machines
+	Web         string `json:"web,omitempty"`         // where its own pages are, for the jump in the title bar
 }
 
 // links lists, adds and removes the acting user's links.
@@ -196,8 +218,9 @@ func (s *Server) links(w http.ResponseWriter, r *http.Request, a actor) error {
 		links = append(links, link)
 	case "PUT": // {off}: pause a link this side connects to, or resume it; {local}: where its agent runs
 		var in struct {
-			Off   bool  `json:"off"`
-			Local *bool `json:"local"`
+			Off   bool    `json:"off"`
+			Local *bool   `json:"local"`
+			Web   *string `json:"web"` // where the other server's pages are; "" takes it away
 		}
 		if err := body(r, &in); err != nil {
 			return err
@@ -208,6 +231,14 @@ func (s *Server) links(w http.ResponseWriter, r *http.Request, a actor) error {
 		}
 		if in.Local != nil {
 			links[at].Local = *in.Local
+			break
+		}
+		if in.Web != nil {
+			web := strings.TrimSpace(*in.Web)
+			if u, err := url.Parse(web); web != "" && (err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || len(web) > 300) {
+				return fmt.Errorf("%w: the address of %q's pages is one like https://gtd.example.org/gtd/ (%q)", core.ErrInvalid, links[at].Name, web)
+			}
+			links[at].Web = web
 			break
 		}
 		if !links[at].dials() {
@@ -255,7 +286,7 @@ func (s *Server) links(w http.ResponseWriter, r *http.Request, a actor) error {
 	waiting := s.outbox(a.user)
 	toks, _ := s.st.Tokens(a.user)
 	for _, l := range links {
-		v := linkView{Name: l.Name, SSH: l.SSH + l.URL, Off: l.Off, Agent: l.Agent, Local: l.Local}
+		v := linkView{Name: l.Name, SSH: l.SSH + l.URL, Off: l.Off, Agent: l.Agent, Local: l.Local, Web: l.Web}
 		// A link that waits: the server its token is pinned to, once it came.
 		for _, t := range toks {
 			if key, err := base64.RawURLEncoding.DecodeString(t.Peer); !l.dials() && t.Link == l.Name && err == nil && len(key) == 32 {

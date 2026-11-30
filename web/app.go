@@ -625,7 +625,8 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request, a actor) error {
 		"server":   s.st.Server().Name,
 		"color":    s.Color, // the title bar's tint, if this server has one
 		"links":    linkNames(s.userLinks(a.user)),
-		"users":    s.colleagues(a.user), // who else is on this server: an action can be given to them
+		"switch":   switches(s.userLinks(a.user)), // linked servers whose pages the title bar can jump to
+		"users":    s.colleagues(a.user),          // who else is on this server: an action can be given to them
 	})
 }
 

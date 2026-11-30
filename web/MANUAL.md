@@ -357,6 +357,12 @@ servers, on both) is all that connects them.
 - **Telling them apart**: give each server a colour in its `config.yaml`
   (`server: color: "#1f4d3a"`). The title bar takes it and shows the server's name
   beside the logo.
+- **Switching**: in Settings › Linked servers, give a link the address of that
+  server's pages. The title bar then has **⇄ work**, one click to the other server
+  (on a wide screen; on a phone, install both and switch apps).
+- **When one server is out of your reach** (a work server behind a VPN): capture on
+  the one you can reach, and choose **Send to work** in Clarify. It is delivered as
+  soon as the two servers next talk, which does not depend on your own connection.
 
 ## Calendar
 

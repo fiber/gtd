@@ -536,7 +536,9 @@ class Settings extends View {
             <span class="meta"><span class="chip">${l.ssh ? t('links.dials', { ssh: l.ssh }) : t('links.waits')}</span>
               ${l.off ? html`<span class="chip waiting">${t('links.paused')}</span>` : nothing}
               ${l.fingerprint ? html`<span class="chip">${l.fingerprint}</span>` : nothing}
-              ${l.waiting ? html`<span class="chip waiting">${t('links.waiting', { n: l.waiting })}</span>` : nothing}</span></span>
+              ${l.waiting ? html`<span class="chip waiting">${t('links.waiting', { n: l.waiting })}</span>` : nothing}</span>
+            <input class="link-web" type="url" .value=${l.web || ''} placeholder=${t('links.web')} title=${t('links.web_hint')} aria-label=${t('links.web')}
+              @change=${async (e) => { const res = await this.run(() => store.setLinkWeb(l.name, e.target.value.trim())); if (res) { this.links = res; await store.loadMe(); document.querySelector('gtd-app').requestUpdate(); } }}></span>
             <span class="row-actions">
               ${l.agent ? html`<span class="chip">${t(l.local ? 'restrict.runs_local' : 'restrict.runs_cloud')}</span>
                 <button title=${t('restrict.runs_hint')} @click=${async () => { this.links = await this.run(() => store.setLinkLocal(l.name, !l.local)); }}>${t(l.local ? 'restrict.make_cloud' : 'restrict.make_local')}</button>` : nothing}

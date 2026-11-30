@@ -388,6 +388,7 @@ class App extends LitElement {
     return html`
       <nav style=${store.me.color ? '--ink:' + store.me.color : ''}>
         <a class="brand" href="./" title=${store.me.server || ''}><img src="ui/logo.svg" alt="" width="26" height="26">gtd${store.me.color && store.me.server ? html`<span class="server">${store.me.server}</span>` : nothing}</a>
+        ${(store.me.switch || []).map((sw) => html`<a class="switch" href=${sw.url} title=${t('links.switch', { name: sw.name })}>⇄ ${sw.name}</a>`)}
         ${NAV.slice(0, BAR).map(item)}
         <div class="nav-more ${this.menu ? 'open' : ''}">
           ${NAV.slice(BAR, -1).map(item)}

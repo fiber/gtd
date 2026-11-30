@@ -566,6 +566,7 @@ export const store = {
   addToken: (label, scope, local, area) => post('/me/tokens', { label, scopes: [scope || 'capture'], local: !!local && scope === 'mcp', area: area || '' }),
   setTokenLocal: (id, local) => put('/me/tokens/' + encodeURIComponent(id), { local }),
   setTerms: (space, terms, tier) => put(`/spaces/${encodeURIComponent(space)}/terms`, { terms, tier }),
+  setLinkWeb: (name, web) => put('/me/links/' + encodeURIComponent(name), { web }),
   setLinkLocal: (name, local) => put('/me/links/' + encodeURIComponent(name), { local }),
   agents: () => get('/agents'),
   removeToken: (id) => request('DELETE', '/me/tokens/' + encodeURIComponent(id)),

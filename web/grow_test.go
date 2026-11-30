@@ -146,3 +146,41 @@ func TestEngageByPlace(t *testing.T) {
 		t.Errorf("ungrouped: first %q of %d", r.Items[0].Title, len(r.Items))
 	}
 }
+
+// TestSwitch: a link can say where the other server's pages are; the title
+// bar's jump comes from that. It is the user's own and only an address.
+func TestSwitch(t *testing.T) {
+	s := newSite(t)
+	robin := s.login("robin")
+	robin.ok("POST", "/api/v1/me/links", map[string]any{"name": "work"}, nil)
+	var me struct {
+		Switch []struct{ Name, URL string }
+	}
+	robin.ok("GET", "/api/v1/me", nil, &me)
+	if len(me.Switch) != 0 {
+		t.Fatalf("a link without an address is offered: %+v", me.Switch)
+	}
+	for _, bad := range []string{"javascript:alert(1)", "work.example", "ftp://work.example/"} {
+		if code, _ := robin.do("PUT", "/api/v1/me/links/work", map[string]any{"web": bad}, nil); code != 400 {
+			t.Errorf("address %q: %d, want 400", bad, code)
+		}
+	}
+	robin.ok("PUT", "/api/v1/me/links/work", map[string]any{"web": " https://gtd.work.example/gtd/ "}, nil)
+	robin.ok("GET", "/api/v1/me", nil, &me)
+	if len(me.Switch) != 1 || me.Switch[0].Name != "work" || me.Switch[0].URL != "https://gtd.work.example/gtd/" {
+		t.Errorf("the jump: %+v", me.Switch)
+	}
+	var other struct {
+		Switch []struct{ Name, URL string }
+	}
+	s.login("jo").ok("GET", "/api/v1/me", nil, &other)
+	if len(other.Switch) != 0 {
+		t.Errorf("jo is offered robin's link: %+v", other.Switch)
+	}
+	robin.ok("PUT", "/api/v1/me/links/work", map[string]any{"web": ""}, nil)
+	me.Switch = nil
+	robin.ok("GET", "/api/v1/me", nil, &me)
+	if len(me.Switch) != 0 {
+		t.Errorf("after taking the address away: %+v", me.Switch)
+	}
+}
