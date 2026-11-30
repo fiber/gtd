@@ -281,7 +281,15 @@ func (c Clarify) Step(env Env) Step {
 			Field{Key: "due", Type: "date", Label: "field.due", Value: v["due"], Hint: "hint.due"})
 	}
 	add(Field{Key: "restrict", Type: "chips", Label: "field.restrict", Value: among(v["restrict"], tiers, tierOpen), Options: tiers, Hint: "hint.restrict"})
-	add(Field{Key: "body", Type: "textarea", Label: "field.body", Value: v["body"]})
+	// The notes follow what they are the notes of: the title (and, where a
+	// project gets its next action in the same panel, that action), not the
+	// end of the panel, where they were easy to miss.
+	body := Field{Key: "body", Type: "textarea", Label: "field.body", Value: v["body"]}
+	at := slices.IndexFunc(s.Fields, func(f Field) bool { return f.Key == "title" }) + 1
+	if at < len(s.Fields) && s.Fields[at].Key == "action" {
+		at++
+	}
+	s.Fields = slices.Insert(s.Fields, at, body)
 	if kind == "project" {
 		// Anything after that? Each planned step waits for the one before.
 		// Last in the panel: the steps added so far are listed below it.

@@ -261,7 +261,8 @@ button.show-more { width: 100%; margin-top: 6px; border-style: dashed; color: va
 .wizard.step-panel h1 { font-size: 1.3rem; margin-bottom: 8px; }
 .step-panel .about .original { margin-top: 0; max-height: 34vh; overflow: auto; font-size: .9rem; color: var(--text); }
 .step-panel .about img.att { max-width: 100%; }
-.step-panel .field[data-key=body] textarea { height: 4.6em; }
+.step-panel .field[data-key=body] textarea { min-height: 4.6em; max-height: 45vh; field-sizing: content; }
+.step-panel .field[data-key=body] { align-items: start; }
 .step-panel .afterlist { margin: 0 0 4px; }
 @media (min-width: 860px) {
   .step-panel .frame-body { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0 28px; align-items: start; }
@@ -275,6 +276,9 @@ button.show-more { width: 100%; margin-top: 6px; border-style: dashed; color: va
   .step-panel .field[data-type=date] { grid-column: auto; display: block; }
   .step-panel .field[data-type=date] > label { margin-bottom: 4px; }
   .step-panel .field[data-type=date] input { width: 100%; }
+  /* "Clear" sits on the label's line, so a date that is set is no taller than one that is not. */
+  .step-panel .datefield { position: relative; }
+  .step-panel .datefield > button.link { position: absolute; right: 0; bottom: 100%; margin-bottom: 4px; min-height: 0; padding: 0; font-size: .8rem; line-height: 1.2; }
   .step-panel .field[data-type=text] small:not(.error), .step-panel .field[data-type=date] small:not(.error) { display: none; }
   .step-panel .datefield .chips { display: none; }
   .step-panel .field:focus-within .datefield .chips { display: flex; }

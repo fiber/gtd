@@ -246,18 +246,18 @@ func TestClarifyPanel(t *testing.T) {
 		live          string // the fields other fields depend on
 		titleRequired bool
 	}{
-		{"as it opens: an action", nil, "kind title " + action + " restrict body", "apply done trash", "field.single_action", "kind who", true},
-		{"someday", []string{"kind", "someday"}, "kind title defer_until restrict body", "apply trash", "field.title", "kind", true},
-		{"reference", []string{"kind", "reference"}, "kind title project new_project area template restrict body", "apply trash", "field.title", "kind", true},
-		{"a new project", []string{"kind", "project"}, "kind project title action parent project_target " + action + " restrict body followup followup_target",
+		{"as it opens: an action", nil, "kind title body " + action + " restrict", "apply done trash", "field.single_action", "kind who", true},
+		{"someday", []string{"kind", "someday"}, "kind title body defer_until restrict", "apply trash", "field.title", "kind", true},
+		{"reference", []string{"kind", "reference"}, "kind title body project new_project area template restrict", "apply trash", "field.title", "kind", true},
+		{"a new project", []string{"kind", "project"}, "kind project title action body parent project_target " + action + " restrict followup followup_target",
 			"apply done add trash", "field.outcome", "kind project who", true},
-		{"an existing project", []string{"kind", "project", "project", "p1"}, "kind project title " + action + " restrict body followup followup_target",
+		{"an existing project", []string{"kind", "project", "project", "p1"}, "kind project title body " + action + " restrict followup followup_target",
 			"apply done add trash", "field.action", "kind project who", true},
 		{"a project that is not one: a new project", []string{"kind", "project", "project", "pdone"},
-			"kind project title action parent project_target " + action + " restrict body followup followup_target", "apply done add trash", "field.outcome", "kind project who", true},
-		{"waiting for someone", []string{"who", "person"}, "kind title area who waiting_on context time energy defer_until target due restrict body",
+			"kind project title action body parent project_target " + action + " restrict followup followup_target", "apply done add trash", "field.outcome", "kind project who", true},
+		{"waiting for someone", []string{"who", "person"}, "kind title body area who waiting_on context time energy defer_until target due restrict",
 			"apply done trash", "field.single_action", "kind who", true},
-		{"a kind that is not one: an action", []string{"kind", "wish"}, "kind title " + action + " restrict body", "apply done trash", "field.single_action", "kind who", true},
+		{"a kind that is not one: an action", []string{"kind", "wish"}, "kind title body " + action + " restrict", "apply done trash", "field.single_action", "kind who", true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			cl, ops, done, err := start.Next(env, in(ChoiceChange, append([]string{"title", "typed so far"}, c.values...)...), w.newID)
