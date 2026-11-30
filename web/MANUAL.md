@@ -22,6 +22,7 @@ and buttons are the English ones; German is in Settings.
 | see what I finished lately | **Review › What got done**. See *Done*. |
 | let an AI agent work for me | A token for it, limited to an area. See *Agents*. |
 | have an agent's Markdown files as notes | `gtdtool docs sync`. See *Documents that live elsewhere*. |
+| keep work and private life on two servers | Link them. See *Two servers: work and home*. |
 | keep something away from AI | **Restriction** on the item, project or area. See *What may leave*. |
 | find something again | **Search**. See *Search*. |
 | stop the wording hints | **Settings › Learning the method**. |
@@ -336,6 +337,26 @@ know them" on their page.
 
 Something given to you says so at the top of its page, with **Hand back** and a
 field for the reason.
+
+### Two servers: work and home
+
+Work can live on one gtd server and your private life on another. Each has its own
+page, its own data and its own backups; a **link** between them (Settings › Linked
+servers, on both) is all that connects them.
+
+- **Capture for the other one**: the capture page shows a chip per linked server
+  (**→ work**). Pick it and the thought goes to your inbox there. In Clarify, **Send
+  to work** does the same for something already captured.
+- **Delegate to yourself there**: **Hand over to work** on an action, or in Clarify
+  under Who does it. The action stays here, waiting; it arrives there in your inbox
+  with its notes, and what you write in either thread shows in both.
+- If the two cannot reach each other, what you sent waits and goes later.
+- Only one of the two has to be able to reach the other. Over HTTPS everything is
+  sealed between the two servers themselves, so a proxy in between that opens
+  encrypted connections still cannot read it.
+- **Telling them apart**: give each server a colour in its `config.yaml`
+  (`server: color: "#1f4d3a"`). The title bar takes it and shows the server's name
+  beside the logo.
 
 ## Calendar
 

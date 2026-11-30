@@ -76,6 +76,8 @@ type Server struct {
 	// `admins`): users, spaces, backups. Being listed is not enough: admin
 	// routes also need the SSH-key challenge, not a web session (D-21).
 	Admins []string
+	// Color tints the title bar (config.yaml, server.color), "" for the usual one.
+	Color string
 
 	// Embed answers similarity questions. It may be nil: then everything
 	// works without similarity and says so.

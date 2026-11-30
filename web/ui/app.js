@@ -386,8 +386,8 @@ class App extends LitElement {
         ${href === '/agents' && this.agentsWaiting ? html`<span class="count">${this.agentsWaiting}</span>` : nothing}
       </a>`;
     return html`
-      <nav>
-        <a class="brand" href="./"><img src="ui/logo.svg" alt="" width="26" height="26">gtd</a>
+      <nav style=${store.me.color ? '--ink:' + store.me.color : ''}>
+        <a class="brand" href="./" title=${store.me.server || ''}><img src="ui/logo.svg" alt="" width="26" height="26">gtd${store.me.color && store.me.server ? html`<span class="server">${store.me.server}</span>` : nothing}</a>
         ${NAV.slice(0, BAR).map(item)}
         <div class="nav-more ${this.menu ? 'open' : ''}">
           ${NAV.slice(BAR, -1).map(item)}

@@ -29,6 +29,9 @@ type config struct {
 		Name    string `yaml:"name"`
 		BaseURL string `yaml:"base_url"` // https://… makes the session cookie Secure
 		Listen  string `yaml:"listen"`   // HTTP address, default 127.0.0.1:8640; "off" disables it
+		// Color tints the title bar, to tell this server's pages from another
+		// one's at a glance (work and home): "#1f4d3a".
+		Color string `yaml:"color"`
 	} `yaml:"server"`
 	// Embed selects the embedding adapter (D-24): "internal" runs
 	// EmbeddingGemma in-process from model_dir, "ollama" asks the server at url.

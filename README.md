@@ -949,6 +949,15 @@ the site's owner opens the TLS connection and can read everything.
 
 ### Linked servers
 
+To tell two servers' pages apart at a glance, give each a colour in its
+`config.yaml`; the title bar takes it and shows the server's name beside the logo:
+
+```yaml
+server:
+  name: work
+  color: "#1f4d3a"
+```
+
 If you have an account on two gtd servers (say home and work), a capture that
 belongs on the other one can be sent there from Clarify ("Send to work"). It leaves
 your inbox here and arrives in your inbox there.

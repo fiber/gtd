@@ -1026,3 +1026,4 @@ h2.whom.place { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: base
 h2.whom.place .area { color: var(--muted); font-weight: 600; }
 h2.whom.place .project { color: inherit; text-decoration: none; }
 h2.whom.place .project::before { content: "· "; color: var(--faint); }
+.brand .server { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: rgba(255, 255, 255, .16); font-size: .72rem; font-weight: 600; letter-spacing: .02em; }

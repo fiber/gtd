@@ -623,6 +623,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request, a actor) error {
 		"review":   s.reviewInfo(a.user),
 		"presets":  wizard.DatePresets(s.today()),
 		"server":   s.st.Server().Name,
+		"color":    s.Color, // the title bar's tint, if this server has one
 		"links":    linkNames(s.userLinks(a.user)),
 		"users":    s.colleagues(a.user), // who else is on this server: an action can be given to them
 	})
