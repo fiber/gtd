@@ -400,6 +400,11 @@ lets anyone read the calendar, so gtd does not show it again; **Show address** o
 a calendar gives it back to you against your password, for subscribing to the same
 calendar on another server.
 
+- The server fetches each calendar itself, directly and only from public addresses.
+  On a server that reaches the internet only through a company proxy, the operator
+  sets `calendars: { via_proxy: true }` in `config.yaml`; calendars are then
+  fetched through the proxy named in the service's `HTTPS_PROXY`. Without that,
+  such a server reports "The calendar's server did not answer".
 - **Today** and **Calendar** show the appointments. An online meeting has **Join**.
 - The title bar counts down to your next appointment.
 - The "…" on an appointment opens what only you see about it:

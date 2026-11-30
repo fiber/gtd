@@ -2,9 +2,11 @@ package web
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -393,7 +395,7 @@ func TestCalendarGuard(t *testing.T) {
 	}
 	// A redirect from outside to inside is followed by the same dialler, and
 	// a redirect that leaves https is not followed at all.
-	c := calClient()
+	c := calClient(false)
 	req, _ := http.NewRequest("GET", "http://calendar.example/x", nil)
 	if err := c.CheckRedirect(req, nil); err == nil {
 		t.Error("a redirect to http was allowed")
@@ -478,5 +480,27 @@ func TestWeeks(t *testing.T) {
 	dana.ok("GET", "/api/v1/weeks?tz=Europe/Berlin", nil, &w)
 	if w.Feeds != 0 || len(w.Days[by["2026-11-24"]].Events) != 0 {
 		t.Errorf("another user's weeks: %+v", w)
+	}
+}
+
+// TestCalendarViaProxy: with calendars.via_proxy a feed is fetched through
+// the environment's proxy and never directly: without a proxy for its
+// address the fetch is refused, not made.
+func TestCalendarViaProxy(t *testing.T) {
+	for _, name := range []string{"HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"} {
+		if os.Getenv(name) != "" {
+			t.Skip("a proxy is set in this environment")
+		}
+	}
+	direct := false
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { direct = true }))
+	defer srv.Close()
+	_, err := calClient(true).Get(srv.URL + "/basic.ics")
+	if err == nil || !errors.Is(err, errNotPublic) || direct {
+		t.Errorf("without a proxy: %v (reached directly: %v)", err, direct)
+	}
+	tr := calClient(true).Transport.(*http.Transport)
+	if tr.Proxy == nil || tr.DialContext != nil {
+		t.Error("the proxied client dials by itself")
 	}
 }

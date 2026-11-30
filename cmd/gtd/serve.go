@@ -154,6 +154,7 @@ func serve(g globals, stdout, stderr io.Writer) error {
 	}
 	app.SecureCookies = strings.HasPrefix(cfg.Server.BaseURL, "https://")
 	app.Admins = cfg.Admins
+	app.CalProxy = cfg.Calendars.ViaProxy
 	for name, c := range map[string]string{"color": cfg.Server.Color, "text": cfg.Server.Text, "brand": cfg.Server.Brand, "logo": cfg.Server.Logo, "logo_bg": cfg.Server.LogoBG} {
 		if c != "" && !regexp.MustCompile(`^#[0-9a-fA-F]{6}$`).MatchString(c) {
 			return fmt.Errorf("config.yaml: server.%s %q: want a colour like \"#1f4d3a\"", name, c)

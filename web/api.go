@@ -78,6 +78,10 @@ type Server struct {
 	Admins []string
 	// Look is how this server's pages are coloured (config.yaml, server).
 	Look Look
+	// CalProxy: calendars are fetched through the proxy the environment
+	// names, for a server that has no other way out (config.yaml,
+	// calendars.via_proxy).
+	CalProxy bool
 
 	// Embed answers similarity questions. It may be nil: then everything
 	// works without similarity and says so.

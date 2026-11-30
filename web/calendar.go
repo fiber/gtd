@@ -160,7 +160,34 @@ func publicIP(ip netip.Addr) bool {
 // the host (no proxy, which would hide where the request really goes), a
 // few redirects, and never to an address that is not public. The check is
 // made on the address actually dialled, after the name was resolved.
-func calClient() *http.Client {
+//
+// viaProxy is for a server that reaches the internet only through a proxy
+// (config.yaml, calendars.via_proxy): every feed is then fetched through
+// the proxy the environment names (HTTPS_PROXY), and never directly. The
+// address check cannot be made then, since the proxy does the dialling; what
+// a feed's address may reach is what the proxy lets through.
+func calClient(viaProxy bool) *http.Client {
+	if viaProxy {
+		return &http.Client{
+			Timeout: 30 * time.Second,
+			Transport: &http.Transport{
+				Proxy: func(req *http.Request) (*url.URL, error) {
+					u, err := http.ProxyFromEnvironment(req)
+					if err == nil && u == nil {
+						err = fmt.Errorf("%w: no proxy is set for %s, and feeds are not fetched directly here", errNotPublic, req.URL.Host)
+					}
+					return u, err
+				},
+				TLSHandshakeTimeout: 10 * time.Second, MaxIdleConns: 4, IdleConnTimeout: time.Minute,
+			},
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				if len(via) >= 3 || req.URL.Scheme != "https" {
+					return errors.New("too many redirects, or one that leaves https")
+				}
+				return nil
+			},
+		}
+	}
 	dialer := &net.Dialer{Timeout: 10 * time.Second, Control: func(_, address string, _ syscall.RawConn) error {
 		ap, err := netip.ParseAddrPort(address)
 		if err != nil || !publicIP(ap.Addr()) {
@@ -204,7 +231,7 @@ func (s *Server) fetchFeed(ctx context.Context, user string, f calFeed) {
 	}
 	client := s.calHTTP
 	if client == nil {
-		client = calClient()
+		client = calClient(s.CalProxy)
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()

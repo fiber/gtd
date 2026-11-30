@@ -64,6 +64,13 @@ type config struct {
 		Schedule string     `yaml:"schedule"` // "", hourly or daily
 		Keep     store.Keep `yaml:"keep"`
 	} `yaml:"snapshots"`
+	// Calendars: via_proxy fetches calendar feeds through the proxy named in
+	// the service's environment (HTTPS_PROXY), for a server that reaches the
+	// internet no other way. Without it feeds are fetched directly, and
+	// only from public addresses.
+	Calendars struct {
+		ViaProxy bool `yaml:"via_proxy"`
+	} `yaml:"calendars"`
 	// Reach makes a server behind a home router reachable through a gateway
 	// (reach.go). Empty: the server is reached as it always was.
 	Reach reachConfig `yaml:"reach"`
