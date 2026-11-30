@@ -65,6 +65,9 @@ type Server struct {
 	linkMu sync.Mutex
 	// quiet holds IDs of ops that onOps does not pass on to a linked server.
 	quiet sync.Map
+	// takeNote holds, by item ID, the line a user wrote when taking a
+	// handed-over action back, until takenBack sends it along.
+	takeNote sync.Map
 	// mcpCalls limits how often one token calls the MCP endpoint (mcp.go).
 	mcpCalls mcpLimiter
 	// cals holds the appointments of the users' calendar feeds, in memory

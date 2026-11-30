@@ -362,7 +362,6 @@ class Note extends View {
     const from = this.item.state;
     if (from === 'trashed') return t('transition.restore');
     if (from === 'done' || from === 'dropped') return t('transition.reopen');
-    if (this.item.handed_to && state === 'next') return t('item.take_back');
     return t('transition.' + state);
   }
 
@@ -936,7 +935,15 @@ class Note extends View {
         ${(it.notices || []).map((n) => html`<p class="notice from-others">
           <span><b>${t('notification.' + n.type)}</b>${n.from ? ' · ' + who(n.from) : ''} · ${fmtTime(n.ts)}</span>
           <button @click=${async () => { await this.run(() => store.dismiss(n.seq)); this.reload(); }}>${t('action.dismiss')}</button></p>`)}
-        ${it.handed_to ? html`<p class="notice">${t('item.delegated_by_you', { name: who(it.handed_to) })} ${t('item.handover_thread')}</p>` : nothing}
+        ${it.handed_to ? html`
+          <form class="notice handback" @submit=${async (e) => {
+            e.preventDefault();
+            if (await this.run(() => store.takeBack(it.id, e.target.note.value.trim()))) { toast(t('item.taken_back', { name: who(it.handed_to) })); this.reload(); }
+          }}>
+            <span>${t('item.delegated_by_you', { name: who(it.handed_to) })} ${t('item.handover_thread')}</span>
+            <input type="text" name="note" maxlength="2000" placeholder=${t('item.take_back_note', { name: who(it.handed_to) })}>
+            <button type="submit">${t('item.take_back')}</button>
+          </form>` : nothing}
         ${it.delegated_by === store.me.user.id && it.owner !== store.me.user.id ? html`
           <p class="notice">${t('item.delegated_by_you', { name: it.owner })}</p>` : nothing}
         ${editable ? this.coach(it) : nothing}

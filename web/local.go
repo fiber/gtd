@@ -2,6 +2,7 @@ package web
 
 import (
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 
@@ -117,6 +118,45 @@ func (s *Server) giveTo(user string, it *core.Item, st *core.State, apply func(.
 	m := s.handed(user)
 	m[it.ID] = localMark + to.ID
 	return s.st.PutUserState(user, "handed", m)
+}
+
+// takeBack is the one thing to do with an action that was given away, other
+// than finishing it: it is the user's own next action again, and the other
+// is told, with a line from the user if they wrote one.
+//
+//	POST /items/{id}/takeback {note}
+func (s *Server) takeBack(w http.ResponseWriter, r *http.Request, a actor) error {
+	var in struct {
+		Note string `json:"note"`
+	}
+	if err := body(r, &in); err != nil {
+		return err
+	}
+	in.Note = strings.TrimSpace(in.Note)
+	if len(in.Note) > 2000 {
+		return fmt.Errorf("%w: the note has up to 2000 characters", core.ErrInvalid)
+	}
+	_, it, apply, err := s.growing(r, a)
+	if err != nil {
+		return err
+	}
+	if s.handedNow(a.user, it) == "" {
+		return fmt.Errorf("%w: item %s is not given to anyone", core.ErrConflict, it.ID)
+	}
+	var op core.Op
+	if it.WaitingOn != "" { // nobody to wait for: the action is next again
+		op = core.Op{Via: "web", Type: core.OpPatch, Item: it.ID, BaseRev: it.Rev,
+			Changes: []core.FieldChange{{Field: "waiting_on", Old: mustJSON(it.WaitingOn)}}}
+	} else {
+		op = core.Op{Via: "web", Type: core.OpTransition, Item: it.ID, BaseRev: it.Rev,
+			Changes: []core.FieldChange{{Field: "state", Old: mustJSON(it.State), New: mustJSON(core.StNext)}}}
+	}
+	s.takeNote.Store(it.ID, in.Note)
+	defer s.takeNote.Delete(it.ID)
+	if err := apply(op); err != nil {
+		return err
+	}
+	return reply(w, map[string]bool{"ok": true})
 }
 
 // deliver puts a note about a handed-over action straight into the other

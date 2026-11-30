@@ -562,6 +562,7 @@ export const store = {
   mergeArea: (id, into) => post(`/items/${encodeURIComponent(id)}/merge`, { into }),
   projectAround: (id) => post(`/items/${encodeURIComponent(id)}/project`, {}),
   delegate: (id, to) => post(`/items/${encodeURIComponent(id)}/delegate`, { to }),
+  takeBack: (id, note) => post(`/items/${encodeURIComponent(id)}/takeback`, { note }).then(() => true),
   handBackLink: (id, why) => post(`/items/${encodeURIComponent(id)}/handback`, { why }),
   moveItem: (id, space, confirm) => post(`/items/${encodeURIComponent(id)}/move`, { space, confirm: !!confirm }),
   stopReview: () => request('DELETE', '/wizard/review'),

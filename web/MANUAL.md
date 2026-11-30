@@ -352,16 +352,17 @@ The same from the **Waiting for** field: write `@` and their user ID or name
 `@` stays a name and sends nobody anything; an `@` that names no account is
 refused.
 
-**What you can do with an action you gave away.** It is still yours; the other has
-a copy. Every button works, and each means something:
+**An action you gave away** is still yours; the other has a copy. Its page offers
+two things:
 
-| You | Yours becomes | The other |
-|---|---|---|
-| write in the thread | unchanged | gets the line in their thread |
-| **Take it back** (or Someday, or empty Waiting for) | a next action (or someday) of yours | is told once that it no longer waits for them; their copy stays theirs |
-| **Drop** or **Trash** | dropped or in the trash | is told once that it is no longer wanted |
-| **Done** | done | is not told: it usually follows their own "done" |
-| **Delegate…** to someone else | not possible while it is given away: take it back first | |
+- **Take it back**, with a field for a line to them. It is your next action again;
+  they are told once, with your line, that it no longer waits for them. Their copy
+  stays theirs. After that every button is there again: drop it, park it, give it
+  to someone else.
+- **Done**, for when they are through with it. They are not told: it usually
+  follows their own "done".
+
+What you write in the thread reaches them as before.
 
 What comes back from them (a comment, done, dropped, open again) appears under
 **From others** in your inbox and as a line at the top of the action's page;

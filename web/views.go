@@ -491,6 +491,11 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 			iv.Options.People = append(slices.Clone(iv.Options.People), l.Name)
 		}
 	}
+	// Given away: the page offers "Take it back" and, for when the other is
+	// through with it, Done. Anything else comes after taking it back.
+	if s.handedNow(v.User(), it) != "" {
+		iv.Transitions = slices.DeleteFunc(slices.Clone(iv.Transitions), func(st string) bool { return st != core.StDone })
+	}
 	if iv.HandedTo = s.handedNow(v.User(), it); iv.HandedTo == "" && s.canHandOver(v.User(), it) {
 		iv.HandTo = linkNames(s.userLinks(v.User()))
 	}

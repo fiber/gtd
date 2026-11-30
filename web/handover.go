@@ -104,6 +104,9 @@ func (s *Server) takenBack(user string, it *core.Item, opID, text string) {
 	if to == "" || err != nil {
 		return
 	}
+	if why, ok := s.takeNote.LoadAndDelete(it.ID); ok && why.(string) != "" {
+		text += "\n\n" + why.(string)
+	}
 	s.queueNote(user, to, linkNote{ID: "b-" + opID, Origin: it.ID, To: noteToCopy, Kind: noteComment, Text: text})
 }
 

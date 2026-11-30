@@ -259,3 +259,34 @@ func TestColleagueAgenda(t *testing.T) {
 		t.Errorf("after the rename: %q in %q", iv.Title, iv.Context)
 	}
 }
+
+// TestTakeBackWithNote: an action given away offers Done and nothing else to
+// move it; "Take it back" makes it the user's next action again and sends
+// the other the line that was written.
+func TestTakeBackWithNote(t *testing.T) {
+	s := newSite(t)
+	robin, jo := s.login("robin"), s.login("jo")
+	a := robin.create("robin", map[string]any{"kind": "action", "title": "Look at the gate latch"})
+	if code, _ := robin.do("POST", "/api/v1/items/"+a+"/takeback", map[string]string{"note": "x"}, nil); code != 409 {
+		t.Errorf("taking back what was not given: %d", code)
+	}
+	robin.ok("POST", "/api/v1/items/"+a+"/delegate", map[string]string{"to": "@jo"}, nil)
+	var iv ItemView
+	robin.ok("GET", "/api/v1/items/"+a, nil, &iv)
+	if strings.Join(iv.Transitions, ",") != "done" {
+		t.Errorf("moves of an action given away: %v", iv.Transitions)
+	}
+	robin.ok("POST", "/api/v1/items/"+a+"/takeback", map[string]string{"note": "I am at the gate anyway."}, nil)
+	iv = ItemView{}
+	robin.ok("GET", "/api/v1/items/"+a, nil, &iv)
+	if iv.State != core.StNext || iv.WaitingOn != "" || iv.HandedTo != "" || len(iv.Transitions) < 3 {
+		t.Errorf("taken back: %s waiting_on=%q handed_to=%q moves %v", iv.State, iv.WaitingOn, iv.HandedTo, iv.Transitions)
+	}
+	var in struct{ Captures []Brief }
+	jo.ok("GET", "/api/v1/inbox", nil, &in)
+	var thread []struct{ From, Body string }
+	jo.ok("GET", "/api/v1/items/"+in.Captures[0].ID+"/comments", nil, &thread)
+	if len(thread) != 1 || !strings.Contains(thread[0].Body, "taken back") || !strings.Contains(thread[0].Body, "I am at the gate anyway.") {
+		t.Errorf("jo's thread: %+v", thread)
+	}
+}
