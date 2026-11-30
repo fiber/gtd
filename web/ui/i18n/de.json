@@ -132,6 +132,7 @@
  "ask.no_index": "Um deine Notizen zu fragen, braucht es den Ähnlichkeitsindex, und der ist nicht bereit:",
  "ask.none": "Deine Notizen beantworten das nicht.",
  "ask.placeholder": "Ein Modell zu deinen Notizen fragen …",
+ "ask.same": "{n} ausgelassen: derselbe Text wie eine schon verwendete Notiz.",
  "ask.skipped": "{n} der nächstliegenden Notizen wurden ausgelassen: Ihre Einschränkung erlaubt dieses Modell nicht. Meist ist das die Vorgabe „Nur ein Modell auf unseren eigenen Rechnern“ bei einem Cloud-Modell: siehe Einstellungen › KI und was hinaus darf.",
  "ask.sources": "Quellen",
  "board.all_areas": "Alle Bereiche",

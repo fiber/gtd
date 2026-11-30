@@ -251,8 +251,9 @@ notes…**. It is not a search: it takes the passages closest in meaning to your
 question, sends them with the question to the model, and shows an answer with its
 sources numbered. Nothing is sent by typing or by Enter alone: Enter moves to the
 **✦ Ask** button and says where the question would go; pressing the button (or
-Enter again) sends it. Notes whose tier does not allow the model are left out, and
-the answer says how many. It needs the similarity index.
+Enter again) sends it. At most six notes are used, one passage of each. Notes whose tier does not allow the
+model are left out, and so is a note with the same text as one already used; the
+answer says how many of each. It needs the similarity index.
 
 - **Create one**: **New note**, the `n` key, from a project's plan (filed there), or
   **Reference** in Clarify.

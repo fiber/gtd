@@ -55,6 +55,7 @@ class Ask extends View {
         <div class="related"><label>${t('ask.sources')}</label>
           ${r.sources.map((s) => html`<a class="chip link" data-state=${s.state} href=${'i/' + s.id}>[${s.n}] ${s.title} · ${fmtDate(s.written)}</a>`)}</div>
         ${r.skipped ? html`<small>${t('ask.skipped', { n: r.skipped })}</small>` : nothing}
+        ${r.same ? html`<small>${t('ask.same', { n: r.same })}</small>` : nothing}
         <button class="link" @click=${() => this.clear()}>${t('action.close')}</button>
       </div>`;
   }

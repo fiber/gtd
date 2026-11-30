@@ -104,7 +104,8 @@ func (s *Server) ask(w http.ResponseWriter, r *http.Request, a actor) error {
 	}
 	var passages []ai.Passage
 	var notes []askSource
-	skipped := 0
+	skipped, same := 0, 0
+	seen := map[string]bool{} // passages taken, whatever their case and spacing
 	for _, h := range sem.Hits {
 		st, err := v.State(h.Space)
 		if err != nil {
@@ -122,6 +123,15 @@ func (s *Server) ask(w http.ResponseWriter, r *http.Request, a actor) error {
 		if text == "" {
 			text = it.Title // a note that is only a title
 		}
+		// The same text in a second note (a copy, the same file synced
+		// twice) tells the model nothing new and would take the place of
+		// another note: the closest one stands for both.
+		if k := strings.ToLower(strings.Join(strings.Fields(text), " ")); seen[k] {
+			same++
+			continue
+		} else {
+			seen[k] = true
+		}
 		// The model is told when each note was written, and so is the reader.
 		written := it.Created.Format(time.DateOnly)
 		passages = append(passages, ai.Passage{Title: it.Title, Text: text, Written: written})
@@ -130,7 +140,7 @@ func (s *Server) ask(w http.ResponseWriter, r *http.Request, a actor) error {
 			break
 		}
 	}
-	res["skipped"] = skipped
+	res["skipped"], res["same"] = skipped, same
 	if len(passages) == 0 {
 		return reply(w, res) // nothing found: the model is not asked
 	}

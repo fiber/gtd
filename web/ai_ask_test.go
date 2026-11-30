@@ -125,3 +125,25 @@ func TestPassage(t *testing.T) {
 		t.Errorf("a long passage is not cut: %d", len([]rune(got)))
 	}
 }
+
+// TestAskSkipsSameText: two notes with the same text take one place among
+// what the model is given, and the answer says that one was left out.
+func TestAskSkipsSameText(t *testing.T) {
+	s := newSite(t)
+	robin := s.login("robin")
+	m := &script{answers: []string{"At eight [1]."}}
+	s.srv.AI = m
+	robin.ok("PUT", "/api/v1/spaces/robin/ai", map[string]string{"policy": "any"}, nil)
+	robin.create("robin", map[string]any{"kind": "note", "title": "Moving day", "body": "The van is booked for the 12th, pick up at eight."})
+	robin.create("robin", map[string]any{"kind": "note", "title": "Moving day (copy)", "body": "The van is  booked for the 12th, pick up at EIGHT."})
+	robin.create("robin", map[string]any{"kind": "note", "title": "Van hire", "body": "The van costs sixty a day and is booked by phone."})
+	s.index(3)
+	var a struct {
+		Sources []struct{ Title string }
+		Same    int
+	}
+	robin.ok("POST", "/api/v1/ask", map[string]string{"question": "When is the van booked?"}, &a)
+	if a.Same != 1 || len(a.Sources) == 0 || m.calls() != 1 || strings.Count(strings.ToLower(m.asked[0]), "pick up at eight") != 1 || !strings.Contains(m.asked[0], "sixty a day") {
+		t.Errorf("same %d, sources %+v, sent: %s", a.Same, a.Sources, m.asked)
+	}
+}

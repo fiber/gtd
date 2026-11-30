@@ -132,6 +132,7 @@
  "ask.no_index": "Asking your notes needs the similarity index, and it is not ready:",
  "ask.none": "Your notes do not answer that.",
  "ask.placeholder": "Ask a model about your notes…",
+ "ask.same": "{n} left out: the same text as a note already used.",
  "ask.skipped": "{n} of the closest notes were left out: their restriction does not allow this model. Most often that is the default “Only a model on our own machines” with a cloud model: see Settings › AI and what may leave.",
  "ask.sources": "Sources",
  "board.all_areas": "All areas",
