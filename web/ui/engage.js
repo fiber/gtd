@@ -43,7 +43,15 @@ class Engage extends View {
     // An area remembered on this device that is gone (merged, retired, moved
     // to another server) must not go on narrowing the list to nothing.
     const d = this.data;
-    if (d && !this.tab && a.area && a.area !== 'none' && !(d.areas || []).some((x) => x.id === a.area)) this.answer('area', '');
+    if (d && !this.tab && a.area && a.area !== 'none' && !(d.areas || []).some((x) => x.id === a.area)) return this.answer('area', '');
+    // The same for a remembered place whose chip is gone (a person removed
+    // from the list, a context renamed): it could not even be unselected.
+    const gone = d && !this.tab ? a.context.filter((c) => !(d.contexts || []).some((o) => o.value === c)) : [];
+    if (gone.length) {
+      this.answers = { ...a, context: a.context.filter((c) => !gone.includes(c)) };
+      localStorage.setItem(KEY, JSON.stringify(this.answers));
+      return this.reload();
+    }
   }
 
   answer(key, value) {
