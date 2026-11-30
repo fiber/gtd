@@ -1514,6 +1514,34 @@ func (s *Server) ideas(w http.ResponseWriter, r *http.Request, a actor) error {
 }
 
 // help returns the tutorial as HTML.
+// unwrap joins the lines of a paragraph or list item that were broken for
+// the editor: in notes a line break is meant, in these files it is not, and
+// on a narrow screen it would cut sentences in two. Headings, table rows,
+// list items and code blocks keep their lines.
+func unwrap(doc string) string {
+	starts := regexp.MustCompile("^\\s*([-*|#>]|[0-9]+\\.|```)")
+	var out []string
+	code := false
+	for _, line := range strings.Split(doc, "\n") {
+		fence := strings.HasPrefix(strings.TrimSpace(line), "```")
+		prev := ""
+		if len(out) > 0 {
+			prev = out[len(out)-1]
+		}
+		join := !code && !fence && strings.TrimSpace(line) != "" && strings.TrimSpace(prev) != "" && !starts.MatchString(line) &&
+			!strings.HasPrefix(strings.TrimSpace(prev), "|") && !strings.HasPrefix(strings.TrimSpace(prev), "#") && !strings.HasPrefix(strings.TrimSpace(prev), "```")
+		if join {
+			out[len(out)-1] = prev + " " + strings.TrimSpace(line)
+		} else {
+			out = append(out, line)
+		}
+		if fence {
+			code = !code
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
 func (s *Server) help(w http.ResponseWriter, r *http.Request, a actor) error {
 	// The manual is the reference, by topic; the tutorial is the
 	// introduction to the method (GET /help?doc=intro).
@@ -1521,7 +1549,7 @@ func (s *Server) help(w http.ResponseWriter, r *http.Request, a actor) error {
 	if r.URL.Query().Get("doc") == "intro" {
 		doc = tutorial
 	}
-	return reply(w, map[string]string{"html": renderMarkdown(doc, tokens{})})
+	return reply(w, map[string]string{"html": renderMarkdown(unwrap(doc), tokens{})})
 }
 
 // putContexts sets a shared space's own contexts (besides the canonical

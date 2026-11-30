@@ -2,7 +2,9 @@ package core
 
 import (
 	"fmt"
+	"slices"
 	"sort"
+	"strings"
 )
 
 // Moving items to another space (COLLAB §1). A move is two ops per item,
@@ -106,13 +108,29 @@ func RelocateWhole(it *Item, target *State, name func(user string) string) *Item
 			}
 		}
 	}
-	if n.Context != "" && !validContext(target, n.Context) {
-		n.Context = ""
-	}
+	n.Context = WholeContext(n.Context, target, name)
 	if n.Template != "" && template(target.Space, n.Template, n.Kind) == nil {
 		n.Template = ""
 	}
 	return &n
+}
+
+// WholeContext is an action's context as it lives on in the personal space
+// its space was dissolved into. An agenda with another member, which named
+// them by ID, names them as a person now ("agenda:eric" becomes
+// "agenda:Eric"); the caller has put those names among the target's people
+// and the space's own places among its user's. Only a context the target
+// still does not know is given up.
+func WholeContext(context string, target *State, name func(user string) string) string {
+	if who, ok := strings.CutPrefix(context, "agenda:"); ok && !slices.Contains(target.Space.People, who) {
+		if as := "agenda:" + name(who); validContext(target, as) {
+			return as
+		}
+	}
+	if context != "" && !validContext(target, context) {
+		return ""
+	}
+	return context
 }
 
 // Movable says why an item cannot move, or nil. An area is a part of one

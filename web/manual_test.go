@@ -36,3 +36,19 @@ func TestManualIsCurrent(t *testing.T) {
 		}
 	}
 }
+
+// TestUnwrap: paragraphs and list items lose the editor's line breaks;
+// headings, tables, lists and code keep their lines.
+func TestUnwrap(t *testing.T) {
+	in := "# Title\nA paragraph that\nruns on.\n\n- an item that\n  continues\n- another\n1. first\n   more\n\n| a | b |\n|---|---|\n| c | d |\nAfter the table.\n\n```\nline one\nline two\n```\nlast\nline"
+	want := "# Title\nA paragraph that runs on.\n\n- an item that continues\n- another\n1. first more\n\n| a | b |\n|---|---|\n| c | d |\nAfter the table.\n\n```\nline one\nline two\n```\nlast line"
+	if got := unwrap(in); got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+	for name, doc := range map[string]string{"manual": manual, "tutorial": tutorial} {
+		html := renderMarkdown(unwrap(doc), tokens{})
+		if strings.Contains(html, "<p>|") || strings.Count(html, "<table>") != strings.Count(renderMarkdown(doc, tokens{}), "<table>") {
+			t.Errorf("unwrapping the %s breaks its tables", name)
+		}
+	}
+}

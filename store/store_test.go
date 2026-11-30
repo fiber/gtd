@@ -1254,7 +1254,7 @@ func TestDissolve(t *testing.T) {
 	check0(s.AddUser(core.User{ID: "dana", Name: "Dana"}))
 	check0(s.CreateSpace("net", "NET shared", []string{"robin", "dana"}))
 	check0(s.UpdateSpace("net", func(r *core.Space) error {
-		r.People, r.AI, r.Terms = []string{"Kim"}, core.AIOff, []string{"Acme"}
+		r.People, r.AI, r.Terms, r.Contexts = []string{"Kim"}, core.AIOff, []string{"Acme"}, []string{"calls-us"}
 		return nil
 	}))
 	check0(s.UpdateSpace("robin", func(r *core.Space) error { r.AI = core.AIAny; return nil }))
@@ -1275,6 +1275,8 @@ func TestDissolve(t *testing.T) {
 	mk(robin, "net", core.Item{ID: "a3", Kind: core.KindAction, Owner: "dana", Context: "agenda:Kim"})
 	mk(robin, "net", core.Item{ID: "a4", Kind: core.KindAction, Owner: "dana"})
 	must(dana.Apply("net", core.Op{Via: "web", Type: core.OpTransition, Item: "a4", BaseRev: 1, Changes: []core.FieldChange{{Field: "state", New: raw("done")}}}))
+	mk(robin, "net", core.Item{ID: "a5", Kind: core.KindAction, Owner: "robin", Context: "agenda:dana"})
+	mk(robin, "net", core.Item{ID: "a6", Kind: core.KindAction, Owner: "robin", Context: "calls-us"})
 	mk(robin, "net", core.Item{ID: "loose", Kind: core.KindProject})
 	mk(robin, "net", core.Item{ID: "n1", Kind: core.KindNote, State: core.StFiled, Project: "p"})
 	mk(robin, "net", core.Item{ID: "n2", Kind: core.KindNote, State: core.StUnsorted})
@@ -1283,11 +1285,11 @@ func TestDissolve(t *testing.T) {
 
 	rep, err := s.Dissolve("net", "robin", true)
 	check0(err)
-	if !rep.DryRun || rep.Items["action"] != 4 || rep.Items["project"] != 3 || rep.Items["area"] != 1 || rep.Items["note"] != 2 || rep.Others["dana"] != 2 {
+	if !rep.DryRun || rep.Items["action"] != 6 || rep.Items["project"] != 3 || rep.Items["area"] != 1 || rep.Items["note"] != 2 || rep.Others["dana"] != 2 {
 		t.Errorf("dry run: %+v", rep)
 	}
-	if n := len(must(dana.Items("net", func(*core.Item) bool { return true }))); n != 10 {
-		t.Fatalf("after the dry run the space holds %d items, want 10", n)
+	if n := len(must(dana.Items("net", func(*core.Item) bool { return true }))); n != 12 {
+		t.Fatalf("after the dry run the space holds %d items, want 12", n)
 	}
 	for _, bad := range [][2]string{{"robin", "robin"}, {"net", "nobody"}, {"nowhere", "robin"}} {
 		if _, err := s.Dissolve(bad[0], bad[1], false); err == nil {
@@ -1328,6 +1330,42 @@ func TestDissolve(t *testing.T) {
 	}
 	if get("mine").Area != "" {
 		t.Error("robin's own action was touched")
+	}
+	// An agenda with another member and a place of the space's own survive:
+	// the member is a person now, the place one of robin's.
+	if a5, a6 := get("a5"), get("a6"); a5.Context != "agenda:Dana" || a6.Context != "calls-us" ||
+		!slices.Contains(st.Space.People, "Dana") || !slices.Contains(s.User("robin").PersonalContexts, "calls-us") {
+		t.Errorf("contexts: %q %q, people %v, places %v", a5.Context, a6.Context, st.Space.People, s.User("robin").PersonalContexts)
+	}
+	// A space dissolved before that was so lost them. The repair reads what
+	// each action had from the space's log and puts it back.
+	for _, id := range []string{"a5", "a6"} {
+		must(robin.Apply("robin", core.Op{Via: "web", Type: core.OpPatch, Item: id, BaseRev: get(id).Rev,
+			Changes: []core.FieldChange{{Field: "context", Old: raw(get(id).Context)}}}))
+	}
+	must(robin.Apply("robin", core.Op{Via: "web", Type: core.OpPatch, Item: "a1", BaseRev: get("a1").Rev,
+		Changes: []core.FieldChange{{Field: "context", New: raw("home")}}}))
+	check0(s.UpdateSpace("robin", func(r *core.Space) error {
+		r.People = slices.DeleteFunc(slices.Clone(r.People), func(p string) bool { return p == "Dana" })
+		return nil
+	}))
+	check0(s.UpdateUser("robin", func(u *core.User) error { u.PersonalContexts = nil; return nil }))
+	fix, err := s.RepairDissolved("net", true)
+	check0(err)
+	if !fix.DryRun || fix.Into != "robin" || fix.Items != 2 || !slices.Equal(fix.People, []string{"Dana"}) || !slices.Equal(fix.Places, []string{"calls-us"}) || get("a5").Context != "" {
+		t.Errorf("repair, dry run: %+v", fix)
+	}
+	fix, err = s.RepairDissolved("net", false)
+	check0(err)
+	if a1, a3, a5, a6 := get("a1"), get("a3"), get("a5"), get("a6"); fix.Items != 2 || a5.Context != "agenda:Dana" || a6.Context != "calls-us" ||
+		a1.Context != "home" || a3.Context != "agenda:Kim" {
+		t.Errorf("repaired: %+v, contexts %q %q %q %q", fix, a1.Context, a3.Context, a5.Context, a6.Context)
+	}
+	if again, err := s.RepairDissolved("net", false); err != nil || again.Items != 0 {
+		t.Errorf("repairing twice: %+v %v", again, err)
+	}
+	if _, err := s.RepairDissolved("robin", false); err == nil {
+		t.Error("repairing a space that was not dissolved is accepted")
 	}
 	// Nobody is in the shared space; dana sees none of it.
 	if _, err := dana.Item("net", "a2"); err == nil {

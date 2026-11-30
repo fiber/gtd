@@ -489,7 +489,11 @@ and stays open for 15 minutes.
   press **Into …'s own…** on it, read the preview, then **Dissolve now**.
   Everything moves into that member's space with its areas, projects, threads and
   history, under an area named after the space. Open actions of other members become
-  "waiting for" them. There is no undo.
+  "waiting for" them. Agendas with other members become agendas with them as
+  people, and the space's own places become yours. There is no undo.
+  A space dissolved on 30 November 2026 with an earlier version lost those agendas
+  and places: **Restore places and agendas…** on the dissolved space shows what it
+  would put back, then does it.
 
 ## Command line
 

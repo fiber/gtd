@@ -139,6 +139,7 @@ func New(st *store.Store) *Server {
 	s.mux.HandleFunc("PUT /api/v1/admin/spaces/{id}/members/{user}", s.admin(s.setMember))
 	s.mux.HandleFunc("DELETE /api/v1/admin/spaces/{id}/members/{user}", s.admin(s.setMember))
 	s.mux.HandleFunc("POST /api/v1/admin/spaces/{id}/dissolve", s.admin(s.dissolve))
+	s.mux.HandleFunc("POST /api/v1/admin/spaces/{id}/repair", s.admin(s.repairDissolved))
 	s.initApp()
 	return s
 }
@@ -844,6 +845,24 @@ func (s *Server) dissolve(w http.ResponseWriter, r *http.Request, a actor) error
 		return err
 	}
 	rep, err := s.st.Dissolve(r.PathValue("id"), in.Into, in.DryRun)
+	if err != nil {
+		return err
+	}
+	return reply(w, rep)
+}
+
+// repairDissolved gives the actions of a dissolved space back the place or
+// agenda the dissolve dropped (store.RepairDissolved).
+//
+//	POST /admin/spaces/{id}/repair {dry_run} → store.Repaired
+func (s *Server) repairDissolved(w http.ResponseWriter, r *http.Request, a actor) error {
+	var in struct {
+		DryRun bool `json:"dry_run"`
+	}
+	if err := body(r, &in); err != nil {
+		return err
+	}
+	rep, err := s.st.RepairDissolved(r.PathValue("id"), in.DryRun)
 	if err != nil {
 		return err
 	}

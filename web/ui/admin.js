@@ -7,7 +7,7 @@ import { t } from './i18n.js';
 import { View, html, nothing, toast } from './widgets.js';
 
 class Admin extends View {
-  static properties = { locked: { state: true }, users: { state: true }, spaces: { state: true }, error: { state: true }, preview: { state: true } };
+  static properties = { locked: { state: true }, users: { state: true }, spaces: { state: true }, error: { state: true }, preview: { state: true }, fix: { state: true } };
 
   async reload() {
     try {
@@ -66,6 +66,23 @@ class Admin extends View {
         await store.loadMe();
         document.querySelector('gtd-app').requestUpdate();
         await this.reload();
+      }
+    } catch (e) {
+      if (e.message === 'admin.locked') this.locked = true;
+      else this.error = t(e.message);
+    }
+  }
+
+  // A space dissolved before the fix lost its actions' agendas with other
+  // members and its own places: first what would be put back, then doing it.
+  async repair(sp, dry) {
+    this.error = null;
+    try {
+      const rep = await store.adminRepair(sp.id, dry);
+      this.fix = dry ? rep : null;
+      if (!dry) {
+        toast(t('admin.repair_done', { n: rep.items }));
+        await store.loadMe();
       }
     } catch (e) {
       if (e.message === 'admin.locked') this.locked = true;
@@ -151,7 +168,13 @@ class Admin extends View {
                 ${Object.entries(this.preview.others || {}).map(([who, n]) => html`<br>${t('admin.dissolve_others', { n, who, name: this.preview.into })}`)}</span>
               <button type="button" class="primary" @click=${() => this.dissolve(sp, this.preview.into, false)}>${t('admin.dissolve_do')}</button>
               <button type="button" @click=${() => { this.preview = null; }}>${t('action.cancel')}</button></p>` : nothing}
-          </div>` : html`<p><small>${t('admin.dissolved')}</small></p>`}`)}
+          </div>` : html`<div class="dissolve"><small>${t('admin.dissolved')}</small>
+            <button type="button" @click=${() => this.repair(sp, true)}>${t('admin.repair')}</button>
+            ${this.fix?.space === sp.id ? html`<p class="notice">
+              <span>${this.fix.items ? t('admin.repair_preview', { n: this.fix.items, people: (this.fix.people || []).join(', ') || '–', places: (this.fix.places || []).join(', ') || '–' }) : t('admin.repair_none')}</span>
+              ${this.fix.items ? html`<button type="button" class="primary" @click=${() => this.repair(sp, false)}>${t('admin.repair_do')}</button>` : nothing}
+              <button type="button" @click=${() => { this.fix = null; }}>${t('action.close')}</button></p>` : nothing}
+          </div>`}`)}
         <form class="password" @submit=${(e) => this.addSpace(e)}>
           <div class="field"><label>${t('admin.space_id')}</label><input type="text" name="id" required pattern="[a-z0-9]([a-z0-9]|-)*" maxlength="64" autocapitalize="off">
             <small>${t('admin.id_hint')}</small></div>

@@ -247,13 +247,13 @@ class Help extends View {
           <button class=${this.doc === 'manual' ? 'on' : ''} @click=${() => this.show('manual')}>${t('help.manual')}</button>
           <button class=${this.doc === 'intro' ? 'on' : ''} @click=${() => this.show('intro')}>${t('help.intro')}</button>
         </div>
-        <input type="search" .value=${this.q || ''} placeholder=${t('help.filter')} @input=${(e) => { this.q = e.target.value; }}>
+        <input class="help-find" type="search" .value=${this.q || ''} placeholder=${t('help.filter')} @input=${(e) => { this.q = e.target.value; }}>
       </header>
       <div class="help-cols">
-        <nav class="help-toc" aria-label=${t('help.contents')}>
+        <div class="help-toc" role="navigation" aria-label=${t('help.contents')}>
           ${(this.toc || []).map((h) => html`<a href=${'#' + h.id} @click=${(e) => this.jump(e, h.id)}>${h.title}</a>`)}
           ${this.q && !(this.toc || []).length ? html`<p class="empty">${t('help.nothing')}</p>` : nothing}
-        </nav>
+        </div>
         <article class="body help" .innerHTML=${this.html || ''}></article>
       </div>`;
   }

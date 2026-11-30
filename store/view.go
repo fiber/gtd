@@ -683,7 +683,17 @@ func (s *Store) Dissolve(from, user string, dry bool) (Dissolved, error) {
 	}
 	if !dry {
 		// What the target must know for the items to stay as they are: the
-		// space's templates and the people it names (their agendas).
+		// space's templates, the people it names and its other members
+		// (their agendas), and its own places.
+		var others []string
+		for _, m := range src.rec.Members {
+			if m != user {
+				others = append(others, name(m))
+			}
+		}
+		if err := s.know(user, others, src.rec.Contexts); err != nil {
+			return rep, err
+		}
 		if err := s.UpdateSpace(user, func(r *core.Space) error {
 			for _, t := range src.rec.Templates {
 				if !slices.ContainsFunc(r.Templates, func(x core.Template) bool { return x.Key == t.Key }) {
@@ -717,6 +727,126 @@ func (s *Store) Dissolve(from, user string, dry bool) (Dissolved, error) {
 		r.Members = []string{}
 		return nil
 	})
+}
+
+// know makes a personal space accept agendas with these people and these
+// places of its user's: what a dissolved space's actions were filed under.
+func (s *Store) know(user string, people, places []string) error {
+	if err := s.UpdateSpace(user, func(r *core.Space) error {
+		for _, p := range people {
+			if p != "" && !slices.Contains(r.People, p) {
+				r.People = append(slices.Clone(r.People), p)
+			}
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	return s.UpdateUser(user, func(u *core.User) error {
+		for _, c := range places {
+			if c != "" && !slices.Contains(u.PersonalContexts, c) {
+				u.PersonalContexts = append(slices.Clone(u.PersonalContexts), c)
+			}
+		}
+		return nil
+	})
+}
+
+// Repaired says what RepairDissolved put back, or would.
+type Repaired struct {
+	Space  string   `json:"space"`
+	Into   string   `json:"into,omitempty"`
+	Items  int      `json:"items"`            // actions that get their place or agenda back
+	People []string `json:"people,omitempty"` // names added so that their agendas exist
+	Places []string `json:"places,omitempty"` // places added to the user's own
+	DryRun bool     `json:"dry_run,omitempty"`
+}
+
+// RepairDissolved gives the actions of a dissolved space the context they
+// had there, where the dissolve dropped it: until 2026-11-30 it kept only
+// contexts the personal space already knew, so an agenda with another member
+// ("agenda:eric") and the space's own places were lost. The space's log
+// still says what each action had when it left. An action that has a
+// context again is left alone.
+func (s *Store) RepairDissolved(from string, dry bool) (Repaired, error) {
+	rep := Repaired{Space: from, DryRun: dry}
+	s.mu.RLock()
+	src := s.spaces[from]
+	s.mu.RUnlock()
+	if src == nil {
+		return rep, fmt.Errorf("%w: space %q", core.ErrNotFound, from)
+	}
+	// Replay the space's log; just before an item leaves in a dissolve,
+	// note the context it had.
+	items, comments := map[string]*core.Item{}, map[string]*core.Comment{}
+	had := map[string]string{}
+	err := scan(s.db, opPrefix(from), func(_ string, val []byte) error {
+		var op core.Op
+		if err := json.Unmarshal(val, &op); err != nil {
+			return err
+		}
+		if op.Type == core.OpMove {
+			var m core.Move
+			if json.Unmarshal(op.Payload, &m) == nil && m.Whole && m.To != "" {
+				rep.Into = m.To
+				if it := items[op.Item]; it != nil && it.Kind == core.KindAction && it.Context != "" {
+					had[op.Item] = it.Context
+				}
+			}
+		}
+		return core.Replay(items, comments, op)
+	})
+	if err != nil {
+		return rep, err
+	}
+	if rep.Into == "" {
+		return rep, fmt.Errorf("%w: space %q was not dissolved", core.ErrInvalid, from)
+	}
+	v, err := s.View(rep.Into)
+	if err != nil {
+		return rep, err
+	}
+	st, err := v.State(rep.Into)
+	if err != nil {
+		return rep, err
+	}
+	name := func(id string) string {
+		if u := s.User(id); u != nil && u.Name != "" {
+			return u.Name
+		}
+		return id
+	}
+	var ops []core.Op
+	ids := slices.Sorted(maps.Keys(had))
+	for _, id := range ids {
+		cur := st.Item(id)
+		if cur == nil || cur.Kind != core.KindAction || cur.Context != "" {
+			continue
+		}
+		context := had[id]
+		if who, ok := strings.CutPrefix(context, "agenda:"); ok {
+			if u := s.User(who); u != nil && u.ID != rep.Into {
+				who = name(who)
+			}
+			context = "agenda:" + who
+			if !slices.Contains(st.Space.People, who) && !slices.Contains(rep.People, who) {
+				rep.People = append(rep.People, who)
+			}
+		} else if !slices.Contains(core.Contexts(st, rep.Into), context) && !slices.Contains(rep.Places, context) {
+			rep.Places = append(rep.Places, context)
+		}
+		rep.Items++
+		ops = append(ops, core.Op{Via: "cli", Type: core.OpPatch, Item: id, BaseRev: cur.Rev,
+			Changes: []core.FieldChange{{Field: "context", New: mustJSON(context)}}})
+	}
+	if dry || len(ops) == 0 {
+		return rep, nil
+	}
+	if err := s.know(rep.Into, rep.People, rep.Places); err != nil {
+		return rep, err
+	}
+	_, err = v.Apply(rep.Into, ops...)
+	return rep, err
 }
 
 // dissolve is the batch of Dissolve, under the write locks of both spaces.

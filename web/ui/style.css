@@ -1012,10 +1012,13 @@ button.find-similar { position: fixed; z-index: 30; transform: translateX(-50%);
 /* Help: the manual with its contents beside it */
 .help-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 28px; }
 .help-toc { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 14px; font-size: .88rem; }
-.help-toc a { color: var(--muted); text-decoration: none; }
+.help-toc a { color: var(--muted); text-decoration: none; padding: 2px 0; }
+.bar input.help-find { width: 240px; max-width: 100%; margin-left: auto; }
 .help-toc a:hover { color: var(--accent-strong); }
 @media (min-width: 1000px) {
   .help-cols { grid-template-columns: 210px minmax(0, 1fr); align-items: start; }
-  .help-toc { position: sticky; top: 12px; flex-direction: column; flex-wrap: nowrap; max-height: calc(100vh - 40px); overflow: auto; }
+  /* Below the app's own bar, which stays at the top of the window. */
+  .help-toc { position: sticky; top: 64px; flex-direction: column; flex-wrap: nowrap; gap: 3px; max-height: calc(100vh - 84px); overflow: auto; padding-top: 10px; }
 }
 article.help table { font-size: .92rem; }
+article.help h2 { scroll-margin-top: 72px; } /* a jump from the contents lands below the app's bar */
