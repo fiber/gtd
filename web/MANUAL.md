@@ -304,7 +304,7 @@ gtdtool docs sync -source nora-docs -area <area id> -server https://<server> -to
 |---|---|
 | `-source` | A name for this set of documents, one per repository. |
 | `-area`, `-project` | Where new notes are filed (the id from the address of the area or project). Without either they arrive unsorted. |
-| `-restrict` | Mark them stricter than your default: `local` (local AI only), `no_ai` or `private`. Remembered for the source. Without it, or with `""`, the notes have no mark of their own and your default under Settings › AI and what may leave decides; no value makes them more open than that. |
+| `-restrict` | `local` (local AI only), `no_ai` or `private`: mark the source's notes that strictly. Remembered for the source, and a later sync without the option does not lower it. `cloud`: take the mark off the source and all its notes again, so that your default under Settings › AI and what may leave decides. |
 | `-server`, `-token-file` | The gtd server, and a file with the token (or `$GTD_TOKEN`). |
 | `-dry-run` | Say what would happen; write nothing. |
 

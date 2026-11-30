@@ -153,8 +153,14 @@ func (v *View) SyncDocs(source string, in core.DocSync) (core.DocResult, error) 
 	if in.Project != "" || in.Area != "" || !known {
 		src.Project, src.Area = in.Project, in.Area
 	}
+	if in.Open && in.Restrict != core.RestrictOpen {
+		return res, fmt.Errorf("%w: source %q: a sync either sets a restriction (%q) or takes it off, not both", core.ErrInvalid, source, in.Restrict)
+	}
 	if core.Stricter(in.Restrict, src.Restrict) {
 		src.Restrict = in.Restrict
+	}
+	if in.Open {
+		src.Restrict = core.RestrictOpen
 	}
 	now := v.s.Now().UTC()
 	stamp, day := now.Format(time.RFC3339), now.Format(time.DateOnly)
@@ -317,7 +323,17 @@ func (v *View) SyncDocs(source string, in core.DocSync) (core.DocResult, error) 
 		}
 	}
 
-	// A restriction said for the source is raised on its notes, never lowered.
+	// A restriction said for the source is raised on its notes, never
+	// lowered, unless the owner says so in as many words (Open): then the
+	// notes have no mark of their own again, and what is above them decides.
+	if in.Open {
+		for _, p := range slices.Sorted(maps.Keys(byPath)) {
+			if it := byPath[p]; it.Rev > 0 && it.Restrict != core.RestrictOpen {
+				patch(it, core.FieldChange{Field: "restrict", Old: mustJSON(it.Restrict)})
+				res.Updated++
+			}
+		}
+	}
 	if src.Restrict != core.RestrictOpen {
 		for _, p := range slices.Sorted(maps.Keys(byPath)) {
 			if it := byPath[p]; it.Rev > 0 && core.Stricter(src.Restrict, it.Restrict) {

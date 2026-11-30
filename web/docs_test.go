@@ -173,6 +173,33 @@ func TestDocsOverHTTP(t *testing.T) {
 		t.Errorf("sources: %+v", list.Sources)
 	}
 
+	// A sync without a restriction leaves the marks; one that says "open"
+	// takes them off the source and its notes, and saying it again changes
+	// nothing. Then local is put back for what follows.
+	if code, body := call(tok.Token, "POST", "/api/v1/docs/handbook/sync", core.DocSync{}, &res); code != 200 || res != (core.DocResult{}) {
+		t.Fatalf("a sync without a restriction: %d %s %+v", code, body, res)
+	}
+	if it, _ := v.Item("robin", "doc-usage"); it.Restrict != core.RestrictLocal {
+		t.Errorf("a sync without a restriction lowered it: %q", it.Restrict)
+	}
+	if code, body := call(tok.Token, "POST", "/api/v1/docs/handbook/sync", core.DocSync{Open: true, Restrict: core.RestrictLocal}, nil); code != 400 {
+		t.Errorf("open and local at once: %d %s", code, body)
+	}
+	if code, body := call(tok.Token, "POST", "/api/v1/docs/handbook/sync", core.DocSync{Open: true}, &res); code != 200 || res != (core.DocResult{Updated: 2}) {
+		t.Fatalf("opening: %d %s %+v", code, body, res)
+	}
+	list.Sources = nil
+	robin.ok("GET", "/api/v1/docs", nil, &list)
+	a, _ := v.Item("robin", "doc-setup")
+	b, _ := v.Item("robin", "doc-usage")
+	if a.Restrict != "" || b.Restrict != "" || list.Sources[0].Restrict != "" {
+		t.Errorf("after opening: %q %q, source %q", a.Restrict, b.Restrict, list.Sources[0].Restrict)
+	}
+	if code, body := call(tok.Token, "POST", "/api/v1/docs/handbook/sync", core.DocSync{Open: true}, &res); code != 200 || res != (core.DocResult{}) {
+		t.Fatalf("opening again: %d %s %+v", code, body, res)
+	}
+	call(tok.Token, "POST", "/api/v1/docs/handbook/sync", core.DocSync{Restrict: core.RestrictLocal}, &res)
+
 	// A file that is gone: its note is kept, archived, and the user's to change.
 	if code, body := call(tok.Token, "POST", "/api/v1/docs/handbook/sync", core.DocSync{Gone: []string{"usage.md"}}, &res); code != 200 || res != (core.DocResult{Gone: 1}) {
 		t.Fatalf("a file gone: %d %s", code, body)

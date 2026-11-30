@@ -134,9 +134,12 @@ type DocSync struct {
 	Project  string `json:"project,omitempty"`
 	Area     string `json:"area,omitempty"`
 	Restrict string `json:"restrict,omitempty"`
-	Root     string `json:"root,omitempty"` // where the files are: host and directory, for the list
-	Commit   string `json:"commit,omitempty"`
-	Remote   string `json:"remote,omitempty"`
+	// Open takes the restriction off again: off the source, and off every
+	// note of it, whoever set it. A sync otherwise only ever raises.
+	Open   bool   `json:"open,omitempty"`
+	Root   string `json:"root,omitempty"` // where the files are: host and directory, for the list
+	Commit string `json:"commit,omitempty"`
+	Remote string `json:"remote,omitempty"`
 
 	Notes   []DocNote   `json:"notes,omitempty"`
 	Renamed [][2]string `json:"renamed,omitempty"` // from, to

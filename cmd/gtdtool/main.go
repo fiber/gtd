@@ -49,6 +49,7 @@ const usage = `usage: gtdtool <command>
           -area         the area new notes are filed in (its id), or
           -project      the project (its id); without either they arrive unsorted
           -restrict     mark them: local (local AI only), no_ai or private
+                        cloud: take the mark off the source and its notes again
           -server       the gtd server (default http://127.0.0.1:8640)
           -token-file   a file with a gtd token for documents (Settings › Tokens); or $GTD_TOKEN
           -dry-run      say what would happen, write nothing

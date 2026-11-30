@@ -104,6 +104,11 @@ func docs(args []string, stdout, stderr io.Writer) error {
 	if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 1 {
 		return fmt.Errorf("docs sync: want -source name [-area id | -project id] [-restrict tier] [-server url] [-token-file file] [-dry-run] <directory> (%v)", err)
 	}
+	// "cloud" is no mark at all, said on purpose: it takes off what an
+	// earlier sync (or anyone) put on the source's notes.
+	if in.Restrict == "cloud" {
+		in.Restrict, in.Open = "", true
+	}
 	token := strings.TrimSpace(os.Getenv("GTD_TOKEN"))
 	if tokenFile != "" {
 		data, err := os.ReadFile(tokenFile)
