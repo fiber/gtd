@@ -8,7 +8,7 @@ import { View, html, nothing } from './widgets.js';
 const KEY = 'gtd.ask';
 
 class Ask extends View {
-  static properties = { q: { state: true }, res: { state: true }, asking: { state: true } };
+  static properties = { q: { state: true }, res: { state: true }, asking: { state: true }, armed: { state: true } };
 
   constructor() {
     super();
@@ -28,6 +28,7 @@ class Ask extends View {
     const q = this.q.trim();
     if (!q || this.asking) return;
     this.asking = true;
+    this.armed = false;
     const res = await this.run(() => store.ask(q));
     this.asking = false;
     if (!res) return;
@@ -63,9 +64,17 @@ class Ask extends View {
     return html`
       <form class="ask" @submit=${(e) => this.ask(e)}>
         <input type="text" maxlength="1000" placeholder=${t('ask.placeholder')} .value=${this.q} @input=${(e) => { this.q = e.target.value; }}
-          title=${t('ask.hint', { model: store.me.ai.name })}>
+          title=${t('ask.hint', { model: store.me.ai.name })}
+          @keydown=${(e) => {
+            // Enter does not send anything to a model: it goes to the button,
+            // which says where the question goes. Pressing that is the request.
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            if (this.q.trim()) { this.armed = true; this.querySelector('button[type=submit]').focus(); }
+          }}>
         <button type="submit" ?disabled=${this.asking || !this.q.trim()}>${this.asking ? t('tasklines.asking') : '✦ ' + t('ask.ask')}</button>
       </form>
+      ${this.armed && !this.asking && !this.res ? html`<p class="ask-hint"><small>${t('ask.confirm', { model: store.me.ai.name })}</small></p>` : nothing}
       ${this.answer()}`;
   }
 }

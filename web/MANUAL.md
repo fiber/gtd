@@ -246,6 +246,14 @@ project is flagged.
 Archived. The box filters by words; Enter also finds notes that say the same in
 other words.
 
+With an AI model there is a second box above the list, **Ask a model about your
+notes…**. It is not a search: it takes the passages closest in meaning to your
+question, sends them with the question to the model, and shows an answer with its
+sources numbered. Nothing is sent by typing or by Enter alone: Enter moves to the
+**✦ Ask** button and says where the question would go; pressing the button (or
+Enter again) sends it. Notes whose tier does not allow the model are left out, and
+the answer says how many. It needs the similarity index.
+
 - **Create one**: **New note**, the `n` key, from a project's plan (filed there), or
   **Reference** in Clarify.
 - **The editor**: text on the left, preview on the right (a Preview button on a
