@@ -64,10 +64,16 @@ type config struct {
 		Schedule string     `yaml:"schedule"` // "", hourly or daily
 		Keep     store.Keep `yaml:"keep"`
 	} `yaml:"snapshots"`
-	// Calendars: via_proxy fetches calendar feeds through the proxy named in
-	// the service's environment (HTTPS_PROXY), for a server that reaches the
-	// internet no other way. Without it feeds are fetched directly, and
-	// only from public addresses.
+	// Proxy is the web proxy this server goes out through, if it has no
+	// direct way: for the link to another gtd server, a cloud model, and
+	// (with calendars.via_proxy) calendars. NoProxy lists hosts that are
+	// reached directly all the same. It stands for HTTPS_PROXY and NO_PROXY
+	// in the service's environment, and wins over them.
+	Proxy   string   `yaml:"proxy"`
+	NoProxy []string `yaml:"no_proxy"`
+	// Calendars: via_proxy fetches calendar feeds through that proxy, for a
+	// server that reaches the internet no other way. Without it feeds are
+	// fetched directly, and only from public addresses.
 	Calendars struct {
 		ViaProxy bool `yaml:"via_proxy"`
 	} `yaml:"calendars"`

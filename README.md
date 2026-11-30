@@ -75,6 +75,17 @@ embed: { provider: internal, model_dir: /srv/models/embeddinggemma-300m }
 # or: embed: { provider: ollama, url: "http://127.0.0.1:11434", model: embeddinggemma }
 ```
 
+A server that reaches the internet only through a web proxy names it in the same
+file. The link to another gtd server and a cloud model then go through it, and
+calendars too if you say so (they are otherwise fetched directly, and only from
+public addresses):
+
+```yaml
+proxy: "http://proxy.example:3128"
+no_proxy: [internal.example]      # hosts that are reached directly all the same
+calendars: { via_proxy: true }
+```
+
 An admin is whoever the config lists. In the browser an admin manages users and
 shared spaces under Settings › Administration, after giving their password again.
 On the command line, admin commands need that user's SSH key (`gtd user key-add`), or

@@ -402,8 +402,8 @@ calendar on another server.
 
 - The server fetches each calendar itself, directly and only from public addresses.
   On a server that reaches the internet only through a company proxy, the operator
-  sets `calendars: { via_proxy: true }` in `config.yaml`; calendars are then
-  fetched through the proxy named in the service's `HTTPS_PROXY`. Without that,
+  names the proxy in `config.yaml` (`proxy: "http://proxy.example:3128"`) and sets
+  `calendars: { via_proxy: true }`; calendars are then fetched through it. Without that,
   such a server reports "The calendar's server did not answer".
 - **Today** and **Calendar** show the appointments. An online meeting has **Join**.
 - The title bar counts down to your next appointment.

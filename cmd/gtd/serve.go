@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net/url"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
@@ -36,6 +37,21 @@ func serve(g globals, stdout, stderr io.Writer) error {
 	cfg, err := loadConfig(g.data)
 	if err != nil {
 		return err
+	}
+	// The proxy, before anything connects: Go reads it from the environment
+	// once, at the first request.
+	if cfg.Proxy != "" {
+		u, err := url.Parse(cfg.Proxy)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return fmt.Errorf("config.yaml: proxy %q: want an address like http://proxy.example:3128", cfg.Proxy)
+		}
+		for _, name := range []string{"HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"} {
+			os.Setenv(name, cfg.Proxy)
+		}
+	}
+	if len(cfg.NoProxy) > 0 {
+		os.Setenv("NO_PROXY", strings.Join(cfg.NoProxy, ","))
+		os.Setenv("no_proxy", strings.Join(cfg.NoProxy, ","))
 	}
 	st, err := store.Open(g.data)
 	if errors.Is(err, store.ErrNoDB) {
