@@ -365,6 +365,10 @@ servers, on both) is all that connects them.
 - **Switching**: in Settings › Linked servers, give a link the address of that
   server's pages. The title bar then has **⇄ work**, one click to the other server
   (on a wide screen; on a phone, install both and switch apps).
+- **What waits on the other one**: whenever the two servers talk, each tells the
+  other how many next actions you have there. Engage shows it as a line ("⚑ 12 next
+  actions on work"), and the **⇄** jump carries the number. Only the number
+  crosses, never a title. Both servers need version 0.47 or later.
 - **When one server is out of your reach** (a work server behind a VPN): capture on
   the one you can reach, and choose **Send to work** in Clarify. It is delivered as
   soon as the two servers next talk, which does not depend on your own connection.

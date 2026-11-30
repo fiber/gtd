@@ -138,6 +138,15 @@ treatment (title shown, text withheld).
   open follow-up with the conversation link as `source_ref`.
 
 
+Built (2026-11-30), `web/signal.go`: **linked servers tell each other a count.** In
+every round the connecting server posts `POST /outbox/count {next}` with the number
+of next actions its user could do now (`core.Engage` without filters, all spaces)
+and is answered with the other's number. Each keeps what it heard as a flag
+`link:<name>` of the user (count, the link's name, and the address of the other's
+Engage page if the link has a page address); zero takes it down. A server that
+does not know the route refuses and nothing is shown. Nothing but the number
+crosses.
+
 Built (2026-11-30), `store/carry.go`, `web/carry.go`: **an area is carried to another
 server** by the user's browser, in three steps. (1) `GET /items/{id}/carry` on the
 server it is on answers a zip: `bundle.json` (`store.Bundle`: the items of

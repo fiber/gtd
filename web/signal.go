@@ -122,6 +122,90 @@ func (s *Server) flags(user string) []Flag {
 	return out
 }
 
+// putFlag sets one of the user's flags, or takes it down with count 0.
+func (s *Server) putFlag(user string, f Flag) error {
+	s.linkMu.Lock()
+	defer s.linkMu.Unlock()
+	m := map[string]Flag{}
+	s.st.GetUserState(user, "flags", &m)
+	if f.Count == 0 {
+		if _, up := m[f.Key]; !up {
+			return nil
+		}
+		delete(m, f.Key)
+	} else {
+		if old, up := m[f.Key]; up && old.Count == f.Count && old.Text == f.Text && old.URL == f.URL && f.At.Sub(old.At) < 10*time.Minute {
+			return nil // nothing new: not written again every minute
+		}
+		m[f.Key] = f
+	}
+	return s.st.PutUserState(user, "flags", m)
+}
+
+// What a linked server says about itself: how many next actions the user
+// has there. It is a flag like any other ("link:<name>"), kept current
+// whenever the two servers talk. Only the number crosses.
+
+// linkFlagKey is the flag a link's count is kept under.
+func linkFlagKey(link string) string {
+	name := strings.Map(func(r rune) rune {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '-':
+			return r
+		case r >= 'A' && r <= 'Z':
+			return r + 'a' - 'A'
+		}
+		return '-'
+	}, link)
+	return "link:" + name
+}
+
+// nextCount is how many next actions the user could do now, in all their spaces.
+func (s *Server) nextCount(user string) int {
+	v, err := s.st.View(user)
+	if err != nil {
+		return 0
+	}
+	n, today := 0, s.today()
+	for _, sp := range v.Spaces() {
+		if st, err := v.State(sp.ID); err == nil {
+			n += len(core.Engage(st, user, today, core.EngageFilter{}))
+		}
+	}
+	return n
+}
+
+// linkCount notes what a linked server says its count is.
+func (s *Server) linkCount(user, link string, n int) {
+	if n < 0 || n > 1_000_000 {
+		return
+	}
+	f := Flag{Key: linkFlagKey(link), Count: n, Text: link, At: s.st.Now()}
+	for _, l := range s.userLinks(user) {
+		if l.Name == link && l.Web != "" {
+			f.URL = strings.TrimRight(l.Web, "/") + "/engage"
+		}
+	}
+	s.putFlag(user, f)
+}
+
+// countFor answers a linked server that tells its count with this one's.
+//
+//	POST /outbox/count {next} → {next}
+func (s *Server) countFor(w http.ResponseWriter, r *http.Request, a actor) error {
+	if a.link == "" {
+		return errScope
+	}
+	var in struct {
+		Next int `json:"next"`
+	}
+	if err := body(r, &in); err != nil {
+		return err
+	}
+	s.linkCount(a.user, a.link, in.Next)
+	return reply(w, map[string]int{"next": s.nextCount(a.user)})
+}
+
 // setFlag raises a flag, updates its count, or takes it down with count 0.
 // A token of scope "signal" may call it, like the signals above.
 //

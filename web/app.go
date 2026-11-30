@@ -203,6 +203,7 @@ func (s *Server) initApp() {
 	m.HandleFunc("DELETE /api/v1/me/links/{name}", s.user(s.links))
 	m.HandleFunc("GET /api/v1/outbox", s.user(s.outboxFor))
 	m.HandleFunc("POST /api/v1/outbox/ticket", s.user(s.ticketFor))
+	m.HandleFunc("POST /api/v1/outbox/count", s.user(s.countFor))
 	m.HandleFunc("GET /api/v1/outbox/wake", s.wakeFor) // entered with a ticket
 	m.HandleFunc("POST /api/v1/link", s.sealed)        // sealed requests of linked servers
 	m.HandleFunc("GET /api/v1/outbox/{id}/att/{sha}", s.user(s.outboxFor))
@@ -629,8 +630,8 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request, a actor) error {
 		"server":   s.st.Server().Name,
 		"look":     s.Look, // this server's own colours, if it has any
 		"links":    linkNames(s.userLinks(a.user)),
-		"switch":   switches(s.userLinks(a.user)), // linked servers whose pages the title bar can jump to
-		"users":    s.colleagues(a.user),          // who else is on this server: an action can be given to them
+		"switch":   switches(s.userLinks(a.user), s.flags(a.user)), // linked servers whose pages the title bar can jump to
+		"users":    s.colleagues(a.user),                           // who else is on this server: an action can be given to them
 	})
 }
 

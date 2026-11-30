@@ -349,8 +349,12 @@ func TestNotesAndAnOlderServer(t *testing.T) {
 	if n := s.srv.syncNotes(c, v, "robin", "work"); n != 0 {
 		t.Errorf("moved %d notes to a server that takes none", n)
 	}
-	if want := []string{"POST /api/v1/outbox/notes", "GET /api/v1/outbox/notes"}; !slices.Equal(asked, want) {
+	// The count is offered first; an older server refuses that too, and no flag is set.
+	if want := []string{"POST /api/v1/outbox/count", "POST /api/v1/outbox/notes", "GET /api/v1/outbox/notes"}; !slices.Equal(asked, want) {
 		t.Errorf("asked %q, want %q", asked, want)
+	}
+	if got := s.srv.flags("robin"); len(got) != 0 {
+		t.Errorf("a flag from a server that tells no count: %+v", got)
 	}
 	if got := s.srv.outNotes("robin"); len(got) != 1 || got[0].ID != "c-1" {
 		t.Fatalf("queued: %+v", got)

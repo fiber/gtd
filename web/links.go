@@ -71,15 +71,23 @@ type Link struct {
 type switchTo struct {
 	Name string `json:"name"`
 	URL  string `json:"url"`
+	Next int    `json:"next,omitempty"` // next actions waiting there, as last heard
 }
 
 // switches are the user's links that say where their pages are.
-func switches(links []Link) []switchTo {
+func switches(links []Link, flags []Flag) []switchTo {
 	out := []switchTo{}
 	for _, l := range links {
-		if l.Web != "" {
-			out = append(out, switchTo{l.Name, l.Web})
+		if l.Web == "" {
+			continue
 		}
+		sw := switchTo{Name: l.Name, URL: l.Web}
+		for _, f := range flags {
+			if f.Key == linkFlagKey(l.Name) {
+				sw.Next = f.Count
+			}
+		}
+		out = append(out, sw)
 	}
 	return out
 }

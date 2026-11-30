@@ -200,7 +200,7 @@ func (s *Server) any(h handler) http.HandlerFunc {
 						slices.Contains(tok.Scopes, store.ScopeOutbox) && tok.Link != "" &&
 							(r.Method == "GET" && (p == "/api/v1/outbox" || strings.HasPrefix(p, "/api/v1/outbox/")) ||
 								r.Method == "POST" && strings.HasPrefix(p, "/api/v1/outbox/") && strings.HasSuffix(p, "/ack") ||
-								r.Method == "POST" && (p == "/api/v1/outbox/ticket" || p == "/api/v1/outbox/notes"))
+								r.Method == "POST" && (p == "/api/v1/outbox/ticket" || p == "/api/v1/outbox/notes" || p == "/api/v1/outbox/count"))
 					if !ok {
 						fail(w, errScope)
 						return

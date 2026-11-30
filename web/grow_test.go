@@ -184,3 +184,63 @@ func TestSwitch(t *testing.T) {
 		t.Errorf("after taking the address away: %+v", me.Switch)
 	}
 }
+
+// TestLinkCount: two linked servers tell each other how many next actions
+// the user has, whenever they talk. Each shows the other's number as a flag
+// and on its jump to the other; only the number crosses.
+func TestLinkCount(t *testing.T) {
+	home, work := newSite(t), newSite(t)
+	home.srv.BoxKey, work.srv.BoxKey = newBoxKey(), newBoxKey()
+	h, w := home.login("robin"), work.login("robin")
+	var wl struct{ Links []struct{ Token string } }
+	w.ok("POST", "/api/v1/me/links", map[string]string{"name": "Personal"}, &wl)
+	h.ok("POST", "/api/v1/me/links", map[string]string{"name": "work", "ssh": work.url, "token": wl.Links[0].Token}, nil)
+	h.ok("PUT", "/api/v1/me/links/work", map[string]any{"web": "https://gtd.work.example/gtd/"}, nil)
+	for _, title := range []string{"Sketch the exporter", "Review the change", "Write the spec"} {
+		w.create("robin", map[string]any{"kind": "action", "title": title})
+	}
+	h.create("robin", map[string]any{"kind": "action", "title": "Renew the passport"})
+	h.create("robin", map[string]any{"kind": "action", "state": "someday", "title": "Learn to juggle"})
+	if _, err := home.srv.SyncLinks(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	flags := func(c *client) []Flag {
+		var out struct{ Flags []Flag }
+		c.ok("GET", "/api/v1/engage", nil, &out)
+		return out.Flags
+	}
+	if got := flags(h); len(got) != 1 || got[0].Key != "link:work" || got[0].Count != 3 || got[0].Text != "work" || got[0].URL != "https://gtd.work.example/gtd/engage" {
+		t.Errorf("home's flag for work: %+v", got)
+	}
+	if got := flags(w); len(got) != 1 || got[0].Key != "link:personal" || got[0].Count != 1 || got[0].Text != "Personal" || got[0].URL != "" {
+		t.Errorf("work's flag for home: %+v", got)
+	}
+	var me struct {
+		Switch []struct {
+			Name string
+			Next int
+		}
+	}
+	h.ok("GET", "/api/v1/me", nil, &me)
+	if len(me.Switch) != 1 || me.Switch[0].Next != 3 {
+		t.Errorf("the jump on home: %+v", me.Switch)
+	}
+	// It follows: one action done at work, and the flag is gone at zero.
+	var body string
+	_, body = w.do("GET", "/api/v1/engage?all=1", nil, nil)
+	if strings.Contains(body, "Renew the passport") {
+		t.Error("work's list holds something of home's")
+	}
+	var list struct{ Items []Brief }
+	w.ok("GET", "/api/v1/engage?all=1", nil, &list)
+	for _, b := range list.Items {
+		w.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "transition", "item": b.ID, "base_rev": b.Rev,
+			"changes": []map[string]any{{"field": "state", "new": "done"}}}}}, nil)
+	}
+	if _, err := home.srv.SyncLinks(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := flags(h); len(got) != 0 {
+		t.Errorf("after everything at work is done: %+v", got)
+	}
+}

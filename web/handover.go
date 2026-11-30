@@ -470,6 +470,16 @@ func (s *Server) linkNotes(w http.ResponseWriter, r *http.Request, a actor) erro
 // that knows no notes refuses; then they wait here (noteKeep) and nothing
 // else is held up. It returns how many notes moved either way.
 func (s *Server) syncNotes(c *linkConn, v *store.View, user, link string) (moved int) {
+	// Each tells the other how many next actions the user has (signal.go).
+	// A server that does not know this yet refuses, and nothing is shown.
+	if data, err := c.do("POST", "/api/v1/outbox/count", "application/json", bytes.NewReader(mustJSON(map[string]int{"next": s.nextCount(user)}))); err == nil {
+		var res struct {
+			Next *int `json:"next"`
+		}
+		if json.Unmarshal(data, &res) == nil && res.Next != nil {
+			s.linkCount(user, link, *res.Next)
+		}
+	}
 	if mine := s.wire(user, link); len(mine) > 0 {
 		if data, err := c.do("POST", "/api/v1/outbox/notes", "application/json", bytes.NewReader(mustJSON(mine))); err == nil {
 			var res struct {

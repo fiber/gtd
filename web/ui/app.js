@@ -410,7 +410,7 @@ class App extends LitElement {
     return html`
       ${setAccent(store.me.look)}<nav style=${barStyle(store.me.look)}>
         <a class="brand" href="./" title=${store.me.server || ''}>${logo(26)}gtd${store.me.look?.bar && store.me.server ? html`<span class="server">${store.me.server}</span>` : nothing}</a>
-        ${(store.me.switch || []).map((sw) => html`<a class="switch" href=${sw.url} title=${t('links.switch', { name: sw.name })}>⇄ ${sw.name}</a>`)}
+        ${(store.me.switch || []).map((sw) => html`<a class="switch" href=${sw.url} title=${t('links.switch', { name: sw.name })}>⇄ ${sw.name}${sw.next ? html`<span class="n">${sw.next}</span>` : nothing}</a>`)}
         ${NAV.slice(0, BAR).map(item)}
         <div class="nav-more ${this.menu ? 'open' : ''}">
           ${NAV.slice(BAR, -1).map(item)}
