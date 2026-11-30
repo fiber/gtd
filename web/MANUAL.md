@@ -315,6 +315,11 @@ A person's page shows:
 - your next appointments with them;
 - what changed since you last talked.
 
+Who has an **Agenda** place: everyone with an account on this server, by the name
+of their account, without your doing anything; and whoever you add under
+Settings › People (a boss, a customer). An action given to a colleague waits for
+that same name, so their page shows both.
+
 **Brief me** (with an AI model) summarises the page. **After the talk**: paste your
 notes, tick what is settled, save. The notes become a note, and the ticked items
 are done.

@@ -121,6 +121,7 @@ func (v *View) State(spaceID string) (*core.State, error) {
 		if u := v.s.users[sp.rec.Members[0]]; u != nil {
 			st.PersonalContexts = u.PersonalContexts
 		}
+		st.Colleagues = colleagues(v.s.users, sp.rec.Members[0])
 	}
 	return st, nil
 }
@@ -397,6 +398,9 @@ func (s *Store) stage(sp *space, spaceID string) *staged {
 		if u := s.User(sp.rec.Members[0]); u != nil {
 			st.PersonalContexts = u.PersonalContexts
 		}
+		s.mu.RLock()
+		st.Colleagues = colleagues(s.users, sp.rec.Members[0])
+		s.mu.RUnlock()
 	}
 	return &staged{sp: sp, id: spaceID, st: st, seq: sp.seq}
 }
@@ -984,4 +988,26 @@ func (v *View) CaptureOnce(opID, text, fallbackTitle string, src core.Source, at
 		return nil, nil // this op ID was applied before
 	}
 	return v.Item(v.user, it.ID)
+}
+
+// colleagues are the other people with an account, as they are called: each
+// has an agenda in a user's own space (core.State.Colleagues). Service users
+// and deactivated ones are left out, and so is a name that could not be a
+// person's (core.CleanPeople). The caller holds s.mu.
+func colleagues(users map[string]*core.User, me string) []string {
+	var out []string
+	for id, u := range users {
+		if id == me || u.Service || u.Disabled {
+			continue
+		}
+		name := u.Name
+		if name == "" {
+			name = id
+		}
+		if clean, err := core.CleanPeople(&core.Space{}, []string{name}); err == nil && len(clean) == 1 && clean[0] == name {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
+	return out
 }

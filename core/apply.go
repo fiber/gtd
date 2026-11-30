@@ -22,6 +22,10 @@ type State struct {
 	Pending map[string]*Item
 	// PersonalContexts are the extra context keys of the owner of a personal space.
 	PersonalContexts []string
+	// Colleagues are the other users of the server, as they are called, for
+	// a personal space: each has an agenda context there without being
+	// listed among the space's people. The store fills it in.
+	Colleagues []string
 	// Comment is the existing comment a delete_comment op targets, loaded by the caller.
 	Comment *Comment
 }
@@ -76,7 +80,7 @@ func Apply(st *State, op Op, newID func() string) (*Result, error) {
 	op.V = Version
 	op.Seq = 0
 	ws := &State{Space: st.Space, Items: st.Items, Pending: maps.Clone(st.Pending),
-		PersonalContexts: st.PersonalContexts, Comment: st.Comment}
+		PersonalContexts: st.PersonalContexts, Colleagues: st.Colleagues, Comment: st.Comment}
 	if ws.Pending == nil {
 		ws.Pending = map[string]*Item{}
 	}
@@ -161,7 +165,14 @@ func Apply(st *State, op Op, newID func() string) (*Result, error) {
 		}
 	}
 	ws.Pending[after.ID] = after
-	if err := validate(ws, after); err != nil {
+	// A context the item had already is kept even if it could not be chosen
+	// anew: a colleague who was renamed or left must not make the action
+	// uneditable.
+	check := *after
+	if before != nil && before.Context == after.Context {
+		check.Context = ""
+	}
+	if err := validate(ws, &check); err != nil {
 		return nil, err
 	}
 	if err := newRefs(ws, before, after); err != nil {
@@ -739,7 +750,7 @@ func validContext(ws *State, key string) bool {
 		return true
 	}
 	if who, ok := strings.CutPrefix(key, "agenda:"); ok {
-		return ws.Space.HasMember(who) || who != "" && slices.Contains(ws.Space.People, who)
+		return ws.Space.HasMember(who) || who != "" && (slices.Contains(ws.Space.People, who) || slices.Contains(ws.Colleagues, who))
 	}
 	if ws.Space.Kind == SpacePersonal {
 		return slices.Contains(ws.PersonalContexts, key)
@@ -975,7 +986,8 @@ func mustJSON(v any) json.RawMessage {
 
 // Contexts returns the context keys allowed in the space, in display order:
 // the canonical keys, the owner's personal keys (personal space only), and one
-// agenda key per other member and per person (D-06).
+// agenda key per other member, per person (D-06) and, in a personal space,
+// per other user of the server.
 func Contexts(st *State, user string) []string {
 	out := slices.Clone(canonicalContexts)
 	if st.Space.Kind == SpacePersonal {
@@ -990,6 +1002,11 @@ func Contexts(st *State, user string) []string {
 	}
 	for _, p := range st.Space.People {
 		out = append(out, "agenda:"+p)
+	}
+	for _, c := range st.Colleagues {
+		if !slices.Contains(st.Space.People, c) {
+			out = append(out, "agenda:"+c)
+		}
 	}
 	return out
 }

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/fiber/gtd/core"
+	"github.com/fiber/gtd/wizard"
 )
 
 // TestGiveToUser: an action is given to another user of the server without
@@ -205,5 +206,32 @@ func TestGiveByWaitingFor(t *testing.T) {
 	b := robin.create("robin", map[string]any{"kind": "action", "state": "next", "title": "Another"})
 	if code, body := wait(b, "@nobody"); code != 404 || !strings.Contains(body, "nothing was given") {
 		t.Errorf("@nobody: %d %s", code, body)
+	}
+}
+
+// TestColleagueAgenda: every other user of the server has an agenda place
+// in one's own space, by the name they are called, without being listed
+// among the people. An action keeps it when that user is renamed.
+func TestColleagueAgenda(t *testing.T) {
+	s := newSite(t)
+	robin := s.login("robin")
+	a := robin.create("robin", map[string]any{"kind": "action", "state": "next", "title": "Ask about the rooms", "context": "agenda:Jo"})
+	var iv ItemView
+	robin.ok("GET", "/api/v1/items/"+a, nil, &iv)
+	if !slices.ContainsFunc(iv.Options.Contexts, func(o wizard.Option) bool { return o.Value == "agenda:Jo" }) {
+		t.Errorf("no agenda place for Jo among %+v", iv.Options.Contexts)
+	}
+	if code, body := robin.do("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "create",
+		"payload": map[string]any{"kind": "action", "state": "next", "title": "x", "context": "agenda:Nobody"}}}}, nil); code == 200 {
+		t.Errorf("an agenda for nobody was accepted: %s", body)
+	}
+	if err := s.st.UpdateUser("jo", func(u *core.User) error { u.Name = "Jo Renamed"; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "patch", "item": a, "base_rev": iv.Rev,
+		"changes": []map[string]any{{"field": "title", "old": "Ask about the rooms", "new": "Ask Jo about the rooms"}}}}}, nil)
+	robin.ok("GET", "/api/v1/items/"+a, nil, &iv)
+	if iv.Context != "agenda:Jo" || iv.Title != "Ask Jo about the rooms" {
+		t.Errorf("after the rename: %q in %q", iv.Title, iv.Context)
 	}
 }
