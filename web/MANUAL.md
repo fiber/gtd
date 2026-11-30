@@ -601,7 +601,10 @@ done."
   shows which one is in effect; remove the old one with `claude mcp remove gtd -s local`
   in that project.
 - *It hangs or times out* on a company network: the request went to the web proxy.
-  Start Claude Code with `NO_PROXY=<server>` for a server inside the network.
+  Export `NO_PROXY` and `no_proxy` with the server's host name in the shell that
+  starts Claude Code (`~/.bashrc`, and the script of a cron job). Listing the host
+  under `env` in Claude Code's `settings.json` was not enough when we tried it
+  (Claude Code 2.1.33x).
 - *A login page comes back* where the site signs users in itself: the web server
   must let requests with a gtd token through (README, "Sign-in by the web server
   in front").
