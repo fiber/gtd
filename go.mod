@@ -5,6 +5,7 @@ go 1.27.4
 require (
 	github.com/cockroachdb/pebble/v2 v2.1.7
 	github.com/fiber/ai v0.2.0
+	github.com/fiber/gtd/client v0.0.0
 	github.com/oklog/ulid/v2 v2.1.2
 	github.com/yuin/goldmark v1.8.7
 	golang.org/x/crypto v0.59.0
@@ -45,3 +46,7 @@ require (
 	golang.org/x/sys v0.50.0 // indirect
 	google.golang.org/protobuf v1.33.0 // indirect
 )
+
+// The client library is its own module, so that a program importing it gets
+// none of the server's dependencies. gtdtool is built against the copy here.
+replace github.com/fiber/gtd/client => ./client

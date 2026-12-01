@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +14,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/fiber/gtd/client"
 )
 
 // watch-gerrit: one pass over the Gerrit changes the user's actions wait
@@ -87,30 +90,19 @@ func (w *gerritWatch) run(stdout io.Writer) error {
 			return fmt.Errorf("watch-gerrit: -key: %w", err)
 		}
 	}
-	token := strings.TrimSpace(os.Getenv("GTD_TOKEN"))
-	if w.tokenFile != "" {
-		data, err := os.ReadFile(w.tokenFile)
-		if err != nil {
-			return fmt.Errorf("watch-gerrit: %w", err)
-		}
-		token = strings.TrimSpace(string(data))
+	tok, err := token("watch-gerrit", w.tokenFile, ", \"Only report signals\"")
+	if err != nil {
+		return err
 	}
-	if token == "" {
-		return errors.New("watch-gerrit: no gtd token: give -token-file or set GTD_TOKEN (Settings › Tokens, \"Only report signals\")")
-	}
-	api := strings.TrimRight(w.server, "/") + "/gtd/api/v1/signals"
-
-	var open struct {
-		Signals []struct {
-			Key     string `json:"key"`
-			Waiting int    `json:"waiting"`
-		} `json:"signals"`
-	}
-	if err := w.gtd("GET", api+"?source="+w.source, token, nil, &open); err != nil {
+	gtd := client.New(w.server, tok)
+	gtd.HTTP = w.http
+	ctx := context.Background()
+	signals, err := gtd.Signals(ctx, w.source)
+	if err != nil {
 		return err
 	}
 	var numbers []string
-	for _, s := range open.Signals {
+	for _, s := range signals {
 		if m := change(s.Key); m != nil {
 			numbers = append(numbers, m[1])
 		}
@@ -124,7 +116,7 @@ func (w *gerritWatch) run(stdout io.Writer) error {
 		numbers = numbers[n:]
 	}
 	failed := 0
-	for _, s := range open.Signals {
+	for _, s := range signals {
 		m := change(s.Key)
 		if m == nil {
 			fmt.Fprintf(stdout, "%s: skipped, want %s:<change number>\n", s.Key, w.source)
@@ -145,34 +137,32 @@ func (w *gerritWatch) run(stdout io.Writer) error {
 			fmt.Fprintf(stdout, "%s: %s, would report (%d waiting)\n", s.Key, said, s.Waiting)
 			continue
 		}
-		report := map[string]string{"key": s.Key, "said": said}
+		link := ""
 		if u, err := url.Parse(c.URL); err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" {
-			report["url"] = c.URL // where Gerrit says the change is to be read
+			link = c.URL // where Gerrit says the change is to be read
 		}
-		var res struct {
-			Moved int `json:"moved"`
-		}
-		if err := w.gtd("POST", api, token, report, &res); err != nil {
+		moved, err := gtd.SignalOver(ctx, s.Key, said, link)
+		if err != nil {
 			fmt.Fprintf(stdout, "%s: %s, but reporting failed: %v\n", s.Key, said, err)
 			failed++
 			continue
 		}
-		fmt.Fprintf(stdout, "%s: %s, %d actions are next again\n", s.Key, said, res.Moved)
+		fmt.Fprintf(stdout, "%s: %s, %d actions are next again\n", s.Key, said, moved)
 	}
 	if w.pending != "" {
-		if err := w.flag(api, token, stdout); err != nil {
+		if err := w.flag(gtd, stdout); err != nil {
 			return err
 		}
 	}
 	if failed > 0 {
-		return fmt.Errorf("watch-gerrit: %d of %d changes could not be handled", failed, len(open.Signals))
+		return fmt.Errorf("watch-gerrit: %d of %d changes could not be handled", failed, len(signals))
 	}
 	return nil
 }
 
 // flag counts what the -pending query finds and sets one flag in gtd to
 // that number: up while there is something, down at zero.
-func (w *gerritWatch) flag(api, token string, stdout io.Writer) error {
+func (w *gerritWatch) flag(gtd *client.Client, stdout io.Writer) error {
 	if !plainQuery.MatchString(w.pending) {
 		return fmt.Errorf("watch-gerrit: -pending %q: a Gerrit search of letters, digits, spaces and _ : = + , . @ / -", w.pending)
 	}
@@ -184,8 +174,8 @@ func (w *gerritWatch) flag(api, token string, stdout io.Writer) error {
 		fmt.Fprintf(stdout, "%s: %d pending, would set the flag\n", w.pendingKey, len(found))
 		return nil
 	}
-	in := map[string]any{"key": w.pendingKey, "count": len(found), "text": w.pendingText, "url": w.pendingURL}
-	if err := w.gtd("POST", api+"/flags", token, in, nil); err != nil {
+	in := client.Flag{Key: w.pendingKey, Count: len(found), Text: w.pendingText, URL: w.pendingURL}
+	if err := gtd.SetFlag(context.Background(), in); err != nil {
 		return fmt.Errorf("watch-gerrit: %s: %d pending, but setting the flag failed: %w", w.pendingKey, len(found), err)
 	}
 	fmt.Fprintf(stdout, "%s: %d pending\n", w.pendingKey, len(found))
@@ -251,33 +241,4 @@ func (w *gerritWatch) ask(query string, changes map[string]gerritChange) error {
 		return errors.New("watch-gerrit: gerrit answered nothing (is -gerrit the Gerrit SSH server?)")
 	}
 	return nil
-}
-
-func (w *gerritWatch) gtd(method, at, token string, in, out any) error {
-	var body io.Reader
-	if in != nil {
-		data, _ := json.Marshal(in)
-		body = bytes.NewReader(data)
-	}
-	req, err := http.NewRequest(method, at, body)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-	if in != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	res, err := w.http.Do(req)
-	if err != nil {
-		return fmt.Errorf("gtd: %w", err)
-	}
-	defer res.Body.Close()
-	data, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
-	if res.StatusCode != http.StatusOK {
-		return fmt.Errorf("gtd answered %s: %s", res.Status, strings.TrimSpace(string(data)))
-	}
-	if out == nil {
-		return nil
-	}
-	return json.Unmarshal(data, out)
 }

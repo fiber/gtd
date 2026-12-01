@@ -81,9 +81,14 @@ Read before writing any code, in this order:
 cmd/gtd/     main: serve (daemon) and CLI subcommands
 cmd/gtdtool/ helpers that run beside gtd on other machines, with a token or a
              link's code only (watch-gerrit, docs sync, agent). No storage: of
-             gtd it imports only the pure packages core, importer and
-             web/linkc (the connecting side of a link); its tests may start a
-             server.
+             gtd it imports only client and the pure packages core, importer
+             and web/linkc (the connecting side of a link); its tests may
+             start a server.
+client/      the Go library for programs that work with a gtd server through a
+             token (capture, report, ask, wait, signals). Its own module
+             (client/go.mod), standard library only, no import of anything
+             else in this repository; gtdtool is built on it. README.md
+             there is its documentation and changes with it.
 core/        types, state machine, op application (Apply), dependency rules,
              permission checks, text merge wrapper. Pure.
 wizard/      Clarify / Engage / Review / Sweep step machines. Pure.

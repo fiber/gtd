@@ -14,6 +14,7 @@ and buttons are the English ones; German is in Settings.
 | see only one area's actions | Open the area, or **Engage › Area**. See *Areas*. |
 | add a step that must come first, or a follow-up | **+ Before this** / **+ After this** on the action. See *When an action grows*. |
 | turn an action into a project | **Make it a project** on the action. |
+| connect a program of my own | The Go library in `client`. See *The same from a Go program*. |
 | give an action to a Claude session or agent | Set **Waiting for** to its name; it runs `gtdtool wait` or `gtdtool agent`. See *Agents*. |
 | connect Claude Code to gtd | Settings › Tokens, then `claude mcp add …`. See *Connecting Claude Code*. |
 | make an action out of a note, or attach a note to an action | **New action from this** on the note; **Attach a note…** on the action. |
@@ -693,6 +694,19 @@ Text needs no escaping for gtd, only what your shell needs to pass it on:
   for anything with quotes, line breaks or `$` in it;
 - a value is sent as text unless the tool wants a number, a yes/no or a list, so
   `text=42` is the text "42".
+
+### The same from a Go program
+
+A program of your own that should put things into your inbox, ask you for
+decisions, wait for work you hand it, or report signals and flags can use the
+library in the `client` directory of gtd's source: one Go package without
+dependencies. It acts with a token like everything else here, so it can do what
+that token allows and no more. `client/README.md` there is its guide, written so
+that a coding agent can build an integration from it: which call to use for
+what, the token types, and how to keep the inbox quiet.
+
+A comment a program or assistant writes without giving its name is signed
+"assistant" in the thread, never with your name.
 
 ### Handing an action to an agent
 

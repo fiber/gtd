@@ -310,7 +310,7 @@ func (s *Server) mcpToolsFor(user string, local bool, area, name string) []mcp.T
 			Name:        "comment",
 			Description: "Add a comment to the thread of an item the user can see. It changes nothing else about the item.",
 			Schema: schema(`"item_id":{"type":"string"},"text":{"type":"string","description":"The comment, Markdown allowed."},`+
-				`"agent":{"type":"string","description":"Your name, shown as the author's agent (optional)."}`, "item_id", "text"),
+				`"agent":{"type":"string","description":"Your name, shown as who wrote it. Without it the comment is signed \"assistant\"."}`, "item_id", "text"),
 			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
 				var in struct {
 					Item  string `json:"item_id"`
@@ -340,6 +340,14 @@ func (s *Server) mcpToolsFor(user string, local bool, area, name string) []mcp.T
 				}
 				if g.scoped() {
 					in.Agent = g.name
+				}
+				if in.Agent == "" {
+					// What a token wrote is never shown as the user's own
+					// words: it goes by the name of the task's agent, or as
+					// "assistant".
+					if in.Agent = core.AgentOf(it.Source); in.Agent == "" {
+						in.Agent = "assistant"
+					}
 				}
 				if g.withheld(it.Space, it.ID) != "" {
 					return nil, g.refuse(it.ID) // it would write into what it cannot read

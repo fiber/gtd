@@ -47,7 +47,7 @@ func TestWait(t *testing.T) {
 	}
 	// The agent comments through its token: that is not news for itself.
 	body, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-		"params": map[string]any{"name": "comment", "arguments": map[string]string{"id": a, "text": "It is the one with the clock."}}})
+		"params": map[string]any{"name": "comment", "arguments": map[string]string{"item_id": a, "text": "It is the one with the clock."}}})
 	req, _ := http.NewRequest("POST", s.url+"/mcp", bytes.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+tok.Token)
 	res, err := http.DefaultClient.Do(req)
