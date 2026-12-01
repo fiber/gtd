@@ -173,6 +173,23 @@ server serves, without the site's sign-in in front: what protects them is the
 token, which can be revoked in Settings and, for an assistant, is limited by its
 type and area.
 
+Where the site's sign-in is an auth service asked with `auth_request`, three things
+have cost time in practice:
+
+- **Ask through the same auth location as the other applications**, and send
+  programs around it (the `418` detour above). A copy of that location for gtd must
+  set every header the original sets: an auth service may need one of them, such as
+  a key, to accept the session cookie at all, and without it refuses everyone who
+  is signed in. Never put the exception for gtd tokens into the shared location:
+  the other applications do not check gtd tokens.
+- **The redirect to the login is for the auth check only.** With
+  `error_page 401 403 = /login-redirect;` also set `proxy_intercept_errors off;`,
+  or gtd's own 403 (someone without an account in gtd) becomes a redirect too, and
+  the login page and gtd send the browser back and forth.
+- **If gtd and the web server are on different hosts**, gtd listens on a network
+  address and `auth.trusted` must name the web server's address (an address or a
+  network, not a host name).
+
 An account that has no gtd password is not asked for one where gtd otherwise asks
 again (Administration, showing a calendar's address); one that has a password is.
 
