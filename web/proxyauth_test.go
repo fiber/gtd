@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -110,5 +111,28 @@ func TestProxyAuth(t *testing.T) {
 	}
 	if code, _ := me(s.anon(), "User-Name", "mallory", "Gtd-Proxy-Secret", "s3cret"); code != 403 {
 		t.Errorf("no list, nobody's name: %d", code)
+	}
+}
+
+// TestIconInServerColours: the tab icon is the logo in the colours the server
+// was given, and the usual one without.
+func TestIconInServerColours(t *testing.T) {
+	s := newSite(t)
+	get := func() (int, string, string) {
+		res, err := http.Get(s.url + "/icon.svg")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var b strings.Builder
+		io.Copy(&b, res.Body)
+		return res.StatusCode, res.Header.Get("Content-Type"), b.String()
+	}
+	if code, ctype, body := get(); code != 200 || ctype != "image/svg+xml" || !strings.Contains(body, `fill="#7c4dff"`) || !strings.Contains(body, `stroke="#fff"`) {
+		t.Errorf("the usual icon: %d %s %s", code, ctype, body)
+	}
+	s.srv.Look = Look{Logo: "#74d16c", LogoBG: "#101418"}
+	if _, _, body := get(); !strings.Contains(body, `fill="#101418"`) || !strings.Contains(body, `stroke="#74d16c"`) || strings.Contains(body, "#7c4dff") {
+		t.Errorf("the icon in the server's colours: %s", body)
 	}
 }

@@ -257,6 +257,7 @@ func (s *Server) initApp() {
 
 	m.HandleFunc("GET /api/v1/offline", s.user(s.offlinePlan))
 	m.HandleFunc("GET /ui/", s.static(assets))
+	m.HandleFunc("GET /icon.svg", s.icon)
 	// The service worker is served from the app's root, so that its scope is
 	// the whole app and not just /ui/.
 	m.HandleFunc("GET /sw.js", func(w http.ResponseWriter, r *http.Request) {
@@ -346,6 +347,28 @@ func (s *Server) static(assets map[string]asset) http.HandlerFunc {
 		h.Set("Content-Length", strconv.Itoa(len(body)))
 		w.Write(body)
 	}
+}
+
+// icon is the logo in this server's own colours (config.yaml, server.logo
+// and server.logo_bg), for the browser's tab and the sign-in page: two
+// servers in two tabs are told apart at a glance. Without colours of its own
+// it is the usual one.
+func (s *Server) icon(w http.ResponseWriter, r *http.Request) {
+	fg, bg := cmpOr(s.Look.Logo, "#fff"), cmpOr(s.Look.LogoBG, "#7c4dff")
+	etag := `"` + strings.TrimPrefix(fg, "#") + "-" + strings.TrimPrefix(bg, "#") + `"`
+	h := w.Header()
+	h.Set("Content-Type", "image/svg+xml")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Cache-Control", "no-cache") // it changes with config.yaml
+	h.Set("ETag", etag)
+	if r.Header.Get("If-None-Match") == etag {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	// The colours are checked at start to be "#rrggbb" (serve.go).
+	fmt.Fprintf(w, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32"><title>gtd</title>`+
+		`<rect width="32" height="32" rx="9" fill="%s"/><circle cx="11.2" cy="9.4" r="1.7" fill="%s"/><circle cx="20.8" cy="9.4" r="1.7" fill="%s"/>`+
+		`<path d="M9 18.8l4.6 4.6 9.2-8.8" fill="none" stroke="%s" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`, bg, fg, fg, fg)
 }
 
 // t returns a catalog text. The server uses the same catalogs as the client (D-09).

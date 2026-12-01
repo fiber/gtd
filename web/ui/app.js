@@ -492,7 +492,7 @@ class Login extends LitElement {
   render() {
     return html`
       <form class="login" @submit=${(e) => this.submit(e)}>
-        <h1><img src="ui/logo.svg" alt="" width="40" height="40">gtd</h1>
+        <h1><img src="icon.svg" alt="" width="40" height="40">gtd</h1>
         <label>${t('login.user')}<input name="user" autocomplete="username" autocapitalize="none" required autofocus></label>
         <label>${t('login.password')}<input name="password" type="password" autocomplete="current-password" required></label>
         ${this.error ? html`<p class="error">${this.error}</p>` : nothing}
