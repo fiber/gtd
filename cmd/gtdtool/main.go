@@ -80,6 +80,21 @@ const usage = `usage: gtdtool <command>
                         that starts an agent only when there is work
           -seen         the file that remembers what was handed out
                         (default ~/.gtd-wait/<name>.json)
+
+  gtdtool tools [-server url] [-token-file file]
+        List what the token may do in gtd: the same tools an assistant gets.
+
+  gtdtool call [-server url] [-token-file file] tool [key=value ...]
+        Do one of them from a script, and print its answer (JSON). For example:
+          gtdtool call capture text="Renew the certificate"
+          gtdtool call search query=weathermap limit=5
+          some-command | gtdtool call add_note title="Nightly report" text=-
+        A value is sent as it is: text stays text, quotes and all, and only where the
+        tool wants a number, a yes/no or a list (a,b,c) is it read as one. "-" is
+        standard input and "@file" a file's contents, for text you would otherwise
+        have to quote for the shell. What a script can do is what
+        its token allows: a capture-only token captures, an assistant's token also
+        reads, comments, reports and adds notes. Nothing completes or deletes.
 `
 
 func main() {
@@ -103,6 +118,10 @@ func run(args []string, stdout io.Writer) error {
 		return cmdAgent(args[1:], stdout, os.Stderr)
 	case "wait":
 		return cmdWait(args[1:], stdout, os.Stderr)
+	case "tools":
+		return cmdTools(args[1:], stdout)
+	case "call":
+		return cmdCall(args[1:], os.Stdin, stdout)
 	case "watch-gerrit":
 		var w gerritWatch
 		fs := flag.NewFlagSet("watch-gerrit", flag.ContinueOnError)

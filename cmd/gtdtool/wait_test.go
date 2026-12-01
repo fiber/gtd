@@ -72,3 +72,58 @@ func TestWait(t *testing.T) {
 		t.Errorf("a wrong token, without -once: %v", err)
 	}
 }
+
+// TestCallAndTools: the assistant's tools from a script. A capture lands in
+// the inbox, a search finds it, numbers go as numbers, text may come from
+// standard input, and a tool's refusal is an error.
+func TestCallAndTools(t *testing.T) {
+	s := newAgentSite(t)
+	var tok struct{ Token string }
+	s.do("POST", "/api/v1/me/tokens", map[string]any{"label": "script", "scopes": []string{"mcp"}}, &tok)
+	server := strings.TrimSuffix(s.url, "/gtd")
+	t.Setenv("GTD_TOKEN", tok.Token)
+	var out bytes.Buffer
+	if err := cmdTools([]string{"-server", server}, &out); err != nil || !strings.Contains(out.String(), "capture ") || !strings.Contains(out.String(), "search ") {
+		t.Fatalf("tools: %v\n%s", err, out.String())
+	}
+	out.Reset()
+	if err := cmdCall([]string{"-server", server, "capture", "text=-"}, strings.NewReader("Renew the certificate\n"), &out); err != nil {
+		t.Fatalf("capture: %v", err)
+	}
+	var in struct{ Captures []struct{ Title string } }
+	s.do("GET", "/api/v1/inbox", nil, &in)
+	if len(in.Captures) != 1 || in.Captures[0].Title != "Renew the certificate" {
+		t.Errorf("the inbox after a capture: %+v", in.Captures)
+	}
+	out.Reset()
+	if err := cmdCall([]string{"-server", server, "list_inbox", "limit=5"}, nil, &out); err != nil || !strings.Contains(out.String(), "Renew the certificate") || !json.Valid(out.Bytes()) {
+		t.Errorf("list_inbox: %v %s", err, out.String())
+	}
+	// Text stays text, whatever it looks like: quotes, a number, "true".
+	for _, text := range []string{`He said "restart it" and left`, "42", "true", `{"not":"json for us"}`} {
+		if err := cmdCall([]string{"-server", server, "capture", "text=" + text}, nil, io.Discard); err != nil {
+			t.Errorf("capture %q: %v", text, err)
+		}
+	}
+	in.Captures = nil
+	s.do("GET", "/api/v1/inbox", nil, &in)
+	var titles []string
+	for _, c := range in.Captures {
+		titles = append(titles, c.Title)
+	}
+	if got := strings.Join(titles, "|"); !strings.Contains(got, `He said "restart it" and left`) || !strings.Contains(got, "|42|") || !strings.Contains(got, "|true|") {
+		t.Errorf("captured as text: %s", got)
+	}
+	if err := cmdCall([]string{"-server", server, "list_inbox", "limit=many"}, nil, io.Discard); err == nil || !strings.Contains(err.Error(), "wants a") {
+		t.Errorf("a number that is none: %v", err)
+	}
+	if err := cmdCall([]string{"-server", server, "get_item", "id=nope"}, nil, io.Discard); err == nil {
+		t.Error("an item that does not exist was no error")
+	}
+	if err := cmdCall([]string{"-server", server, "no_such_tool"}, nil, io.Discard); err == nil || !strings.Contains(err.Error(), "no_such_tool") {
+		t.Errorf("an unknown tool: %v", err)
+	}
+	if err := cmdCall([]string{"-server", server, "capture", "text"}, nil, io.Discard); err == nil || !strings.Contains(err.Error(), "key=value") {
+		t.Errorf("a bare argument: %v", err)
+	}
+}
