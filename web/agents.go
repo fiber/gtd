@@ -3,6 +3,7 @@ package web
 import (
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/fiber/gtd/core"
@@ -110,5 +111,56 @@ func (s *Server) agents(w http.ResponseWriter, r *http.Request, a actor) error {
 			waiting++
 		}
 	}
-	return reply(w, map[string]any{"runs": runs, "waiting": waiting})
+	return reply(w, map[string]any{"runs": runs, "waiting": waiting, "assistants": s.assistants(v, a.user)})
+}
+
+// assistant is one agent the user has set up: a token for an assistant, or a
+// link an agent's runner collects from. The page lists them also when none
+// has reported anything, so that "nothing here" can be told from "nobody
+// connected".
+type assistant struct {
+	Name     string    `json:"name"`
+	Runner   bool      `json:"runner,omitempty"`     // a link with a runner, not a token
+	Area     string    `json:"area_title,omitempty"` // a token limited to an area
+	LastUsed time.Time `json:"last_used,omitzero"`
+	Waiting  int       `json:"waiting"` // open actions that wait for it by its name
+}
+
+func (s *Server) assistants(v *store.View, user string) []assistant {
+	out := []assistant{}
+	tokens, _ := s.st.Tokens(user)
+	for _, t := range tokens {
+		if t.Link != "" || !slices.Contains(t.Scopes, store.ScopeMCP) {
+			continue
+		}
+		a := assistant{Name: t.Label, LastUsed: t.LastUsed}
+		if a.Name == "" {
+			a.Name = t.ID
+		}
+		if t.Area != "" {
+			if it, err := v.Find(t.Area); err == nil {
+				a.Area = it.Title
+			}
+		}
+		out = append(out, a)
+	}
+	for _, l := range s.userLinks(user) {
+		if l.Agent {
+			out = append(out, assistant{Name: l.Name, Runner: true})
+		}
+	}
+	for _, sp := range v.Spaces() {
+		st, err := v.State(sp.ID)
+		if err != nil {
+			continue
+		}
+		for _, it := range core.WaitingFor(st, user) {
+			for i := range out {
+				if it.WaitingOn != "" && strings.EqualFold(it.WaitingOn, out[i].Name) {
+					out[i].Waiting++
+				}
+			}
+		}
+	}
+	return out
 }

@@ -553,6 +553,12 @@ An assistant such as Claude connects to gtd with a token you make for it. It can
 read, capture into your inbox, comment, and write notes. It cannot complete, move
 or delete anything.
 
+The **Agents** page has two parts. On top, the work agents have reported, ordered by
+what it needs from you. Below, **Your agents**: every assistant you have a token
+for and every runner, with when it last connected and how many actions wait for
+it. A token alone puts nothing into the upper part: an agent shows there once it
+reports what it is working on.
+
 **Make the token**: Settings › Tokens, type **An assistant or agent (MCP)**.
 
 - **Label**: the agent's name. Its reports carry it.

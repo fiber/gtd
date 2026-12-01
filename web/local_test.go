@@ -482,3 +482,29 @@ func TestTextChangeReachesTheOther(t *testing.T) {
 	body(jo, "jo", cp, "Fixed two; the timeout needs a decision.")
 	last(robin, a, "Fixed two; the timeout needs a decision.")
 }
+
+// TestAgentsPageListsAssistants: the Agents page names the assistants the
+// user has set up, also when none has reported, with what waits for each.
+func TestAgentsPageListsAssistants(t *testing.T) {
+	s := newSite(t)
+	robin := s.login("robin")
+	robin.ok("POST", "/api/v1/me/tokens", map[string]any{"label": "nis-agent", "scopes": []string{"mcp"}}, nil)
+	robin.ok("POST", "/api/v1/me/tokens", map[string]any{"label": "phone", "scopes": []string{"capture"}}, nil)
+	a := robin.create("robin", map[string]any{"kind": "action", "title": "Find the flaky test"})
+	var iv ItemView
+	robin.ok("GET", "/api/v1/items/"+a, nil, &iv)
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "patch", "item": a, "base_rev": iv.Rev,
+		"changes": []map[string]any{{"field": "waiting_on", "new": "NIS-Agent"}}}}}, nil)
+	var out struct {
+		Runs       []struct{ ID string }
+		Assistants []struct {
+			Name    string
+			Waiting int
+			Runner  bool
+		}
+	}
+	robin.ok("GET", "/api/v1/agents", nil, &out)
+	if len(out.Runs) != 0 || len(out.Assistants) != 1 || out.Assistants[0].Name != "nis-agent" || out.Assistants[0].Waiting != 1 || out.Assistants[0].Runner {
+		t.Errorf("agents: %+v", out)
+	}
+}

@@ -33,6 +33,15 @@ class Agents extends View {
     return html`
       <header class="bar"><h1>${t('nav.agents')}</h1></header>
       ${d.runs.length ? nothing : html`<p class="empty">${t('agents.empty')}</p><p class="notice">${t('agents.how')}</p>`}
+      ${(d.assistants || []).length ? html`
+        <h2 class="agent-group">${t('agents.yours')} <span class="count">${d.assistants.length}</span></h2>
+        ${d.assistants.map((a) => html`
+          <div class="row"><span class="row-main"><span class="title">${a.name}</span>
+            <span class="meta"><span class="chip">${t(a.runner ? 'agents.kind_runner' : 'agents.kind_token')}</span>
+              ${a.area_title ? html`<span class="chip context">${a.area_title}</span>` : nothing}
+              ${a.runner ? nothing : html`<span class="chip">${a.last_used ? t('agents.seen', { ago: fmtAgo(a.last_used) }) : t('agents.never_seen')}</span>`}
+              ${a.waiting ? html`<a class="chip waiting" href=${'people/' + encodeURIComponent(a.name)}>${t('agents.waiting_for', { n: a.waiting })}</a>` : nothing}</span></span></div>`)}
+        <p><small>${t('agents.yours_hint')}</small></p>` : nothing}
       ${groups.filter(([, list]) => list.length).map(([status, list]) => html`
         <h2 class="agent-group s-${status}">${t('agents.group.' + status)} <span class="count">${list.length}</span></h2>
         ${list.map((r) => this.row(r))}`)}`;
