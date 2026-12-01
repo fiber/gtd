@@ -12,6 +12,7 @@ import (
 	"github.com/fiber/gtd/core"
 	"github.com/fiber/gtd/embed"
 	"github.com/fiber/gtd/store"
+	"github.com/fiber/gtd/web/structure"
 	"github.com/fiber/gtd/wizard"
 )
 
@@ -628,6 +629,15 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 		near := s.Embed.LikeItem(v, it, 24, func(x *core.Item) bool { return x.Kind == core.KindNote })
 		iv.RelatedNotes, iv.LinksTo = s.relatedNotes(v, it, near.Hits, linked, today)
 		iv.Related = slices.DeleteFunc(iv.Related, func(r Related) bool { return r.Kind == core.KindNote })
+	}
+	if it.Kind != core.KindNote {
+		// What the text of an action or project links to: its attached notes.
+		for _, id := range structure.LinksTo(it.Body) {
+			if x, err := v.Find(id); err == nil && x.State != core.StTrashed {
+				iv.LinksTo = append(iv.LinksTo, Named{x.ID, x.Title, x.State, x.Owner, x.Kind})
+				linked[id] = true
+			}
+		}
 	}
 	iv.Related = slices.DeleteFunc(iv.Related, func(r Related) bool { return linked[r.ID] })
 	if len(iv.Related) > 5 {

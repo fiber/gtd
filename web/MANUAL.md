@@ -16,6 +16,7 @@ and buttons are the English ones; German is in Settings.
 | turn an action into a project | **Make it a project** on the action. |
 | give an action to a Claude session or agent | Set **Waiting for** to its name; it runs `gtdtool wait` or `gtdtool agent`. See *Agents*. |
 | connect Claude Code to gtd | Settings › Tokens, then `claude mcp add …`. See *Connecting Claude Code*. |
+| make an action out of a note, or attach a note to an action | **New action from this** on the note; **Attach a note…** on the action. |
 | give an action to someone | **Delegate…** on the action. See *Delegating*. |
 | know what "talk to Megan" was about | Open it: **From the project** shows the project's text and notes. |
 | prepare a meeting | Tag the appointment, then **People › the person**. See *Calendar* and *People*. |
@@ -160,6 +161,11 @@ Open any action to see and change everything about it.
 - The buttons move it: Waiting, Someday, Done, Drop, Trash; **New note from this**.
 - **From the project** shows the project's own text and up to eight of its notes.
 - **Write** (or **Edit**) opens the action's own text. It is Markdown, like a note.
+- **Attach a note…** finds a note by its title and attaches it: a link at the end
+  of the action's text, listed under "Attached notes and links". When you give the
+  action to someone, the text of its attached notes goes along, because they cannot
+  open your notes; a note marked No sharing or confidential stays behind, and their
+  copy says that one did. Projects have the same button.
 - **Details** on the right holds every field. Changes are stored as you make them.
 - **Thread**: lines you add over time. With an AI model, **✦ Ask AI** beside Add (or
   a line that begins with `@ai`) puts your question to the model. It is given this
@@ -263,6 +269,9 @@ Enter again) sends it. At most six notes are used, one passage of each. Notes wh
 model are left out, and so is a note with the same text as one already used; the
 answer says how many of each. It needs the similarity index.
 
+- **New action from this** on a note makes a next action with the note attached, in
+  the note's project or area. Give it a title that says what to do, then place or
+  delegate it like any action.
 - **Create one**: **New note**, the `n` key, from a project's plan (filed there), or
   **Reference** in Clarify.
 - **The editor**: text on the left, preview on the right (a Preview button on a

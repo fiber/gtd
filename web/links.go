@@ -390,7 +390,9 @@ func (s *Server) outboxFor(w http.ResponseWriter, r *http.Request, a actor) erro
 				continue // restricted since it was queued: it waits here
 			}
 			o := outItem{ID: it.ID, Text: captureText(it), Attachments: it.Attachments, Hand: e.Hand}
-			if e.Hand {
+			if st, err := v.State(it.Space); e.Hand && err == nil {
+				o.Text = handTextWith(st, it)
+			} else if e.Hand {
 				o.Text = handText(it)
 			}
 			out = append(out, o)

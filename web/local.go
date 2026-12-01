@@ -113,7 +113,7 @@ func (s *Server) giveTo(user string, it *core.Item, st *core.State, apply func(.
 		}
 	}
 	from := localMark + user
-	text := handText(it)
+	text := handTextWith(st, it)
 	if it.State == core.StPlanned {
 		var first []string
 		for _, b := range it.BlockedBy {

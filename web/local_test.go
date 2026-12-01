@@ -508,3 +508,36 @@ func TestAgentsPageListsAssistants(t *testing.T) {
 		t.Errorf("agents: %+v", out)
 	}
 }
+
+// TestAttachedNoteGoesAlong: a note attached to an action (a link in its
+// text) is listed on the action's page, and when the action is given to
+// someone its text goes along, since they cannot open the note. A note that
+// may not be shared stays behind.
+func TestAttachedNoteGoesAlong(t *testing.T) {
+	s := newSite(t)
+	robin, jo := s.login("robin"), s.login("jo")
+	note := robin.create("robin", map[string]any{"kind": "note", "title": "Shared notes: a proposal", "body": "One note, several readers.\n\nThree open decisions."})
+	robin.ok("PUT", "/api/v1/me/pin", map[string]string{"password": password, "pin": "4711"}, nil)
+	secret := robin.create("robin", map[string]any{"kind": "note", "title": "Salaries", "body": "Nobody's business.", "restrict": "private"})
+	a := robin.create("robin", map[string]any{"kind": "action", "title": "Review the proposal with Jo", "derived_from": []string{note},
+		"body": "[[" + note + "]]\n\n[[" + secret + "|the numbers]]\n"})
+	var iv ItemView
+	robin.ok("GET", "/api/v1/items/"+a, nil, &iv)
+	if len(iv.LinksTo) != 2 || iv.LinksTo[0].ID != note || len(iv.Sources) != 1 {
+		t.Errorf("the action's page: links %+v, sources %+v", iv.LinksTo, iv.Sources)
+	}
+	robin.ok("POST", "/api/v1/items/"+a+"/delegate", map[string]string{"to": "@jo"}, nil)
+	var in struct{ Captures []Brief }
+	jo.ok("GET", "/api/v1/inbox", nil, &in)
+	var cp ItemView
+	jo.ok("GET", "/api/v1/items/"+in.Captures[0].ID, nil, &cp)
+	text := cp.Original + "\n" + cp.Body
+	for _, want := range []string{"“Shared notes: a proposal” (attached below)", "**Attached note: Shared notes: a proposal**", "Three open decisions.", "(a note that is not shared)"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("jo's copy lacks %q:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "Nobody's business") || strings.Contains(text, "Salaries") || strings.Contains(text, "[["+note) {
+		t.Errorf("jo's copy holds what it should not:\n%s", text)
+	}
+}

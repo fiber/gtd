@@ -16,13 +16,14 @@ class Note extends View {
   static properties = {
     itemId: {}, item: { state: true }, comments: { state: true }, editing: { state: true },
     preview: { state: true }, picks: { state: true }, showOriginal: { state: true }, more: { state: true },
-    showPreview: { state: true }, saveState: { state: true }, saved: { state: true }, moving: { state: true }, proposals: { state: true }, asking: { state: true }, grow: { state: true }, wording: { state: true }, taking: { state: true }, aiWait: { state: true }, areaSettings: { state: true },
+    showPreview: { state: true }, saveState: { state: true }, saved: { state: true }, moving: { state: true }, proposals: { state: true }, asking: { state: true }, grow: { state: true }, wording: { state: true }, taking: { state: true }, aiWait: { state: true }, areaSettings: { state: true }, noteFind: { state: true },
   };
 
   willUpdate(changed) {
     if (changed.has('itemId') && changed.get('itemId') !== undefined) {
       this.taking = false;
       this.areaSettings = false;
+      this.noteFind = null;
       this.editing = false;
       this.grow = null;
       this.wording = null;
@@ -386,6 +387,33 @@ class Note extends View {
   // idea that grows out of another. From anything else it starts with the
   // text written there, files included: what was collected while doing an
   // action becomes reference material. The source keeps its text.
+  // A note is attached to an action or project by a link in its text: it
+  // then shows in the text and under "Links to", and when the action is
+  // given to someone, the note's text goes along.
+  findNote(q) {
+    clearTimeout(this._noteWait);
+    this._noteWait = setTimeout(async () => {
+      const found = q.trim().length < 2 ? [] : (await this.run(() => store.pick(q.trim())) || []);
+      const have = (this.item.links_to || []).map((x) => x.id);
+      if (this.noteFind) this.noteFind = { q: q.trim(), found: found.filter((x) => x.kind === 'note' && !have.includes(x.id)).slice(0, 12) };
+    }, 200);
+  }
+
+  async attachNote(n) {
+    const body = (this.item.body || '').trimEnd();
+    if (await this.set('body', (body ? body + '\n\n' : '') + `[[${n.id}]]\n`)) { this.noteFind = null; await this.reload(); }
+  }
+
+  // An action that comes out of a note: linked to it, in the same place.
+  async actionFrom() {
+    const it = this.item;
+    const res = await this.run(() => store.create(it.space, {
+      kind: 'action', state: 'next', title: it.title, derived_from: [it.id],
+      project: it.project || '', area: it.project ? '' : it.area || '', body: `[[${it.id}]]\n`,
+    }));
+    if (res) go('/i/' + res.ops[0].item);
+  }
+
   async fork() {
     const it = this.item;
     const carry = it.kind !== 'note' && !!(it.body || '').trim();
@@ -791,7 +819,16 @@ class Note extends View {
             title=${t('tasklines.hint', { model: store.me.ai.name })}>${this.asking ? t('tasklines.asking') : '✦ ' + t('tasklines.suggest')}</button>` : nothing}
           ${it.tasks ? html`<a class="button primary" href=${'process/' + it.id}>${t('note.process', { n: it.tasks })}</a>` : nothing}
           <label class="button">${icon.clip} ${t('note.attach')}<input type="file" multiple hidden @change=${(e) => this.attach(e)}></label>
-        </div>`;
+          ${it.kind === 'action' || it.kind === 'project' ? html`<button class=${this.noteFind ? 'on' : ''}
+            @click=${async () => { this.noteFind = this.noteFind ? null : { found: [] }; await this.updateComplete; this.querySelector('.note-find input')?.focus(); }}>${t('note.attach_note')}</button>` : nothing}
+        </div>
+        ${this.noteFind ? html`<div class="note-find notice">
+          <input type="search" placeholder=${t('note.attach_note_find')} @input=${(e) => this.findNote(e.target.value)}
+            @keydown=${(e) => { if (e.key === 'Escape') { e.stopPropagation(); this.noteFind = null; } }}>
+          <div class="chips">${(this.noteFind.found || []).map((n) => html`
+            <button type="button" class="chip pick" @click=${() => this.attachNote(n)}>${n.title}</button>`)}
+            ${this.noteFind.q && !(this.noteFind.found || []).length ? html`<span class="empty">${t('picker.empty')}</span>` : nothing}</div>
+        </div>` : nothing}`;
     }
     const split = this.wide;
     const showArea = split || !this.showPreview;
@@ -926,6 +963,7 @@ class Note extends View {
             ${it.transitions.map((s) => html`
               <button @click=${() => this.move(s)}>${this.moveLabel(s)}</button>`)}
             ${editable && it.state !== 'trashed' ? html`<button @click=${() => this.fork()}>${t('note.fork')}</button>` : nothing}
+            ${it.kind === 'note' && it.state !== 'trashed' ? html`<button title=${t('note.new_action_hint')} @click=${() => this.actionFrom()}>${t('note.new_action')}</button>` : nothing}
             ${it.kind === 'area' && it.state !== 'trashed' ? html`<button class=${this.areaSettings ? 'on' : ''} title=${t('area.settings_hint')}
               aria-expanded=${this.areaSettings ? 'true' : 'false'} @click=${() => { this.areaSettings = !this.areaSettings; }}>${t('nav.settings')}</button>` : nothing}
             ${(it.hand_to || []).map((name) => html`<button @click=${() => this.handOver(name)}>${t('item.hand_over', { name })}</button>`)}

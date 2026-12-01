@@ -6,12 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/fiber/gtd/core"
 	"github.com/fiber/gtd/store"
+	"github.com/fiber/gtd/web/structure"
 )
 
 // Hand-over to a linked server (core/link.go). An action is given to the
@@ -71,6 +73,33 @@ func handText(it *core.Item) string {
 		return it.Title + "\n\n" + body
 	}
 	return it.Title
+}
+
+// handTextWith is handText with the notes the action's text links to: the
+// other has no way to open a note of this user's, so what is attached goes
+// along as text, below the action's own. A note that may not be shared
+// (the gate) or is confidential stays behind, and the text says that one did.
+func handTextWith(st *core.State, it *core.Item) string {
+	text := handText(it)
+	const most = 30000 // characters of one note
+	for _, id := range structure.LinksTo(it.Body) {
+		n := st.Item(id)
+		if n == nil || n.Kind != core.KindNote || n.State == core.StTrashed {
+			continue
+		}
+		link := regexp.MustCompile(`\[\[` + regexp.QuoteMeta(id) + `(\|[^\]]*)?\]\]`)
+		if n.Confidential || gate(st, n, core.ExitShare) != nil {
+			text = link.ReplaceAllLiteralString(text, "(a note that is not shared)")
+			continue
+		}
+		body := strings.TrimSpace(n.Body)
+		if r := []rune(body); len(r) > most {
+			body = string(r[:most]) + "…"
+		}
+		text = link.ReplaceAllLiteralString(text, "“"+n.Title+"” (attached below)")
+		text += "\n\n---\n\n**Attached note: " + n.Title + "**\n\n" + body
+	}
+	return text
 }
 
 func (s *Server) handed(user string) map[string]string {
