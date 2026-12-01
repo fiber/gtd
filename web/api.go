@@ -67,6 +67,9 @@ type Server struct {
 	linkMu sync.Mutex
 	// quiet holds IDs of ops that onOps does not pass on to a linked server.
 	quiet sync.Map
+	// refused: sign-in names lately refused, by when, so that the log says
+	// each once in a while and not with every request.
+	refused sync.Map
 	// TextRelay is how long after the last change to the text of a
 	// handed-over action its other copy is told what it reads now (two
 	// minutes if zero): the editor stores while one types.
@@ -250,7 +253,7 @@ func (s *Server) any(h handler) http.HandlerFunc {
 				if pu := s.st.User(name); named && (pu == nil || pu.Disabled) {
 					// Signed in to the site, but nobody here: no access, and
 					// no other way in from there.
-					fail(w, errNoAccess)
+					s.noAccess(w, r, name)
 					return
 				}
 				if named && (!valid || user != name) {
@@ -1001,8 +1004,29 @@ func (s *Server) proxyUser(r *http.Request) (user string, named bool) {
 	return name, true
 }
 
-// errNoAccess: the site has signed someone in whom gtd has no account for.
-var errNoAccess = &keyError{http.StatusForbidden, "login.no_access", ""}
+// noAccess refuses a request of someone the site has signed in and gtd has
+// no account for. The answer names who the web server said it is, and the
+// log says so once in a while with what that name was translated to: that
+// is what whoever set this up needs to see.
+func (s *Server) noAccess(w http.ResponseWriter, r *http.Request, user string) {
+	name := strings.TrimSpace(r.Header.Get(s.ProxyAuth.Header))
+	if len(name) > 128 {
+		name = name[:128]
+	}
+	now := s.st.Now()
+	if last, _ := s.refused.Load(name); last == nil || now.Sub(last.(time.Time)) > 10*time.Minute {
+		s.refused.Store(name, now)
+		why := "no gtd user has that ID (auth.users is empty, so the name must be a gtd user ID)"
+		switch {
+		case len(s.ProxyAuth.Users) > 0 && user == "":
+			why = "it is not listed in auth.users"
+		case len(s.ProxyAuth.Users) > 0:
+			why = fmt.Sprintf("auth.users maps it to %q, and there is no such gtd user, or it is deactivated", user)
+		}
+		fmt.Fprintf(errLog, "gtd: sign-in by header %s: the web server names %q: %s\n", s.ProxyAuth.Header, name, why)
+	}
+	fail(w, &keyError{http.StatusForbidden, "login.no_access", name})
+}
 
 // Look is a server's own colours: the title bar, the writing on it, and the
 // logo's sign and ground. An empty one means the usual colour.

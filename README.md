@@ -105,7 +105,10 @@ auth:
 - **`users`** translates the site's names into gtd's. If it has entries, only the
   names listed there are signed in. Left out, a sign-in name must be a gtd user id.
 - **Whoever the site names and gtd has no account for has no access:** the page
-  says so, and there is no password form behind it either.
+  says so, and there is no password form behind it either. The page shows the name
+  the web server sent, and gtd's log says once in a while which name was refused
+  and why (not listed in `users`, or listed for a user that does not exist): look
+  there first when a sign-in that should work is refused.
 - **`trusted`** lists the addresses or networks the web server connects from. The
   header counts only for requests from there; from anywhere else it is ignored and
   gtd's own sign-in applies. Left out, only this machine is trusted, and gtd must

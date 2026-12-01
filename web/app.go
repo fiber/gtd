@@ -447,10 +447,10 @@ func (s *Server) setCookie(w http.ResponseWriter, r *http.Request, value string,
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
-	if _, named := s.proxyUser(r); named {
+	if user, named := s.proxyUser(r); named {
 		// The site signs its users in: whoever it names and gtd knows is in
 		// already, and whoever gtd does not know gets no second way.
-		fail(w, errNoAccess)
+		s.noAccess(w, r, user)
 		return
 	}
 	var in struct {

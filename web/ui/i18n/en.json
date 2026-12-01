@@ -648,6 +648,7 @@
  "login.failed": "User or password is wrong.",
  "login.locked": "Too many failed attempts. Try again in a minute.",
  "login.no_access": "You are signed in to this site, but you have no account in gtd. Ask whoever runs this server.",
+ "login.no_access_name": "The site says you are “{name}”. gtd has no account for that name.",
  "login.password": "Password",
  "login.submit": "Sign in",
  "login.user": "User",

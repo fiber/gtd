@@ -648,6 +648,7 @@
  "login.failed": "Benutzer oder Passwort ist falsch.",
  "login.locked": "Zu viele Fehlversuche. Bitte in einer Minute erneut versuchen.",
  "login.no_access": "Du bist auf dieser Site angemeldet, hast aber kein Konto in gtd. Frag, wer diesen Server betreibt.",
+ "login.no_access_name": "Die Site meldet dich als „{name}“. gtd hat für diesen Namen kein Konto.",
  "login.password": "Passwort",
  "login.submit": "Anmelden",
  "login.user": "Benutzer",
