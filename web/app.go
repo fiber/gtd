@@ -987,9 +987,14 @@ func (s *Server) pick(w http.ResponseWriter, r *http.Request, a actor) error {
 
 // ---- lists ----
 
+// notice is what "From others" says about one item: the latest of the
+// lines about it, how many there are, and their numbers, to dismiss them
+// together.
 type notice struct {
 	core.Notification
-	Title string `json:"title"`
+	Title string   `json:"title"`
+	N     int      `json:"n"`
+	Seqs  []uint64 `json:"seqs"`
 }
 
 func (s *Server) inbox(w http.ResponseWriter, r *http.Request, a actor) error {
@@ -1014,7 +1019,13 @@ func (s *Server) inbox(w http.ResponseWriter, r *http.Request, a actor) error {
 		if n.Dismissed {
 			continue
 		}
-		nt := notice{Notification: n}
+		// One line per item: a later notice about the same item replaces
+		// the earlier one where that stood, and counts.
+		if at := slices.IndexFunc(notes, func(x notice) bool { return n.Item != "" && x.Item == n.Item }); at >= 0 {
+			notes[at].Notification, notes[at].N, notes[at].Seqs = n, notes[at].N+1, append(notes[at].Seqs, n.Seq)
+			continue
+		}
+		nt := notice{Notification: n, N: 1, Seqs: []uint64{n.Seq}}
 		if it, err := v.Find(n.Item); err == nil {
 			nt.Title = it.Title
 		}

@@ -503,6 +503,7 @@
  "inbox.clarify": "Klären",
  "inbox.from_others": "Von anderen",
  "inbox.nothing_from_others": "Nichts von anderen.",
+ "inbox.notices": "{n} Hinweise dazu",
  "inbox.process": "Eingang durcharbeiten ({n})",
  "inbox.proposed_hint": "Vorschläge warten im Klären",
  "inbox.suggest_all": "Für alle vorschlagen ({n})",

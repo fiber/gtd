@@ -915,6 +915,7 @@ svg.map text.off { opacity: .15; }
 .search-filters button.chip.pick:not(.on) { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); }
 .search-filters select { width: auto; min-height: 30px; }
 .hit .row-main { min-width: 0; }
+.chip.count { background: var(--text); color: var(--bg, #fff); font-weight: 750; min-width: 1.6em; text-align: center; }
 .no-access { max-width: 520px; margin: 15vh auto; padding: 0 16px; }
 .comment.by-ai { border-left: 3px solid var(--accent); }
 .ai-wait { color: var(--muted); margin: 6px 4px; }

@@ -209,7 +209,7 @@ func TestHandOver(t *testing.T) {
 	if iv := item(w, copyID); iv.State != core.StDropped {
 		t.Errorf("the copy after the hand-back: %s", iv.State)
 	}
-	if got := notes(h); !slices.Equal(got, []string{"link_comment:work", "link_comment:work", "link_done:work", "link_reopened:work", "handed_back:work"}) {
+	if got := notes(h); !slices.Equal(got, []string{"handed_back:work"}) {
 		t.Errorf("From others on home: %v", got)
 	}
 	if code, _ := w.do("POST", "/api/v1/items/"+copyID+"/handback", map[string]string{"why": "again"}, nil); code != 409 {

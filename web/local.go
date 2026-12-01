@@ -129,6 +129,9 @@ func (s *Server) giveTo(user string, it *core.Item, st *core.State, apply func(.
 		core.Source{Via: core.ViaHandover, Ref: from + ":" + it.ID}, slices.Clone(it.Attachments)); err != nil {
 		return err
 	}
+	if err := s.setReturned(user, it.ID, false); err != nil {
+		return err
+	}
 	s.linkMu.Lock()
 	defer s.linkMu.Unlock()
 	m := s.handed(user)

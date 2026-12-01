@@ -389,3 +389,49 @@ func TestGivePlannedStep(t *testing.T) {
 		t.Errorf("jo was told something: %+v", thread)
 	}
 }
+
+// TestHandedBackIsMine: when the person an action was given to hands it
+// back, it is its owner's next action again and no longer says it was given
+// away. The two lines about it under "From others" are one entry that counts.
+func TestHandedBackIsMine(t *testing.T) {
+	s := newSite(t)
+	robin, jo := s.login("robin"), s.login("jo")
+	a := robin.create("robin", map[string]any{"kind": "action", "title": "Look up the ticket"})
+	robin.ok("POST", "/api/v1/items/"+a+"/delegate", map[string]string{"to": "@jo"}, nil)
+	var in struct{ Captures []Brief }
+	jo.ok("GET", "/api/v1/inbox", nil, &in)
+	cp := in.Captures[0].ID
+	jo.ok("POST", "/api/v1/ops", map[string]any{"space": "jo", "ops": []map[string]any{{"type": "comment", "item": cp, "payload": map[string]any{"body": "No access to that system."}}}}, nil)
+	jo.ok("POST", "/api/v1/items/"+cp+"/handback", map[string]string{"why": "Someone with access has to do it."}, nil)
+	var iv ItemView
+	robin.ok("GET", "/api/v1/items/"+a, nil, &iv)
+	if iv.State != core.StNext || iv.WaitingOn != "" || iv.HandedTo != "" || len(iv.Transitions) < 3 {
+		t.Errorf("after the hand-back: %s waiting_on=%q handed_to=%q moves %v", iv.State, iv.WaitingOn, iv.HandedTo, iv.Transitions)
+	}
+	var rin struct {
+		Notifications []struct {
+			Type string
+			N    int
+			Seqs []uint64
+		}
+	}
+	robin.ok("GET", "/api/v1/inbox", nil, &rin)
+	if len(rin.Notifications) != 1 || rin.Notifications[0].Type != core.NoteHandedBack || rin.Notifications[0].N != 2 || len(rin.Notifications[0].Seqs) != 2 {
+		t.Errorf("From others: %+v", rin.Notifications)
+	}
+	// Changing it now tells jo nothing, and it can be given to someone else.
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "patch", "item": a, "base_rev": iv.Rev,
+		"changes": []map[string]any{{"field": "title", "old": "Look up the ticket", "new": "Look up the ticket in the old system"}}}}}, nil)
+	var thread []struct{ Body string }
+	jo.ok("GET", "/api/v1/items/"+cp+"/comments", nil, &thread)
+	for _, c := range thread {
+		if strings.Contains(c.Body, "taken back") {
+			t.Errorf("jo was told it was taken back: %+v", thread)
+		}
+	}
+	robin.ok("POST", "/api/v1/items/"+a+"/delegate", map[string]string{"to": "dana"}, nil)
+	iv = ItemView{}
+	if robin.ok("GET", "/api/v1/items/"+a, nil, &iv); iv.HandedTo != "@dana" || iv.State != core.StWaiting {
+		t.Errorf("given to someone else: %s handed_to=%q", iv.State, iv.HandedTo)
+	}
+}

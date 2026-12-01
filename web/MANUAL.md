@@ -386,10 +386,19 @@ two things:
 
 What you write in the thread reaches them as before.
 
-What comes back from them (a comment, done, dropped, open again) appears under
+If they **hand it back**, it is yours again at once: a next action, no longer
+waiting for them, with their reason in the thread. (An agent's runner hands back to
+ask a question; that action goes on waiting for your answer.)
+
+What you give away is a copy of the action's text at that moment. What either of
+you changes in the text afterwards stays on their own side; only the thread
+travels. Say in the thread what you changed, or paste it there.
+
+What comes back from them (a comment, done, dropped, handed back, open again) appears under
 **From others** in your inbox and as a line at the top of the action's page;
-**Dismiss** in either place removes it from both; on the page it also takes you
-back to the list you came from. Dismissing only clears the
+Several lines about the same action are one entry, with their number and the latest
+of them. **Dismiss** in either place removes them all from both; on the page it
+also takes you back to the list you came from. Dismissing only clears the
 notice: the action and the thread are untouched.
 
 Something given to you says so at the top of its page, with **Hand back** and a

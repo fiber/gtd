@@ -85,16 +85,39 @@ func (s *Server) handed(user string) map[string]string {
 // record no longer counts.
 func (s *Server) handedNow(user string, it *core.Item) string {
 	to := s.handed(user)[it.ID]
-	if to != "" && (it.State == core.StNext || it.State == core.StSomeday) {
+	if to != "" && (it.State == core.StNext || it.State == core.StSomeday || s.returnedBy(user)[it.ID]) {
 		return ""
 	}
 	return to
+}
+
+// returnedBy are the user's handed-over items that the other handed back.
+func (s *Server) returnedBy(user string) map[string]bool {
+	m := map[string]bool{}
+	s.st.GetUserState(user, "returned", &m)
+	return m
+}
+
+func (s *Server) setReturned(user, id string, on bool) error {
+	s.linkMu.Lock()
+	defer s.linkMu.Unlock()
+	m := s.returnedBy(user)
+	if m[id] == on {
+		return nil
+	}
+	if delete(m, id); on {
+		m[id] = true
+	}
+	return s.st.PutUserState(user, "returned", m)
 }
 
 // takenBack ends a hand-over the owner has gone back on: the record goes,
 // and the other copy is told once, in its thread. That copy stays its
 // owner's to do with as they like.
 func (s *Server) takenBack(user string, it *core.Item, opID, text string) {
+	if s.returnedBy(user)[it.ID] {
+		return // the other handed it back: there is nobody to tell
+	}
 	s.linkMu.Lock()
 	m := s.handed(user)
 	to := m[it.ID]
@@ -336,6 +359,9 @@ func (s *Server) handOver(w http.ResponseWriter, r *http.Request, a actor) error
 
 // recordHandover notes that the user handed an item to a link and queues it.
 func (s *Server) recordHandover(user, link, item string) error {
+	if err := s.setReturned(user, item, false); err != nil {
+		return err
+	}
 	s.linkMu.Lock()
 	m := s.handed(user)
 	m[item] = link
@@ -485,7 +511,41 @@ func (s *Server) applyNote(v *store.View, user, link string, n linkNote) (handle
 	case err != nil:
 		return false, err
 	}
+	if n.Kind == noteOutcome && n.Outcome == core.OutcomeHandedBack && n.To == noteToOrigin &&
+		!slices.ContainsFunc(s.userLinks(user), func(l Link) bool { return l.Name == link && l.Agent }) {
+		// A person handed it back: it is the user's own again. (An agent's
+		// runner hands back to ask; its action goes on waiting for the answer.)
+		if err := s.returned(v, user, it.ID); err != nil {
+			return true, err
+		}
+	}
 	return true, nil
+}
+
+// returned makes an action its owner's own again after the person it was
+// given to handed it back: the hand-over is forgotten, and the action no
+// longer waits for them. Nobody is told: the other knows, they did it.
+func (s *Server) returned(v *store.View, user, id string) error {
+	it, err := v.Find(id)
+	if err != nil {
+		return err
+	}
+	if s.handed(user)[id] == "" {
+		return nil
+	}
+	// The record stays, so that a late line from the other still finds the
+	// thread; marked as returned, it no longer counts as given away.
+	if err := s.setReturned(user, id, true); err != nil || it.State != core.StWaiting {
+		return err
+	}
+	op := core.Op{Via: core.ViaLink, Type: core.OpTransition, Item: id, BaseRev: it.Rev,
+		Changes: []core.FieldChange{{Field: "state", Old: mustJSON(core.StWaiting), New: mustJSON(core.StNext)}}}
+	if it.WaitingOn != "" { // nobody to wait for: the action is next again
+		op = core.Op{Via: core.ViaLink, Type: core.OpPatch, Item: id, BaseRev: it.Rev,
+			Changes: []core.FieldChange{{Field: "waiting_on", Old: mustJSON(it.WaitingOn)}}}
+	}
+	_, err = v.Apply(it.Space, op)
+	return err
 }
 
 // linkNotes answers a linked server (actor.link): the notes that wait for

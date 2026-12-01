@@ -955,9 +955,10 @@ class Note extends View {
             <button type="submit">${t('item.handback')}</button>
           </form>` : nothing}
         ${it.from_link && !it.hand_back ? html`<p class="notice">${t('item.delegated_to_you', { name: who(it.from_link) })}</p>` : nothing}
-        ${(it.notices || []).map((n) => html`<p class="notice from-others">
-          <span><b>${t('notification.' + n.type)}</b>${n.from ? ' · ' + who(n.from) : ''} · ${fmtTime(n.ts)}</span>
-          <button @click=${async () => { await this.run(() => store.dismiss(n.seq)); if ((it.notices || []).length > 1) this.reload(); else back('/inbox'); }}>${t('action.dismiss')}</button></p>`)}
+        ${(it.notices || []).slice(-1).map((n) => html`<p class="notice from-others">
+          <span><b>${t('notification.' + n.type)}</b>${n.from ? ' · ' + who(n.from) : ''} · ${fmtTime(n.ts)}${
+            it.notices.length > 1 ? ' · ' + t('inbox.notices', { n: it.notices.length }) : ''}</span>
+          <button @click=${async () => { await this.run(async () => { for (const x of it.notices) await store.dismiss(x.seq); }); back('/inbox'); }}>${t('action.dismiss')}</button></p>`)}
         ${it.handed_to && !this.taking ? html`<p class="notice from-others">
           <span>${t('item.delegated_by_you', { name: who(it.handed_to) })} ${t('item.handover_thread')}</span>
           <button @click=${async () => { this.taking = true; await this.updateComplete; this.querySelector('form.takeback input')?.focus(); }}>${t('item.take_back')}…</button></p>` : nothing}
