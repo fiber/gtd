@@ -86,9 +86,11 @@ type Brief struct {
 	Excerpt     string       `json:"excerpt,omitempty"`    // notes: the start of the body as plain text
 	SpaceName   string       `json:"space_name,omitempty"` // in lists that span spaces
 	Score       float32      `json:"score,omitempty"`      // in a list by similarity
-	Notes       int          `json:"notes,omitempty"`      // projects in the ideas list: notes filed in them
-	Created     time.Time    `json:"created"`
-	Updated     time.Time    `json:"updated"`
+	// This: in a list of what is similar to one note, the note itself.
+	This    bool      `json:"this,omitempty"`
+	Notes   int       `json:"notes,omitempty"` // projects in the ideas list: notes filed in them
+	Created time.Time `json:"created"`
+	Updated time.Time `json:"updated"`
 }
 
 func title(st *core.State, id string) string {

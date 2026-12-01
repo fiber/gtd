@@ -101,6 +101,11 @@ func TestSimilarityOverHTTP(t *testing.T) {
 		Similar struct{ ID, Title, State string }
 	}
 	robin.ok("GET", "/api/v1/notes?similar="+loose, nil, &nl)
+	// The note itself comes first, marked as such; the others follow.
+	if len(nl.Notes) == 0 || nl.Notes[0].ID != loose || !nl.Notes[0].This || nl.Notes[0].Score != 0 {
+		t.Fatalf("the note itself is not first in its similar list: %+v", nl.Notes)
+	}
+	nl.Notes = nl.Notes[1:]
 	var simTitles []string
 	for _, n := range nl.Notes {
 		simTitles = append(simTitles, n.Title)

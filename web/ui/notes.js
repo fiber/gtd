@@ -129,7 +129,7 @@ class Notes extends View {
       ${d.meaning && d.meaning.state !== 'ok' ? html`<p class="notice">${t('notes.meaning_off')} · ${t('ai.state.' + d.meaning.state)}</p>` : nothing}
       ${d.notes.map((n, i) => html`
         ${d.meaning && n.score && !d.notes[i - 1]?.score ? html`<p class="notes-divider">${t('notes.by_meaning')}</p>` : nothing}
-        <a class="note-card" href=${'i/' + n.id}>
+        <a class="note-card ${n.this ? 'this-note' : ''}" href=${'i/' + n.id}>
           <span class="title">${shown(n)}</span>
           ${n.excerpt ? html`<span class="excerpt">${n.excerpt}</span>` : nothing}
           <span class="meta">
@@ -140,13 +140,14 @@ class Notes extends View {
             ${n.area_title ? html`<span class="chip context">${n.area_title}</span>` : nothing}
             ${store.me.spaces.length > 1 ? html`<span class="chip">${n.space_name}</span>` : nothing}
             ${n.attachments ? html`<span class="chip">${t('item.files', { n: n.attachments })}</span>` : nothing}
+            ${n.this ? html`<span class="chip owner">${t('notes.similar_this')}</span>` : nothing}
             ${n.score ? html`<span class="chip link">${Math.round(n.score * 100)}%</span>` : nothing}
             ${ages(n)}
-            <button class="similar" title=${t('notes.similar')} @click=${(e) => { e.preventDefault(); this.set('similar', n.id); window.scrollTo(0, 0); }}>≈ ${t('notes.similar')}</button>
+            ${n.this ? nothing : html`<button class="similar" title=${t('notes.similar')} @click=${(e) => { e.preventDefault(); this.set('similar', n.id); window.scrollTo(0, 0); }}>≈ ${t('notes.similar')}</button>`}
           </span>
         </a>`)}
       ${d.notes.length < d.total ? html`<p class="more-notes"><button name="more-notes" @click=${() => this.more()}>${t('notes.more', { n: d.total - d.notes.length })}</button></p>` : nothing}
-      ${d.notes.length ? nothing : html`<p class="empty">${t(d.similar ? 'notes.similar_none' : 'notes.empty')}</p>`}`;
+      ${d.notes.filter((n) => !n.this).length ? nothing : html`<p class="empty">${t(d.similar ? 'notes.similar_none' : 'notes.empty')}</p>`}`;
   }
 
   ideasTab() {

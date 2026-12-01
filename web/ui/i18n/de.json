@@ -753,6 +753,7 @@
  "notes.similar": "Ähnliche",
  "notes.similar_clear": "Zurück zu allen Notizen",
  "notes.similar_none": "Keine ähnlichen Notizen.",
+ "notes.similar_this": "diese Notiz",
  "notes.similar_to": "Notizen ähnlich zu „{title}“",
  "notes.sweep": "{n} Unsortierte durchgehen",
  "notes.tab.ideas": "Ideen",

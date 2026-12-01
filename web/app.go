@@ -1531,6 +1531,12 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request, a actor) error {
 		}
 		sim := s.Embed.SimilarTo(v, it, 12, func(x *core.Item) bool { return x.Kind == core.KindNote })
 		similar := []Brief{}
+		// The note itself comes first: what the others are compared with.
+		if st, err := v.State(it.Space); err == nil {
+			b := brief(st, it, today, nil)
+			b.Excerpt, b.SpaceName, b.This = excerpt(openBody(st, it), 180), st.Space.Name, true
+			similar = append(similar, b)
+		}
 		for _, h := range sim.Hits {
 			if h.Score < s.Embed.SuggestThreshold {
 				break // best first: the rest is not similar
