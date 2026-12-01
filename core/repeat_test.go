@@ -8,14 +8,14 @@ import (
 
 func TestParseRepeat(t *testing.T) {
 	for in, want := range map[string]string{
-		"": "", "1d": "1d", " 2D ": "2d", "3w": "3w", "365d": "365d",
+		"": "", "1d": "1d", " 2D ": "2d", "3w": "3w", "365d": "365d", "1m": "1m", " 3M": "3m", "24m": "24m",
 		"fri,mon,wed": "mon,wed,fri", "Mon, Mon ,sun": "mon,sun", "sat": "sat",
 	} {
 		if got, err := ParseRepeat(in); err != nil || got != want {
 			t.Errorf("ParseRepeat(%q) = %q, %v; want %q", in, got, err, want)
 		}
 	}
-	for _, bad := range []string{"0d", "-1d", "d", "2m", "366d", "daily", "mon,xyz", "1.5w", ","} {
+	for _, bad := range []string{"0d", "-1d", "d", "0m", "25m", "m", "366d", "daily", "mon,xyz", "1.5w", ","} {
 		if _, err := ParseRepeat(bad); !errors.Is(err, ErrInvalid) {
 			t.Errorf("ParseRepeat(%q) accepted: %v", bad, err)
 		}
@@ -35,6 +35,13 @@ func TestNextRepeat(t *testing.T) {
 		{"thu", "2026-11-19", "2026-11-26"},         // done on its own day: next week
 		{"sun", "2026-11-19", "2026-11-22"},
 		{"1d", "2028-02-28", "2028-02-29"}, // leap year
+		{"1m", "2026-11-19", "2026-12-19"},
+		{"2m", "2026-11-19", "2027-01-19"}, // across the year
+		{"3m", "2026-11-30", "2027-02-28"}, // no 30th of February: the month's last day
+		{"1m", "2027-01-31", "2027-02-28"},
+		{"1m", "2028-01-31", "2028-02-29"}, // leap year
+		{"1m", "2027-02-28", "2027-03-28"}, // counted from the day it was done
+		{"12m", "2026-12-01", "2027-12-01"},
 	} {
 		if got := NextRepeat(c.repeat, c.done); got != c.want {
 			t.Errorf("NextRepeat(%q, %s) = %s, want %s", c.repeat, c.done, got, c.want)

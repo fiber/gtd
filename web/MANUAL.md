@@ -197,6 +197,9 @@ Four buttons under the action's text:
 Set **Repeat** in the details.
 
 - **Every day / 2 days / week / …** counts from the day you did it.
+- **Every month / 2 months / 3 months (quarterly) / 6 months / year** comes back on
+  the same day of the month, counted from the day you did it; in a month without
+  that day (the 31st), on its last day.
 - **On weekdays…** lets you tick days.
 
 Marking it done makes the next one, hidden until its day. There is only ever one

@@ -778,7 +778,7 @@ class Note extends View {
       const byDays = onDays.length > 0 || this.repeatDays;
       const dayName = (i) => new Intl.DateTimeFormat(store.me.lang, { weekday: 'short' }).format(new Date(2024, 0, i + 1));
       when.push(html`<div class="field"><label>${t('field.repeat')}</label>
-        ${select(['1d', '2d', '3d', '1w', '2w', '4w'].map((v) => ({ id: v, title: t('repeat.' + v) })).concat([{ id: 'days', title: t('repeat.days') }]),
+        ${select(['1d', '2d', '3d', '1w', '2w', '4w', '1m', '2m', '3m', '6m', '12m'].map((v) => ({ id: v, title: t('repeat.' + v) })).concat([{ id: 'days', title: t('repeat.days') }]),
           byDays ? 'days' : it.repeat || '',
           (v) => { this.repeatDays = v === 'days'; if (v !== 'days') this.set('repeat', v); else this.requestUpdate(); }, t('repeat.none'))}
         ${byDays ? chips(weekdays.map((d, i) => ({ value: d, text: dayName(i) })), onDays,

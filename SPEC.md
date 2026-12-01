@@ -56,7 +56,7 @@ target: 2027-01-15
 due: ""
 energy: ""                          # low|med|high
 time: ""                            # 5m|15m|30m|1h|2h+
-repeat: ""                          # actions: 2d | 1w | mon,wed,fri (§6.6)
+repeat: ""                          # actions: 2d | 1w | 3m | mon,wed,fri (§6.6)
 template: ""                        # template key from the space (§7)
 fields: {}                          # template field values, string-encoded
 attachments: [{sha256, name, mime, size}]
@@ -489,7 +489,8 @@ Child project target later than its parent's target. Action target earlier than 
 blocker's target. Target passed while not done → slipping.
 
 ### 6.6 Repeating actions
-An action's `repeat` is `<n>d`, `<n>w` (that long after the day it was done) or a list
+An action's `repeat` is `<n>d`, `<n>w`, `<n>m` (that long after the day it was done;
+months land on the same day of the month, or its last) or a list
 of weekdays such as `mon,wed,fri` (the next of those days after it was done). When a
 repeating action is completed, a system op in the same batch creates its successor: a
 copy (title, body, project, area, context, owner, energy, time, template fields,

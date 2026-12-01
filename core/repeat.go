@@ -12,6 +12,8 @@ import (
 // was done:
 //
 //	"3d", "2w"      three days, or two weeks, after the day it was done
+//	"1m", "3m"      one month, or three, after the day it was done: the same
+//	                day of that month, or its last day if it has no such day
 //	"mon,wed,fri"   on the next of these weekdays after the day it was done
 //
 // When a repeating action is completed, the rule creates its successor as a
@@ -28,8 +30,12 @@ func ParseRepeat(s string) (string, error) {
 	if s == "" {
 		return "", nil
 	}
-	if unit := s[len(s)-1]; unit == 'd' || unit == 'w' {
-		if n, err := strconv.Atoi(s[:len(s)-1]); err == nil && n >= 1 && n <= 365 {
+	if unit := s[len(s)-1]; unit == 'd' || unit == 'w' || unit == 'm' {
+		most := 365
+		if unit == 'm' {
+			most = 24
+		}
+		if n, err := strconv.Atoi(s[:len(s)-1]); err == nil && n >= 1 && n <= most {
 			return strconv.Itoa(n) + string(unit), nil
 		}
 	}
@@ -37,7 +43,7 @@ func ParseRepeat(s string) (string, error) {
 	for _, part := range strings.Split(s, ",") {
 		i := slices.Index(weekdayNames, strings.TrimSpace(part))
 		if i < 0 {
-			return "", fmt.Errorf("%w: repeat %q (want e.g. 2d, 1w or mon,wed,fri)", ErrInvalid, s)
+			return "", fmt.Errorf("%w: repeat %q (want e.g. 2d, 1w, 3m or mon,wed,fri)", ErrInvalid, s)
 		}
 		if !slices.Contains(days, i) {
 			days = append(days, i)
@@ -58,9 +64,17 @@ func NextRepeat(repeat, done string) string {
 	if err != nil {
 		return done
 	}
-	if unit := repeat[len(repeat)-1]; unit == 'd' || unit == 'w' {
+	if unit := repeat[len(repeat)-1]; unit == 'd' || unit == 'w' || unit == 'm' {
 		if n, err := strconv.Atoi(repeat[:len(repeat)-1]); err == nil {
-			if unit == 'w' {
+			switch unit {
+			case 'm':
+				// The same day n months on. A month without that day (the
+				// 31st, the 30th of February) gives its last day, not a day
+				// of the month after.
+				first := time.Date(t.Year(), t.Month()+time.Month(n), 1, 0, 0, 0, 0, time.UTC)
+				last := first.AddDate(0, 1, -1).Day()
+				return first.AddDate(0, 0, min(t.Day(), last)-1).Format(time.DateOnly)
+			case 'w':
 				n *= 7
 			}
 			return t.AddDate(0, 0, n).Format(time.DateOnly)
