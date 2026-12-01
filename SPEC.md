@@ -490,7 +490,9 @@ blocker's target. Target passed while not done → slipping.
 
 ### 6.6 Repeating actions
 An action's `repeat` is `<n>d`, `<n>w`, `<n>m` (that long after the day it was done;
-months land on the same day of the month, or its last) or a list
+months land on the same day of the month, or its last), `monthly:<day>` (the next
+calendar day of that number, whenever it was done; the successor's due and target
+keep their day of the month) or a list
 of weekdays such as `mon,wed,fri` (the next of those days after it was done). When a
 repeating action is completed, a system op in the same batch creates its successor: a
 copy (title, body, project, area, context, owner, energy, time, template fields,

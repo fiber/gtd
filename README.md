@@ -1106,7 +1106,8 @@ server:
 The accent's lighter and darker shades are mixed from the one colour, for the light
 and the dark theme, and writing on it turns dark or light as reads better. The icon
 in the browser's tab and on the sign-in page is the logo in the `logo` and `logo_bg`
-colours, so two servers in two tabs are told apart at a glance. The icon on a
+colours, and the tab's title is "gtd – " and the server's name, so two servers in two
+tabs are told apart at a glance. The icon on a
 phone's home screen stays the standard one.
 
 To move a whole area from one server to the other (your work, when a work server

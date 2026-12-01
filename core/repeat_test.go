@@ -8,14 +8,14 @@ import (
 
 func TestParseRepeat(t *testing.T) {
 	for in, want := range map[string]string{
-		"": "", "1d": "1d", " 2D ": "2d", "3w": "3w", "365d": "365d", "1m": "1m", " 3M": "3m", "24m": "24m",
+		"": "", "1d": "1d", " 2D ": "2d", "3w": "3w", "365d": "365d", "1m": "1m", " 3M": "3m", "24m": "24m", "monthly:1": "monthly:1", " Monthly:31 ": "monthly:31",
 		"fri,mon,wed": "mon,wed,fri", "Mon, Mon ,sun": "mon,sun", "sat": "sat",
 	} {
 		if got, err := ParseRepeat(in); err != nil || got != want {
 			t.Errorf("ParseRepeat(%q) = %q, %v; want %q", in, got, err, want)
 		}
 	}
-	for _, bad := range []string{"0d", "-1d", "d", "0m", "25m", "m", "366d", "daily", "mon,xyz", "1.5w", ","} {
+	for _, bad := range []string{"0d", "-1d", "d", "0m", "25m", "m", "monthly:0", "monthly:32", "monthly:", "monthly:x", "366d", "daily", "mon,xyz", "1.5w", ","} {
 		if _, err := ParseRepeat(bad); !errors.Is(err, ErrInvalid) {
 			t.Errorf("ParseRepeat(%q) accepted: %v", bad, err)
 		}
@@ -42,6 +42,12 @@ func TestNextRepeat(t *testing.T) {
 		{"1m", "2028-01-31", "2028-02-29"}, // leap year
 		{"1m", "2027-02-28", "2027-03-28"}, // counted from the day it was done
 		{"12m", "2026-12-01", "2027-12-01"},
+		{"monthly:1", "2026-12-01", "2027-01-01"},  // done on the day: the next month's
+		{"monthly:1", "2026-12-04", "2027-01-01"},  // done late: still the 1st
+		{"monthly:1", "2026-11-28", "2026-12-01"},  // done early: the 1st that comes
+		{"monthly:31", "2027-01-31", "2027-02-28"}, // no 31st: the month's last day
+		{"monthly:31", "2027-02-28", "2027-03-31"},
+		{"monthly:15", "2026-12-20", "2027-01-15"},
 	} {
 		if got := NextRepeat(c.repeat, c.done); got != c.want {
 			t.Errorf("NextRepeat(%q, %s) = %s, want %s", c.repeat, c.done, got, c.want)
@@ -131,4 +137,20 @@ func TestRepeatRule(t *testing.T) {
 		}
 	}
 	checkReplay(t, w)
+}
+
+// TestMonthlyKeepsItsDates: an action that comes on a day of the month is due
+// by the same day of the month each time, however late the last one was done.
+func TestMonthlyKeepsItsDates(t *testing.T) {
+	for _, c := range []struct{ date, start, want string }{
+		{"2026-12-05", "2027-01-01", "2027-01-05"},
+		{"2026-12-05", "2027-01-05", "2027-01-05"},
+		{"2026-12-05", "2027-01-06", "2027-02-05"}, // it comes back after the 5th: the next one
+		{"2026-12-31", "2027-02-01", "2027-02-28"},
+		{"", "2027-01-01", ""},
+	} {
+		if got := monthlyDate(c.date, c.start); got != c.want {
+			t.Errorf("monthlyDate(%q, %s) = %q, want %q", c.date, c.start, got, c.want)
+		}
+	}
 }

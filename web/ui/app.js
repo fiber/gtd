@@ -101,6 +101,7 @@ class App extends LitElement {
     try {
       await store.loadMe();
     } catch (e) { this.noAccess = e.message === 'login.no_access'; this.noAccessName = e.field || ''; /* else: not logged in */ }
+    this.nameTab();
     await loadLanguage(store.me ? store.me.lang : (navigator.language || 'en').startsWith('de') ? 'de' : 'en');
     this.ready = true;
     if (store.me) this.count();
@@ -317,6 +318,7 @@ class App extends LitElement {
 
   async onLogin() {
     await loadLanguage(store.me.lang);
+    this.nameTab();
     this.count();
     this.upNext();
     this.requestUpdate();
@@ -395,6 +397,12 @@ class App extends LitElement {
     } catch (e) {
       toast(t(e.message), true);
     }
+  }
+
+  // The browser's tab says which server this is, once signed in: "gtd – work".
+  nameTab() {
+    const name = store.me?.server || '';
+    document.title = name && name.toLowerCase() !== 'gtd' ? `gtd – ${name}` : 'gtd';
   }
 
   render() {

@@ -776,11 +776,23 @@ class Note extends View {
       const weekdays = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
       const onDays = weekdays.filter((d) => (it.repeat || '').split(',').includes(d));
       const byDays = onDays.length > 0 || this.repeatDays;
+      const monthDay = (it.repeat || '').startsWith('monthly:') ? it.repeat.slice(8) : '';
+      const byMonthDay = !!monthDay || this.repeatMonthDay;
       const dayName = (i) => new Intl.DateTimeFormat(store.me.lang, { weekday: 'short' }).format(new Date(2024, 0, i + 1));
       when.push(html`<div class="field"><label>${t('field.repeat')}</label>
-        ${select(['1d', '2d', '3d', '1w', '2w', '4w', '1m', '2m', '3m', '6m', '12m'].map((v) => ({ id: v, title: t('repeat.' + v) })).concat([{ id: 'days', title: t('repeat.days') }]),
-          byDays ? 'days' : it.repeat || '',
-          (v) => { this.repeatDays = v === 'days'; if (v !== 'days') this.set('repeat', v); else this.requestUpdate(); }, t('repeat.none'))}
+        ${select(['1d', '2d', '3d', '1w', '2w', '4w', '1m', '2m', '3m', '6m', '12m'].map((v) => ({ id: v, title: t('repeat.' + v) })).concat([{ id: 'days', title: t('repeat.days') }, { id: 'monthday', title: t('repeat.monthday') }]),
+          byMonthDay ? 'monthday' : byDays ? 'days' : it.repeat || '',
+          (v) => {
+            this.repeatDays = v === 'days';
+            this.repeatMonthDay = v === 'monthday';
+            if (v === 'monthday') this.set('repeat', 'monthly:1');
+            else if (v !== 'days') this.set('repeat', v);
+            else this.requestUpdate();
+          }, t('repeat.none'))}
+        ${byMonthDay ? html`<label class="month-day">${t('repeat.monthday_on')}
+          <input type="number" min="1" max="31" .value=${monthDay || '1'}
+            @change=${(e) => { const n = Math.min(31, Math.max(1, parseInt(e.target.value, 10) || 1)); this.set('repeat', 'monthly:' + n); }}>
+          <small>${t('repeat.monthday_hint')}</small></label>` : nothing}
         ${byDays ? chips(weekdays.map((d, i) => ({ value: d, text: dayName(i) })), onDays,
           (d) => this.set('repeat', weekdays.filter((x) => (x === d) !== onDays.includes(x)).join(','))) : nothing}
       </div>`);

@@ -201,6 +201,10 @@ Set **Repeat** in the details.
   the same day of the month, counted from the day you did it; in a month without
   that day (the 31st), on its last day.
 - **On weekdays…** lets you tick days.
+- **On a day of each month…** is for what recurs by the calendar: "every month by
+  the 5th". Say the day it should come back, for example 1, and give this one its
+  due date, the 5th. However late you finish it, the next one comes back on the
+  1st of the following month and is due on the 5th.
 
 Marking it done makes the next one, hidden until its day. There is only ever one
 open. To stop, drop it or set Repeat to "Does not repeat".
