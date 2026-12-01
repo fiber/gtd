@@ -845,6 +845,7 @@
  "people.raise": "Anzusprechen",
  "people.save": "Gespräch speichern",
  "people.saved": "Gespeichert. {n} als erledigt markiert.",
+ "people.settings_hint": "Wie Kalender und Kontakte diese Person kennen: Mail-Adressen, Geburtstag, welcher Kontakt sie ist.",
  "people.settled": "In diesem Gespräch geklärt",
  "people.skipped": "{n} ausgelassen: Ihre Einschränkung erlaubt dieses Modell nicht. Meist ist das die Vorgabe „Nur ein Modell auf unseren eigenen Rechnern“ bei einem Cloud-Modell: siehe Einstellungen › KI und was hinaus darf.",
  "people.suggest": "Vorschlagen, was geklärt ist",

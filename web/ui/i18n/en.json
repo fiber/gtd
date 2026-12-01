@@ -845,6 +845,7 @@
  "people.raise": "To raise",
  "people.save": "Save the talk",
  "people.saved": "Saved. {n} marked done.",
+ "people.settings_hint": "How calendars and contacts know this person: mail addresses, birthday, which contact they are.",
  "people.settled": "Settled in this talk",
  "people.skipped": "{n} left out: their restriction does not allow this model. Most often that is the default “Only a model on our own machines” with a cloud model: see Settings › AI and what may leave.",
  "people.suggest": "Suggest what is settled",

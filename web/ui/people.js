@@ -44,7 +44,7 @@ customElements.define('gtd-people', People);
 // The agenda with one person.
 class Person extends View {
   static properties = {
-    name: {}, data: { state: true }, brief: { state: true }, asking: { state: true },
+    name: {}, data: { state: true }, brief: { state: true }, asking: { state: true }, settings: { state: true },
     notes: { state: true }, ticked: { state: true }, proposed: { state: true }, lines: { state: true }, saving: { state: true },
   };
 
@@ -184,8 +184,8 @@ class Person extends View {
   known(d) {
     const mails = d.mails || [];
     return html`
-      <details class="fields person-known" ?open=${mails.length > 0 || (d.offer || []).length > 0 || d.birthday === 'muted'}>
-        <summary>${t('people.known')}</summary>
+      <details class="fields person-known" open>
+        <summary @click=${(e) => { e.preventDefault(); this.settings = false; }}>${t('people.known')}</summary>
         <div class="field"><label>${t('people.mails')}</label>
           <div class="chips">${mails.map((m) => html`<span class="chip">${m}
             <button class="x" aria-label=${t('action.remove')} @click=${() => this.setMails(mails.filter((x) => x !== m))}>×</button></span>`)}</div>
@@ -217,11 +217,13 @@ class Person extends View {
           ${ai && any ? html`<button ?disabled=${this.asking === 'brief'} title=${t('people.brief_hint', { model: store.me.ai.name })}
             @click=${() => this.briefMe()}>${this.asking === 'brief' ? t('tasklines.asking') : '✦ ' + t('people.brief')}</button>` : nothing}
           <button @click=${() => this.talked()}>${t('people.talked_today')}</button>
+          <button class=${this.settings ? 'on' : ''} title=${t('people.settings_hint')} aria-expanded=${this.settings ? 'true' : 'false'}
+            @click=${() => { this.settings = !this.settings; }}>${t('nav.settings')}</button>
         </span>
       </header>
+      ${this.settings ? this.known(d) : nothing}
       ${contactCard(d.card)}
       ${this.calls(d)}
-      ${this.known(d)}
       <p class="hint">${d.talked ? t('people.last_talked', { day: fmtDay(d.talked), ago: fmtAgo(d.talked) }) : t('people.never_talked')}</p>
       ${this.brief ? html`<div class="notice briefing"><label>✦ ${t('people.briefing')}</label>
         <div class="body" .innerHTML=${this.brief.html}></div>

@@ -347,8 +347,9 @@ that same name, so their page shows both.
 notes, tick what is settled, save. The notes become a note, and the ticked items
 are done.
 
-To let calendars recognise a person, pin their mail address under "How calendars
-know them" on their page.
+To let calendars recognise a person, open **Settings** on their page (top right)
+and pin their mail address under "How calendars know them". Their birthday and
+which contact they are sit there too.
 
 ### Delegating
 
