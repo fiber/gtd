@@ -1124,6 +1124,7 @@ type mcpComment struct {
 	By     string    `json:"by"`               // the user's name, or the agent or linked server that wrote it
 	Agent  bool      `json:"agent,omitempty"`  // written through a token, by an agent
 	Status string    `json:"status,omitempty"` // an agent's report
+	Key    string    `json:"key,omitempty"`    // the decision it belongs to (ask)
 	At     time.Time `json:"at"`
 	Text   string    `json:"text,omitempty"`
 }
@@ -1134,7 +1135,7 @@ func (s *Server) mcpThread(thread []*core.Comment) []mcpComment {
 		if c.Deleted {
 			continue
 		}
-		m := mcpComment{By: c.Author, At: c.TS, Text: c.Body, Status: c.Status}
+		m := mcpComment{By: c.Author, At: c.TS, Text: c.Body, Status: c.Status, Key: c.Topic}
 		if u := s.st.User(c.Author); u != nil && u.Name != "" {
 			m.By = u.Name
 		}

@@ -67,6 +67,68 @@ func TestWait(t *testing.T) {
 	if err != nil || !strings.Contains(out, "Robin wrote in the thread") || !strings.Contains(out, "last in the thread, by Robin: Which clock?") {
 		t.Errorf("the user's answer: %q %v", out, err)
 	}
+	// A task of the agent's own: asking wakes nobody, the user's verdict, a
+	// question back and a plain answer do, each once; filing the task does not.
+	mcpCall := func(tool string, args map[string]any) string {
+		t.Helper()
+		body, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": tool, "arguments": args}})
+		req, _ := http.NewRequest("POST", s.url+"/mcp", bytes.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+tok.Token)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil || res.StatusCode != 200 {
+			t.Fatalf("%s: %v %v", tool, res, err)
+		}
+		data, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if strings.Contains(string(data), `"isError":true`) {
+			t.Fatalf("%s: %s", tool, data)
+		}
+		return string(data)
+	}
+	wait() // the thread of the action above is handed out
+	ask := map[string]any{"agent": "nis-agent", "session": "s1", "key": "storage", "question": "Files or a database?", "title": "Plan the archive"}
+	mcpCall("ask", ask)
+	var work struct{ Runs []struct{ ID, Title string } }
+	s.do("GET", "/api/v1/agents", nil, &work)
+	task := ""
+	for _, r := range work.Runs {
+		if r.Title == "Plan the archive" {
+			task = r.ID
+		}
+	}
+	if task == "" {
+		t.Fatalf("the agent's task is not in the list: %+v", work.Runs)
+	}
+	if out, err := wait(); !errors.Is(err, errNothing) {
+		t.Errorf("woken by its own question: %q %v", out, err)
+	}
+	comment := func(payload map[string]string) {
+		t.Helper()
+		s.do("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "comment", "item": task, "payload": payload}}}, nil)
+	}
+	comment(map[string]string{"body": "How many files?", "topic": "storage"})
+	out, err = wait()
+	if err != nil || !strings.Contains(out, "your task: Plan the archive  (id "+task+", Robin asked back about \"storage\")") || !strings.Contains(out, "next ask or report") {
+		t.Errorf("a question back: %q %v", out, err)
+	}
+	mcpCall("ask", ask)
+	comment(map[string]string{"body": "Files.", "topic": "storage", "status": "decided"})
+	out, err = wait()
+	if err != nil || !strings.Contains(out, "Robin decided \"storage\"") || !strings.Contains(out, "by Robin: Files.") {
+		t.Errorf("a verdict: %q %v", out, err)
+	}
+	if out, err := wait(); !errors.Is(err, errNothing) {
+		t.Errorf("the verdict woke it twice: %q %v", out, err)
+	}
+	s.do("GET", "/api/v1/items/"+task, nil, &iv)
+	s.do("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "patch", "item": task, "base_rev": iv.Rev,
+		"changes": []map[string]any{{"field": "title", "old": "Plan the archive", "new": "Plan the archive (files)"}}}}}, nil)
+	if out, err := wait(); !errors.Is(err, errNothing) {
+		t.Errorf("renaming the task woke it: %q %v", out, err)
+	}
+	if got := mcpCall("report", map[string]any{"agent": "nis-agent", "session": "s1", "status": "working", "message": "On it."}); !strings.Contains(got, "decided") {
+		t.Errorf("the report after the verdict: %s", got)
+	}
 	t.Setenv("GTD_TOKEN", "gtd_wrong_token")
 	if err := cmdWait([]string{"-on", "nis-agent", "-server", server, "-seen", seen}, io.Discard, io.Discard); err == nil || !strings.Contains(err.Error(), "401") {
 		t.Errorf("a wrong token, without -once: %v", err)

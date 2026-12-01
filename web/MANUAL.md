@@ -747,6 +747,12 @@ gtdtool wait -on nis-agent -server https://<server> -token-file ~/.gtd-mcp-token
    starts on it. Your later lines in the action's thread wake it again; its own
    comments do not, and the same state of an action wakes nobody twice.
 
+The same command watches the agent's **own tasks**, the ones it reports and asks
+under its name (*Agents*). When you decide one of its questions, ask back under
+one, or write in the task's thread, it returns and says which task and what you
+did, so you need not set Waiting for on such a task. Filing or renaming the task
+wakes nobody, and neither does closing it.
+
 | Option | Meaning |
 |---|---|
 | `-on` | The agent's name, as you write it into Waiting for. |
