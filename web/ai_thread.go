@@ -20,8 +20,9 @@ import (
 // and those of the related notes allow (the gate, as for every AI button).
 
 const (
-	threadBody    = 6000 // characters of the item's own text that are sent
-	threadPassage = 1200 // … and of each related note
+	threadBody    = 48000 // characters of the item's own text that are sent: the item is what the question is about
+	threadProject = 3000  // … of its project's text
+	threadPassage = 1200  // … and of each related note
 	threadRelated = 5
 	threadLast    = 30 // comments of the thread
 )
@@ -116,7 +117,7 @@ func (s *Server) threadContext(v *store.View, space, id, q string, p ai.Provider
 	}
 	c := ai.ThreadContext{Kind: it.Kind, Title: it.Title, Body: cut(strings.TrimSpace(it.Body), threadBody), Question: q}
 	if pr := st.Item(it.Project); pr != nil && mayAI(st, pr, p) {
-		c.Project = pr.Title + "\n" + cut(strings.TrimSpace(pr.Body), threadBody/2)
+		c.Project = pr.Title + "\n" + cut(strings.TrimSpace(pr.Body), threadProject)
 	}
 	comments, _ := v.Comments(space, id)
 	if len(comments) > threadLast {

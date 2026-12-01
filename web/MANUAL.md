@@ -172,7 +172,8 @@ Open any action to see and change everything about it.
   a line that begins with `@ai`) puts your question to the model. It is given this
   item, its project's text, the thread and up to five related notes, each only if
   its restriction allows that model; an item that may not go to the model is
-  refused before anything is written. The answer arrives in the thread, marked ✦
+  refused before anything is written. The item's own text goes in full up to about
+  twenty pages; beyond that the model sees the beginning and says so. The answer arrives in the thread, marked ✦
   with the model's name, and as a line under **From others**; you need not wait on
   the page. It is text: it changes nothing.
 - The **thread** at the bottom is the running commentary. Each entry has **Make
