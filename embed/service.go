@@ -66,6 +66,7 @@ type Service struct {
 	queue  []key
 	queued map[key]bool
 	wake   chan struct{}
+	done   chan struct{} // closed when run has returned
 }
 
 // connector is implemented by adapters that must reach a server before their
@@ -90,7 +91,19 @@ func (s *Service) Start(ctx context.Context) {
 			s.enqueue(key{space, it.ID})
 		}
 	}
-	go s.run(ctx)
+	s.done = make(chan struct{})
+	go func() {
+		defer close(s.done)
+		s.run(ctx)
+	}()
+}
+
+// Wait returns when the background work has ended, after the context given
+// to Start is done. The store must not be closed before: the work reads it.
+func (s *Service) Wait() {
+	if s != nil && s.done != nil {
+		<-s.done
+	}
 }
 
 // prepare makes the stored vectors match the embedder's identity and queues

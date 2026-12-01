@@ -40,6 +40,12 @@ func serve(g globals, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
+	// What config.yaml says wrong is said before anything is started: an
+	// error after the background work has begun would close the database
+	// under it.
+	if err := checkConfig(cfg); err != nil {
+		return err
+	}
 	// The proxy, before anything connects: Go reads it from the environment
 	// once, at the first request.
 	if cfg.Proxy != "" {
@@ -167,6 +173,9 @@ func serve(g globals, stdout, stderr io.Writer) error {
 			svc.SearchThreshold = cfg.Similarity.SearchThreshold
 		}
 		svc.Start(ctx)
+		// However this function ends, the indexing stops before the model
+		// and the database are closed under it.
+		defer func() { stop(); svc.Wait() }()
 		app.Embed = svc
 		fmt.Fprintf(stdout, "gtd: embeddings: %s\n", cfg.Embed.Provider)
 	}
@@ -377,4 +386,37 @@ func linkKey(dir string) (ssh.Signer, error) {
 		return nil, err
 	}
 	return ssh.ParsePrivateKey(data)
+}
+
+// checkConfig finds what the settings of config.yaml that serve checks say
+// wrong, without starting anything: the sign-in by header, the colours and
+// the generation backend.
+func checkConfig(cfg config) error {
+	if cfg.Auth.Header != "" {
+		for _, t := range cfg.Auth.Trusted {
+			_, perr := netip.ParsePrefix(t)
+			if _, aerr := netip.ParseAddr(t); perr != nil && aerr != nil {
+				return fmt.Errorf("config.yaml: auth.trusted %q: want an address such as 10.1.2.3 or a network such as 10.1.2.0/24 (a host name is not taken)", t)
+			}
+		}
+		host, _, err := net.SplitHostPort(cmp.Or(cfg.Server.Listen, "127.0.0.1:8640"))
+		if ip := net.ParseIP(host); len(cfg.Auth.Trusted) == 0 && (err != nil || (host != "localhost" && (ip == nil || !ip.IsLoopback()))) {
+			return fmt.Errorf("config.yaml: auth.header is set, but server.listen is %q and auth.trusted is empty: either gtd listens on 127.0.0.1 behind the web server that sets the header, or auth.trusted lists the addresses that web server connects from", cfg.Server.Listen)
+		}
+	}
+	for name, c := range map[string]string{"color": cfg.Server.Color, "text": cfg.Server.Text, "brand": cfg.Server.Brand, "logo": cfg.Server.Logo, "logo_bg": cfg.Server.LogoBG, "accent": cfg.Server.Accent} {
+		if c != "" && !regexp.MustCompile(`^#[0-9a-fA-F]{6}$`).MatchString(c) {
+			return fmt.Errorf("config.yaml: server.%s %q: want a colour like \"#1f4d3a\"", name, c)
+		}
+	}
+	if cfg.AI.APIKey != "" || strings.EqualFold(cfg.AI.Provider, "local") {
+		o := ai.Options{Provider: cfg.AI.Provider, APIKey: cfg.AI.APIKey, Model: cfg.AI.Model, MaxTokens: cfg.AI.MaxTokens}
+		if strings.EqualFold(cfg.AI.Provider, "local") {
+			o.BaseURL = cfg.AI.URL
+		}
+		if _, err := ai.New(o); err != nil {
+			return fmt.Errorf("config.yaml: %w", err)
+		}
+	}
+	return nil
 }
