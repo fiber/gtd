@@ -458,6 +458,8 @@
  "field.waiting_on": "Waiting for",
  "field.who": "Who does it",
  "flags.as_of": "checked {time}",
+ "flags.link_inbox": "in the inbox there, not clarified",
+ "flags.link_inbox_only": "in the inbox on {name}, not clarified",
  "flags.link_next": "next actions on {name}",
  "flags.open": "Open",
  "focus.capture": "Capture a thought and stay focused…",

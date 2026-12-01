@@ -103,9 +103,10 @@ func (s *Server) signalOver(w http.ResponseWriter, r *http.Request, a actor) err
 type Flag struct {
 	Key   string    `json:"key"` // source:name, like a signal ("gerrit:review")
 	Count int       `json:"count"`
-	Text  string    `json:"text,omitempty"` // what is counted
-	URL   string    `json:"url,omitempty"`  // where to look at it
-	At    time.Time `json:"at"`             // when the watcher last said so
+	Inbox int       `json:"inbox,omitempty"` // a linked server's: what waits in the inbox there, unclarified
+	Text  string    `json:"text,omitempty"`  // what is counted
+	URL   string    `json:"url,omitempty"`   // where to look at it
+	At    time.Time `json:"at"`              // when the watcher last said so
 }
 
 const maxFlags = 20
@@ -128,13 +129,13 @@ func (s *Server) putFlag(user string, f Flag) error {
 	defer s.linkMu.Unlock()
 	m := map[string]Flag{}
 	s.st.GetUserState(user, "flags", &m)
-	if f.Count == 0 {
+	if f.Count == 0 && f.Inbox == 0 {
 		if _, up := m[f.Key]; !up {
 			return nil
 		}
 		delete(m, f.Key)
 	} else {
-		if old, up := m[f.Key]; up && old.Count == f.Count && old.Text == f.Text && old.URL == f.URL && f.At.Sub(old.At) < 10*time.Minute {
+		if old, up := m[f.Key]; up && old.Count == f.Count && old.Inbox == f.Inbox && old.Text == f.Text && old.URL == f.URL && f.At.Sub(old.At) < 10*time.Minute {
 			return nil // nothing new: not written again every minute
 		}
 		m[f.Key] = f
@@ -175,12 +176,22 @@ func (s *Server) nextCount(user string) int {
 	return n
 }
 
-// linkCount notes what a linked server says its count is.
-func (s *Server) linkCount(user, link string, n int) {
-	if n < 0 || n > 1_000_000 {
+// inboxCount is how many captures wait in the user's inbox, not clarified yet.
+func (s *Server) inboxCount(user string) int {
+	v, err := s.st.View(user)
+	if err != nil {
+		return 0
+	}
+	caps, _ := v.Items(user, func(it *core.Item) bool { return it.Kind == core.KindCapture && it.State == core.StInbox })
+	return len(caps)
+}
+
+// linkCount notes what a linked server says its counts are.
+func (s *Server) linkCount(user, link string, n, inbox int) {
+	if n < 0 || n > 1_000_000 || inbox < 0 || inbox > 1_000_000 {
 		return
 	}
-	f := Flag{Key: linkFlagKey(link), Count: n, Text: link, At: s.st.Now()}
+	f := Flag{Key: linkFlagKey(link), Count: n, Inbox: inbox, Text: link, At: s.st.Now()}
 	for _, l := range s.userLinks(user) {
 		if l.Name == link && l.Web != "" {
 			f.URL = strings.TrimRight(l.Web, "/") + "/engage"
@@ -191,19 +202,20 @@ func (s *Server) linkCount(user, link string, n int) {
 
 // countFor answers a linked server that tells its count with this one's.
 //
-//	POST /outbox/count {next} → {next}
+//	POST /outbox/count {next, inbox} → {next, inbox}
 func (s *Server) countFor(w http.ResponseWriter, r *http.Request, a actor) error {
 	if a.link == "" {
 		return errScope
 	}
 	var in struct {
-		Next int `json:"next"`
+		Next  int `json:"next"`
+		Inbox int `json:"inbox"` // absent from a server before 0.63: then nothing is said about it
 	}
 	if err := body(r, &in); err != nil {
 		return err
 	}
-	s.linkCount(a.user, a.link, in.Next)
-	return reply(w, map[string]int{"next": s.nextCount(a.user)})
+	s.linkCount(a.user, a.link, in.Next, in.Inbox)
+	return reply(w, map[string]int{"next": s.nextCount(a.user), "inbox": s.inboxCount(a.user)})
 }
 
 // setFlag raises a flag, updates its count, or takes it down with count 0.

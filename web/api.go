@@ -67,6 +67,12 @@ type Server struct {
 	linkMu sync.Mutex
 	// quiet holds IDs of ops that onOps does not pass on to a linked server.
 	quiet sync.Map
+	// TextRelay is how long after the last change to the text of a
+	// handed-over action its other copy is told what it reads now (two
+	// minutes if zero): the editor stores while one types.
+	TextRelay time.Duration
+	textMu    sync.Mutex
+	textWait  map[string]*time.Timer
 	// takeNote holds, by item ID, the line a user wrote when taking a
 	// handed-over action back, until takenBack sends it along.
 	takeNote sync.Map

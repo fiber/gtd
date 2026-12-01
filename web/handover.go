@@ -151,6 +151,54 @@ func (s *Server) waitAgain(user, id string) {
 	}
 }
 
+// textChanged notes that the user changed the text of an action that has a
+// copy elsewhere, and tells that copy what it reads once no further change
+// has followed for a while. A text travels with a hand-over only once;
+// without this, "see what I wrote at the top" points at nothing.
+func (s *Server) textChanged(user, id string) {
+	wait := s.TextRelay
+	if wait == 0 {
+		wait = 2 * time.Minute
+	}
+	key := user + "\x00" + id
+	s.textMu.Lock()
+	defer s.textMu.Unlock()
+	if s.textWait == nil {
+		s.textWait = map[string]*time.Timer{}
+	}
+	if t := s.textWait[key]; t != nil {
+		t.Stop()
+	}
+	s.textWait[key] = time.AfterFunc(wait, func() {
+		s.textMu.Lock()
+		delete(s.textWait, key)
+		s.textMu.Unlock()
+		v, err := s.st.View(user)
+		if err != nil {
+			return
+		}
+		it, err := v.Find(id)
+		if err != nil || it.State == core.StTrashed {
+			return
+		}
+		text := "✎ The text was changed there. It reads now:\n\n" + it.Title
+		if body := strings.TrimSpace(it.Body); body != "" && body != it.Title {
+			text += "\n\n" + body
+		}
+		if r := []rune(text); len(r) > maxNoteText/4 {
+			text = string(r[:maxNoteText/4]) + "…"
+		}
+		n := linkNote{ID: fmt.Sprintf("x-%s-%d", it.ID, it.Rev), Kind: noteComment, Text: text}
+		if link, origin := fromLink(it); link != "" && it.Source.By == user {
+			n.Origin, n.To = origin, noteToOrigin
+			s.queueNote(user, link, n)
+		} else if to := s.handedNow(user, it); to != "" && link == "" {
+			n.Origin, n.To = it.ID, noteToCopy
+			s.queueNote(user, to, n)
+		}
+	})
+}
+
 // outNotes are the user's notes that still wait, without the ones that waited
 // too long.
 func (s *Server) outNotes(user string) []linkNote {
@@ -234,6 +282,12 @@ func (s *Server) onOps(_ string, ops []core.Op, items map[string]*core.Item) {
 				// follows the other's own "done".)
 				s.takenBack(op.Actor, it, op.ID, "← dropped there: it is no longer wanted.")
 			}
+		}
+		// The text of an action that has a copy elsewhere was changed by its
+		// owner: the other copy is told what it reads now, once they stop.
+		if op.Type == core.OpPatch && op.Actor != core.System && slices.ContainsFunc(op.Changes, func(c core.FieldChange) bool { return c.Field == "body" }) &&
+			(link != "" && op.Actor == it.Source.By || link == "" && s.handedNow(op.Actor, it) != "") {
+			s.textChanged(op.Actor, it.ID)
 		}
 		if op.Type == core.OpComment {
 			var c core.Comment
@@ -601,12 +655,13 @@ func (s *Server) linkNotes(w http.ResponseWriter, r *http.Request, a actor) erro
 func (s *Server) syncNotes(c *linkConn, v *store.View, user, link string) (moved int) {
 	// Each tells the other how many next actions the user has (signal.go).
 	// A server that does not know this yet refuses, and nothing is shown.
-	if data, err := c.do("POST", "/api/v1/outbox/count", "application/json", bytes.NewReader(mustJSON(map[string]int{"next": s.nextCount(user)}))); err == nil {
+	if data, err := c.do("POST", "/api/v1/outbox/count", "application/json", bytes.NewReader(mustJSON(map[string]int{"next": s.nextCount(user), "inbox": s.inboxCount(user)}))); err == nil {
 		var res struct {
-			Next *int `json:"next"`
+			Next  *int `json:"next"`
+			Inbox int  `json:"inbox"`
 		}
 		if json.Unmarshal(data, &res) == nil && res.Next != nil {
-			s.linkCount(user, link, *res.Next)
+			s.linkCount(user, link, *res.Next, res.Inbox)
 		}
 	}
 	if mine := s.wire(user, link); len(mine) > 0 {

@@ -458,6 +458,8 @@
  "field.waiting_on": "Warte auf",
  "field.who": "Wer macht es",
  "flags.as_of": "geprüft {time}",
+ "flags.link_inbox": "im Eingang dort, ungeklärt",
+ "flags.link_inbox_only": "im Eingang auf {name}, ungeklärt",
  "flags.link_next": "nächste Schritte auf {name}",
  "flags.open": "Öffnen",
  "focus.capture": "Gedanken erfassen und fokussiert bleiben…",

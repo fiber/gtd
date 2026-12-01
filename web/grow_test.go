@@ -201,6 +201,8 @@ func TestLinkCount(t *testing.T) {
 	}
 	h.create("robin", map[string]any{"kind": "action", "title": "Renew the passport"})
 	h.create("robin", map[string]any{"kind": "action", "state": "someday", "title": "Learn to juggle"})
+	w.ok("POST", "/api/v1/capture", map[string]any{"text": "an unclarified thought at work"}, nil)
+	w.ok("POST", "/api/v1/capture", map[string]any{"text": "and another"}, nil)
 	if _, err := home.srv.SyncLinks(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -209,10 +211,10 @@ func TestLinkCount(t *testing.T) {
 		c.ok("GET", "/api/v1/engage", nil, &out)
 		return out.Flags
 	}
-	if got := flags(h); len(got) != 1 || got[0].Key != "link:work" || got[0].Count != 3 || got[0].Text != "work" || got[0].URL != "https://gtd.work.example/gtd/engage" {
+	if got := flags(h); len(got) != 1 || got[0].Key != "link:work" || got[0].Count != 3 || got[0].Inbox != 2 || got[0].Text != "work" || got[0].URL != "https://gtd.work.example/gtd/engage" {
 		t.Errorf("home's flag for work: %+v", got)
 	}
-	if got := flags(w); len(got) != 1 || got[0].Key != "link:personal" || got[0].Count != 1 || got[0].Text != "Personal" || got[0].URL != "" {
+	if got := flags(w); len(got) != 1 || got[0].Key != "link:personal" || got[0].Count != 1 || got[0].Inbox != 0 || got[0].Text != "Personal" || got[0].URL != "" {
 		t.Errorf("work's flag for home: %+v", got)
 	}
 	var me struct {
@@ -240,7 +242,22 @@ func TestLinkCount(t *testing.T) {
 	if _, err := home.srv.SyncLinks(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if got := flags(h); len(got) != 0 {
+	// The inbox there still holds two: the flag stays for them alone.
+	if got := flags(h); len(got) != 1 || got[0].Count != 0 || got[0].Inbox != 2 {
 		t.Errorf("after everything at work is done: %+v", got)
+	}
+	var in struct{ Captures []Brief }
+	w.ok("GET", "/api/v1/inbox", nil, &in)
+	for _, c := range in.Captures {
+		var iv ItemView
+		w.ok("GET", "/api/v1/items/"+c.ID, nil, &iv)
+		w.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "transition", "item": c.ID, "base_rev": iv.Rev,
+			"changes": []map[string]any{{"field": "state", "old": "inbox", "new": "trashed"}}}}}, nil)
+	}
+	if _, err := home.srv.SyncLinks(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := flags(h); len(got) != 0 {
+		t.Errorf("with nothing left at work: %+v", got)
 	}
 }

@@ -1081,4 +1081,5 @@ details.carry small { display: block; color: var(--muted); margin-top: 4px; }
 :root[data-accent] { --accent: var(--accent-own); --accent-strong: color-mix(in srgb, var(--accent-own) 72%, #000); --accent-soft: color-mix(in srgb, var(--accent-own) 13%, #fff); --on-accent: var(--on-accent-own); }
 :root[data-accent][data-theme=dark] { --accent-strong: color-mix(in srgb, var(--accent-own) 72%, #fff); --accent-soft: color-mix(in srgb, var(--accent-own) 20%, #0c0c12); }
 :root[data-accent] .nav-item.on svg { color: var(--accent); }
+nav a.switch .n.in { background: none; color: inherit; box-shadow: inset 0 0 0 1px currentColor; margin-left: 3px; }
 nav a.switch .n { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: .7rem; font-weight: 800; }

@@ -435,3 +435,50 @@ func TestHandedBackIsMine(t *testing.T) {
 		t.Errorf("given to someone else: %s handed_to=%q", iv.State, iv.HandedTo)
 	}
 }
+
+// TestTextChangeReachesTheOther: the text of an action is handed over once.
+// When either side changes its text afterwards, the other is told what it
+// reads now, in the thread, once the changes have stopped.
+func TestTextChangeReachesTheOther(t *testing.T) {
+	s := newSite(t)
+	s.srv.TextRelay = 30 * time.Millisecond
+	robin, jo := s.login("robin"), s.login("jo")
+	a := robin.create("robin", map[string]any{"kind": "action", "title": "Follow up on the fixes", "body": "Three are open."})
+	robin.ok("POST", "/api/v1/items/"+a+"/delegate", map[string]string{"to": "@jo"}, nil)
+	var in struct{ Captures []Brief }
+	jo.ok("GET", "/api/v1/inbox", nil, &in)
+	cp := in.Captures[0].ID
+	body := func(c *client, space, id, text string) {
+		t.Helper()
+		var iv ItemView
+		c.ok("GET", "/api/v1/items/"+id, nil, &iv)
+		ch := map[string]any{"field": "body", "new": text}
+		if iv.Body != "" {
+			ch["old"] = iv.Body
+		}
+		c.ok("POST", "/api/v1/ops", map[string]any{"space": space, "ops": []map[string]any{{"type": "patch", "item": id, "base_rev": iv.Rev, "changes": []map[string]any{ch}}}}, nil)
+	}
+	last := func(c *client, id, want string) {
+		t.Helper()
+		var thread []struct{ From, Body string }
+		for deadline := time.Now().Add(3 * time.Second); time.Now().Before(deadline); time.Sleep(15 * time.Millisecond) {
+			thread = nil
+			c.ok("GET", "/api/v1/items/"+id+"/comments", nil, &thread)
+			if n := len(thread); n > 0 && strings.Contains(thread[n-1].Body, want) {
+				return
+			}
+		}
+		t.Errorf("the thread of %s does not end with %q: %+v", id, want, thread)
+	}
+	// Two changes in a row are one message, with how it reads at the end.
+	body(robin, "robin", a, "Three are open. The first is")
+	body(robin, "robin", a, "Three are open. The first is the timeout.")
+	last(jo, cp, "It reads now:\n\nFollow up on the fixes\n\nThree are open. The first is the timeout.")
+	var thread []struct{ Body string }
+	jo.ok("GET", "/api/v1/items/"+cp+"/comments", nil, &thread)
+	if len(thread) != 1 {
+		t.Errorf("two changes made %d messages: %+v", len(thread), thread)
+	}
+	body(jo, "jo", cp, "Fixed two; the timeout needs a decision.")
+	last(robin, a, "Fixed two; the timeout needs a decision.")
+}

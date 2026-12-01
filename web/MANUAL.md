@@ -390,9 +390,11 @@ If they **hand it back**, it is yours again at once: a next action, no longer
 waiting for them, with their reason in the thread. (An agent's runner hands back to
 ask a question; that action goes on waiting for your answer.)
 
-What you give away is a copy of the action's text at that moment. What either of
-you changes in the text afterwards stays on their own side; only the thread
-travels. Say in the thread what you changed, or paste it there.
+What you give away is a copy of the action's text at that moment; after that the
+two texts are each side's own. When either of you changes the text (under
+**Write**), the other is told in the thread what it reads now, about two minutes
+after the last change, so that a run of edits is one message. Nothing on the
+other side is overwritten.
 
 What comes back from them (a comment, done, dropped, handed back, open again) appears under
 **From others** in your inbox and as a line at the top of the action's page;
@@ -645,6 +647,30 @@ Claude Desktop and other MCP clients take the same three things.
 Revoke a token in Settings and that agent is out; what it wrote stays, marked with
 its name.
 
+### The same from a shell script
+
+`gtdtool` does what an assistant can do, for scripts and cron jobs:
+
+```
+gtdtool tools                                   # what this token may do
+gtdtool call capture text="Renew the certificate"
+gtdtool call search query=weathermap limit=5
+df -h | gtdtool call add_note title="Disk report" text=-
+```
+
+Both take `-server` and `-token-file` (or `$GTD_TOKEN`) before the tool's name.
+`call` prints the tool's answer as JSON and fails with a message if the tool
+refuses. What a script can do is what its token allows: a capture-only token
+captures; an assistant's token also reads, comments, reports and adds notes.
+
+Text needs no escaping for gtd, only what your shell needs to pass it on:
+
+- `text="$msg"` passes the variable's content exactly, quotes and all;
+- `text=-` takes the text from standard input, `text=@file` from a file. Use these
+  for anything with quotes, line breaks or `$` in it;
+- a value is sent as text unless the tool wants a number, a yes/no or a list, so
+  `text=42` is the text "42".
+
 ### Handing an action to an agent
 
 The other direction: you give an action to an agent, as you would to a person, and
@@ -719,6 +745,10 @@ signals**.
 - **A signal**: write `gerrit:1234` as what an action waits for (a source, a colon,
   a name or number, no spaces). When the watcher reports it over, the action is a
   next action again, marked "back today", with a line in its thread.
+- **From your other server**: a link between two servers also tells each how much
+  waits on the other: "⚑ 4 next actions on Personal · 2 in the inbox there, not
+  clarified". The jump in the title bar carries both numbers. Only the numbers
+  cross. Both servers need version 0.63 for the inbox number.
 - **A flag**: one line above your next actions, such as "⚑ 3 changes to review and
   merge". It is one line however many things it counts, and it disappears at zero.
   It is not an item.

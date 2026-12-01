@@ -70,9 +70,10 @@ type Link struct {
 
 // switchTo is a linked server whose pages the user can jump to.
 type switchTo struct {
-	Name string `json:"name"`
-	URL  string `json:"url"`
-	Next int    `json:"next,omitempty"` // next actions waiting there, as last heard
+	Name  string `json:"name"`
+	URL   string `json:"url"`
+	Next  int    `json:"next,omitempty"`  // next actions waiting there, as last heard
+	Inbox int    `json:"inbox,omitempty"` // … and what waits in the inbox there
 }
 
 // switches are the user's links that say where their pages are.
@@ -85,7 +86,7 @@ func switches(links []Link, flags []Flag) []switchTo {
 		sw := switchTo{Name: l.Name, URL: l.Web}
 		for _, f := range flags {
 			if f.Key == linkFlagKey(l.Name) {
-				sw.Next = f.Count
+				sw.Next, sw.Inbox = f.Count, f.Inbox
 			}
 		}
 		out = append(out, sw)

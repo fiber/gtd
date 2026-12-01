@@ -199,7 +199,10 @@ class Engage extends View {
         ${d?.unplaced ? html`<p class="notice unplaced"><span>${t(d.unplaced === 1 ? 'engage.unplaced_one' : 'engage.unplaced', { n: d.unplaced })}</span>
           <button @click=${() => this.setTab('place')}>${t('engage.place_go')}</button></p>` : nothing}`}
       ${this.tab === '' || this.tab === 'today' ? (d?.flags || []).map((f) => html`
-        <p class="notice flag"><span>⚑ <b>${f.count}</b> ${f.key.startsWith('link:') ? t('flags.link_next', { name: f.text }) : f.text || f.key} <small>${f.text && !f.key.startsWith('link:') ? f.key + ' · ' : ''}${t('flags.as_of', { time: fmtAgo(f.at) })}</small></span>
+        <p class="notice flag"><span>⚑ ${f.key.startsWith('link:')
+          ? html`${f.count ? html`<b>${f.count}</b> ${t('flags.link_next', { name: f.text })}` : nothing}${f.count && f.inbox ? ' · ' : ''}${
+            f.inbox ? html`<b>${f.inbox}</b> ${t(f.count ? 'flags.link_inbox' : 'flags.link_inbox_only', { name: f.text })}` : nothing}`
+          : html`<b>${f.count}</b> ${f.text || f.key}`} <small>${f.text && !f.key.startsWith('link:') ? f.key + ' · ' : ''}${t('flags.as_of', { time: fmtAgo(f.at) })}</small></span>
           ${f.url ? html`<a class="button" href=${f.url} target="_blank" rel="noopener">${t('flags.open')}</a>` : nothing}</p>`) : nothing}
       ${this.tab === 'today' ? html`<gtd-day></gtd-day>` : nothing}
       ${!d ? nothing : shown.length ? shown.map((b, i) => html`${this.tab === 'waiting' ? this.whom(b, shown, i) : this.tab === '' ? this.heading(b, shown, i) : nothing}${row(b, { state: !!this.tab, noProject: this.tab === '', noWhom: this.tab === 'waiting' && !b.signal, actions: this.tab && this.tab !== 'today' ? null : this.actions(b) })}`)
