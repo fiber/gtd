@@ -119,6 +119,7 @@
  "area.merged": "Zusammengelegt: {n} Einträge umgezogen.",
  "area.no_actions": "Keine offene Aktion in diesem Bereich.",
  "area.projects": "Offene Projekte",
+ "area.settings_hint": "Diesen Bereich in einen anderen überführen oder auf einen anderen Server umziehen.",
  "areas.actions": "{n} offene Schritte",
  "areas.empty": "Noch keine Bereiche.",
  "areas.new": "Neuer Bereich",

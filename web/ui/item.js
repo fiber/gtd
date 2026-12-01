@@ -16,12 +16,13 @@ class Note extends View {
   static properties = {
     itemId: {}, item: { state: true }, comments: { state: true }, editing: { state: true },
     preview: { state: true }, picks: { state: true }, showOriginal: { state: true }, more: { state: true },
-    showPreview: { state: true }, saveState: { state: true }, saved: { state: true }, moving: { state: true }, proposals: { state: true }, asking: { state: true }, grow: { state: true }, wording: { state: true }, taking: { state: true }, aiWait: { state: true },
+    showPreview: { state: true }, saveState: { state: true }, saved: { state: true }, moving: { state: true }, proposals: { state: true }, asking: { state: true }, grow: { state: true }, wording: { state: true }, taking: { state: true }, aiWait: { state: true }, areaSettings: { state: true },
   };
 
   willUpdate(changed) {
     if (changed.has('itemId') && changed.get('itemId') !== undefined) {
       this.taking = false;
+      this.areaSettings = false;
       this.editing = false;
       this.grow = null;
       this.wording = null;
@@ -925,6 +926,8 @@ class Note extends View {
             ${it.transitions.map((s) => html`
               <button @click=${() => this.move(s)}>${this.moveLabel(s)}</button>`)}
             ${editable && it.state !== 'trashed' ? html`<button @click=${() => this.fork()}>${t('note.fork')}</button>` : nothing}
+            ${it.kind === 'area' && it.state !== 'trashed' ? html`<button class=${this.areaSettings ? 'on' : ''} title=${t('area.settings_hint')}
+              aria-expanded=${this.areaSettings ? 'true' : 'false'} @click=${() => { this.areaSettings = !this.areaSettings; }}>${t('nav.settings')}</button>` : nothing}
             ${(it.hand_to || []).map((name) => html`<button @click=${() => this.handOver(name)}>${t('item.hand_over', { name })}</button>`)}
           </div>
         </header>
@@ -993,7 +996,7 @@ class Note extends View {
               ${it.about.more ? html`<a class="chip" href=${'p/' + it.about.id}>${t('prep.more', { n: it.about.more })}</a>` : nothing}</div>` : nothing}
           </details>` : nothing}
         ${editable && !this.editing ? this.growing(it) : nothing}
-        ${it.kind === 'area' && it.state !== 'trashed' && it.options.areas.some((x) => x.id !== it.id) ? html`
+        ${it.kind === 'area' && this.areaSettings && it.state !== 'trashed' && it.options.areas.some((x) => x.id !== it.id) ? html`
           <form class="notice handback merge-area" @submit=${(e) => this.mergeInto(e)}>
             <span>${t('area.merge')}</span>
             <select name="into" required><option value="">${t('area.merge_pick')}</option>
@@ -1001,7 +1004,7 @@ class Note extends View {
             <button type="submit">${t('area.merge_do')}</button>
             <small>${t('area.merge_hint')}</small>
           </form>` : nothing}
-        ${it.kind === 'area' && it.state !== 'trashed' ? html`
+        ${it.kind === 'area' && (this.areaSettings || it.carried_at) && it.state !== 'trashed' ? html`
           <details class="carry" ?open=${!!it.carried_at}>
             <summary>${t('carry.title')}</summary>
             <p><small>${t('carry.about')}</small></p>

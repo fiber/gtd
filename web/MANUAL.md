@@ -25,7 +25,7 @@ and buttons are the English ones; German is in Settings.
 | let an AI agent work for me | A token for it, limited to an area. See *Agents*. |
 | have an agent's Markdown files as notes | `gtdtool docs sync`. See *Documents that live elsewhere*. |
 | keep work and private life on two servers | Link them. See *Two servers: work and home*. |
-| move an area with everything in it to another server | **Move this area to another server** on the area. See *Two servers: work and home*. |
+| move an area with everything in it to another server | **Settings** on the area's page, then **Move this area to another server**. See *Two servers: work and home*. |
 | keep something away from AI | **Restriction** on the item, project or area. See *What may leave*. |
 | find something again | **Search**. See *Search*. |
 | stop the wording hints | **Settings › Learning the method**. |
@@ -241,7 +241,7 @@ project is flagged.
   Engage's Area choice, Board, Done, and an agent's token.
 - An area can carry a **Restriction** (Local AI only, No AI): everything below it
   follows.
-- **Merge this area into…** on an area's page makes one area of two: everything in
+- **Merge this area into…** (under **Settings** on an area's page) makes one area of two: everything in
   it, sub-areas included, moves into the other, and the emptied one goes to the
   trash. If the other area lies inside this one, it takes this one's place. Use it
   when two areas turn out to be the same thing.
@@ -444,7 +444,7 @@ servers, on both) is all that connects them.
 **Moving an area to the other server.** To take everything under an area, such as
 your whole work area, from one server to the other:
 
-1. On the server it is on, open the area and **Move this area to another server**,
+1. On the server it is on, open the area, press **Settings** and **Move this area to another server**,
    then **Download the area as a file**.
 2. On the other server, open **Areas** and **Bring in an area from another
    server**; choose the file. The area arrives at the top of your areas, and the

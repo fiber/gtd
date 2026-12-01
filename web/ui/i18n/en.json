@@ -119,6 +119,7 @@
  "area.merged": "Merged: {n} things moved over.",
  "area.no_actions": "No open action in this area.",
  "area.projects": "Open projects",
+ "area.settings_hint": "Merge this area into another, or move it to another server.",
  "areas.actions": "{n} open actions",
  "areas.empty": "No areas yet.",
  "areas.new": "New area of focus",
