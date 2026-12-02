@@ -5,12 +5,16 @@ import { t } from './i18n.js';
 import { View, html, nothing, icon, stateChip, toast, go, chips, privacy, pastedFiles, fileChips, logo } from './widgets.js';
 
 class Capture extends View {
-  static properties = { files: { state: true }, split: { state: true }, done: { state: true }, busy: { state: true }, similar: { state: true }, private: { state: true }, to: { state: true } };
+  static properties = { files: { state: true }, split: { state: true }, done: { state: true }, busy: { state: true }, similar: { state: true }, private: { state: true }, to: { state: true }, detail: { state: true } };
 
   constructor() {
     super();
     this.files = [];
     this.to = ''; // here, in the personal inbox
+    // Title and text in two fields, for a capture that is written out: the
+    // choice is this device's.
+    this.detail = false;
+    try { this.detail = localStorage.getItem('gtd.capture.detail') === '1'; } catch { /* private browsing */ }
     // Privacy mode (the switch is in the title bar): nothing from the past
     // appears on this screen.
     this.private = privacy.on;
@@ -31,7 +35,37 @@ class Capture extends View {
     window.removeEventListener('gtd-privacy', this._privacy);
   }
 
-  firstUpdated() { this.field.focus(); }
+  firstUpdated() { this.first.focus(); }
+
+  // With title and text apart, the capture is the title, an empty line and
+  // the text: what the server reads as title and notes of any capture.
+  get heading() { return this.querySelector('.capture-title'); }
+  get first() { return this.heading || this.field; }
+  get text() {
+    if (!this.detail) return this.field.value.trim();
+    return [this.heading.value.trim(), this.field.value.trim()].filter(Boolean).join('\n\n');
+  }
+  clear() {
+    this.field.value = '';
+    if (this.heading) this.heading.value = '';
+  }
+  async setDetail(on) {
+    const text = this.text;
+    this.detail = on;
+    this.split = null;
+    try { localStorage.setItem('gtd.capture.detail', on ? '1' : '0'); } catch { /* private browsing */ }
+    await this.updateComplete;
+    // What was typed stays: its first line is the title.
+    const [head, ...rest] = text.split('\n');
+    if (on) { this.heading.value = head; this.field.value = rest.join('\n').trim(); } else this.field.value = text;
+    this.grow();
+    this.first.focus();
+  }
+  onTitleKey(e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    if (e.metaKey || e.ctrlKey) this.submit(); else this.field.focus();
+  }
 
   // Where a capture can go besides the personal inbox here: a shared space
   // (Clarify then proposes it) or the inbox on a linked server. Values are
@@ -56,6 +90,10 @@ class Capture extends View {
   get field() { return this.querySelector('textarea'); }
 
   onKey(e) {
+    if (this.detail) { // Enter is a new line in the text; Ctrl+Enter captures
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); this.submit(); }
+      return;
+    }
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { // capture and decide right away
       e.preventDefault();
       this.submit(false, true);
@@ -76,7 +114,7 @@ class Capture extends View {
     }
     const text = e.clipboardData?.getData('text') || '';
     const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
-    if (lines.length > 1 && !this.field.value.trim()) {
+    if (lines.length > 1 && !this.detail && !this.field.value.trim()) {
       e.preventDefault();
       this.field.value = text.trim();
       this.split = lines;
@@ -89,7 +127,7 @@ class Capture extends View {
   // Enter captures, whatever is shown.
   lookup() {
     clearTimeout(this._lookup);
-    const text = this.field.value.trim();
+    const text = (this.detail ? this.heading.value : this.field.value).trim();
     if (this.private || text.length < 8 || text.includes('\n')) {
       this.similar = null;
       return;
@@ -97,7 +135,7 @@ class Capture extends View {
     this._lookup = setTimeout(async () => {
       try {
         const res = await store.search(text);
-        if (this.private || this.field.value.trim() !== text) return; // switched off or typed on meanwhile
+        if (this.private || (this.detail ? this.heading?.value : this.field.value).trim() !== text) return; // switched off or typed on meanwhile
         this.similar = res.hits.filter((h) => h.state !== 'trashed').slice(0, 4);
       } catch { /* suggestions are optional */ }
     }, 350);
@@ -105,11 +143,11 @@ class Capture extends View {
 
   // Add what was typed to an existing item's thread instead of capturing it.
   async addTo(hit) {
-    const text = this.field.value.trim();
+    const text = this.text;
     if (!text) return;
     await this.run(async () => {
       await store.comment(hit, text);
-      this.field.value = '';
+      this.clear();
       this.similar = null;
       this.grow();
       toast(t('capture.added', { title: hit.title }));
@@ -138,7 +176,7 @@ class Capture extends View {
   // submit captures what is in the box. With clarify it is captured as one
   // item and Clarify opens on it at once, ahead of the rest of the inbox.
   async submit(asLines, clarify) {
-    const text = this.field.value.trim();
+    const text = this.text;
     if ((!text && !this.files.length) || this.busy) return;
     if (this.split && asLines === undefined) return; // answer the question first
     this.busy = true;
@@ -154,7 +192,7 @@ class Capture extends View {
       // The next thought is private again unless it is sent elsewhere on purpose.
       this.to = '';
       this.sent = to.link || made?.sent || '';
-      this.field.value = '';
+      this.clear();
       this.files = [];
       this.split = null;
       this.similar = null;
@@ -169,7 +207,7 @@ class Capture extends View {
       go('/clarify?item=' + encodeURIComponent(made.id));
       return;
     }
-    this.field.focus();
+    this.first.focus();
   }
 
   render() {
@@ -177,15 +215,17 @@ class Capture extends View {
       <p class="capture-brand">${logo(34)}gtd</p>
       ${this.places.length > 1 || this.people.length ? html`
         <div class="capture-to" title=${t('capture.to_hint')}>
-          ${chips(this.places, [this.to], (v) => { this.to = v; this.field.focus(); })}
+          ${chips(this.places, [this.to], (v) => { this.to = v; this.first.focus(); })}
           ${this.people.length ? html`<select class=${this.to.startsWith('user:') ? 'on' : ''} aria-label=${t('capture.to_person')}
-            @change=${(e) => { this.to = e.target.value; this.field.focus(); }}>
+            @change=${(e) => { this.to = e.target.value; this.first.focus(); }}>
             <option value="" ?selected=${!this.to.startsWith('user:')}>${t('capture.to_person')}</option>
             ${this.people.map((p) => html`<option value=${'user:' + p.id} ?selected=${this.to === 'user:' + p.id}>→ ${p.name}</option>`)}
           </select>` : nothing}
         </div>` : nothing}
-      <section class="capture">
-        <textarea rows="1" placeholder=${t('capture.placeholder')} aria-label=${t('nav.capture')}
+      <section class="capture ${this.detail ? 'detail' : ''}">
+        ${this.detail ? html`<input class="capture-title" type="text" maxlength="200" placeholder=${t('capture.title')} aria-label=${t('capture.title')}
+          @keydown=${(e) => this.onTitleKey(e)} @input=${() => this.lookup()}>` : nothing}
+        <textarea rows=${this.detail ? 5 : 1} placeholder=${this.detail ? t('capture.body') : t('capture.placeholder')} aria-label=${this.detail ? t('capture.body') : t('nav.capture')}
           @keydown=${(e) => this.onKey(e)} @paste=${(e) => this.onPaste(e)} @drop=${(e) => this.onDrop(e)} @dragover=${(e) => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); }} @input=${() => { this.grow(); this.lookup(); if (this.split) this.split = null; }}></textarea>
         ${this.split ? html`
           <div class="buttons">
@@ -198,6 +238,8 @@ class Capture extends View {
             <input type="file" accept="image/*" capture hidden @change=${(e) => this.addFiles(e)}></label>
           <label class="iconbtn" title=${t('capture.file')}>${icon.clip}
             <input type="file" multiple hidden @change=${(e) => this.addFiles(e)}></label>
+          <button class="iconbtn capture-detail ${this.detail ? 'on' : ''}" title=${t('capture.detail_hint')} aria-pressed=${this.detail ? 'true' : 'false'}
+            @click=${() => this.setDetail(!this.detail)}>${t('capture.detail')}</button>
           ${fileChips(this.files, (i) => { this.files = this.files.filter((_, j) => j !== i); })}
           <span class="capture-go">
           <span class="captured ${this.done ? 'show' : ''}" role="status">${this.done ? (this.waits ? t('offline.captured') : this.sent ? t('capture.sent', { name: this.sent }) : t('capture.done')) : ''}</span>
@@ -206,7 +248,7 @@ class Capture extends View {
           </span>
         </div>
       </section>
-      <p class="capture-hint hint">${t('capture.hint')}</p>
+      <p class="capture-hint hint">${t(this.detail ? 'capture.hint_detail' : 'capture.hint')}</p>
       ${store.me?.new ? html`<p class="capture-new">${t('capture.new_here')} <a href="help?doc=intro">${t('help.intro')}</a></p>` : nothing}
       ${this.similar?.length ? html`
         <section class="capture-similar">

@@ -111,6 +111,11 @@ always has it.
   the notes.
 - Shift+Enter adds a line. Pasting several lines asks whether that is one item or
   one per line.
+- **Title + text** under the field gives you two fields, for something you want to
+  spell out: a title, and a text in which Enter is a new line and Markdown works.
+  Enter in the title goes to the text; Ctrl+Enter (⌘+Enter) captures. The result is
+  an ordinary capture whose first line is the title. The page stays in that mode on
+  this device until you switch it off.
 - Paste or drop an image or file into the field, or use the camera and paperclip.
 - `c` jumps to Capture. Ctrl+N (or Alt+N) opens a quick capture on any page without
   leaving it.

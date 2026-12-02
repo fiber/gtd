@@ -227,6 +227,8 @@ is deliberate: no counts, no suggestions, nothing to pull you in.
 
 - One thought per capture. Half a sentence is enough: "tap in kitchen drips ask landlord".
 - Shift+Enter adds a line. Pasting several lines asks whether that is one item or one per line.
+- For something that needs explaining, such as an issue you pass to a colleague,
+  **Title + text** under the field gives you a title and a text field.
 - The camera and paperclip buttons attach a photo or file, with or without text.
 - `c` jumps to Capture from anywhere on a keyboard. `Ctrl+N` (or `Alt+N`) opens a
   quick capture on any page without leaving it.
