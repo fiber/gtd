@@ -12,7 +12,7 @@ and buttons are the English ones; German is in Settings.
 | get a thought out of my head | **Capture**, or `c`, or Ctrl+N from any page. See *Capture*. |
 | be reminded of my morning routine | A note with **Show this note on my Inbox page**. See *Capture*. |
 | put existing actions or projects into a project | **Add existing…** on the project's page. See *Projects and plans*. |
-| put something into a colleague's inbox | **→ someone's inbox…** on the Capture page. See *Capture*. |
+| put something into a colleague's inbox | The chip **→ their name** on the Capture page. See *Capture*. |
 | not pick an area every time | **Settings › My default area** on the area's page. See *Areas*. |
 | learn the method | **Getting started**, the other tab of Help. See *The method in brief*. |
 | decide what a capture is | **Inbox › Process inbox**. See *Clarify*. |
@@ -123,7 +123,8 @@ always has it.
 - **Already there?** While you type, up to four existing items that say the same are
   listed. **Add to this instead** puts your text into that item's thread.
 - With a linked server, pick **→ name** before capturing to send it there.
-- **→ someone's inbox…** above the field sends the capture straight into the inbox
+- A chip **→ name** above the field (with more than five colleagues: **→ someone's
+  inbox…**, which opens their names) sends the capture straight into the inbox
   of another person with an account here, with its files. They find it marked
   "from" you and decide what it becomes. You keep a line in your trash that says
   where it went, and nothing else: it is not an action of yours that waits for

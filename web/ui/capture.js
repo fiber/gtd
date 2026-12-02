@@ -5,7 +5,7 @@ import { t } from './i18n.js';
 import { View, html, nothing, icon, stateChip, toast, go, chips, privacy, pastedFiles, fileChips, logo } from './widgets.js';
 
 class Capture extends View {
-  static properties = { files: { state: true }, split: { state: true }, done: { state: true }, busy: { state: true }, similar: { state: true }, private: { state: true }, to: { state: true }, detail: { state: true } };
+  static properties = { files: { state: true }, split: { state: true }, done: { state: true }, busy: { state: true }, similar: { state: true }, private: { state: true }, to: { state: true }, detail: { state: true }, picking: { state: true } };
 
   constructor() {
     super();
@@ -82,6 +82,13 @@ class Capture extends View {
   // one's inbox ("user:<id>").
   get people() {
     return Object.entries(store.me?.names || {}).map(([id, name]) => ({ id, name })).filter((p) => (store.me.users || []).includes(p.name)).sort((a, b) => a.name.localeCompare(b.name));
+  }
+  // The chips above the field: the places, then the people. Up to five
+  // people are chips themselves; more are behind one chip that opens them.
+  get destinations() {
+    const people = this.people.map((p) => ({ value: 'user:' + p.id, text: '→ ' + p.name }));
+    if (people.length <= 5) return [...this.places, ...people];
+    return [...this.places, ...people.filter((p) => p.value === this.to), { value: 'pick', label: 'capture.to_person' }];
   }
   get dest() {
     const [kind, ...rest] = this.to.split(':');
@@ -215,12 +222,13 @@ class Capture extends View {
       <p class="capture-brand">${logo(34)}gtd</p>
       ${this.places.length > 1 || this.people.length ? html`
         <div class="capture-to" title=${t('capture.to_hint')}>
-          ${chips(this.places, [this.to], (v) => { this.to = v; this.first.focus(); })}
-          ${this.people.length ? html`<select class=${this.to.startsWith('user:') ? 'on' : ''} aria-label=${t('capture.to_person')}
-            @change=${(e) => { this.to = e.target.value; this.first.focus(); }}>
-            <option value="" ?selected=${!this.to.startsWith('user:')}>${t('capture.to_person')}</option>
-            ${this.people.map((p) => html`<option value=${'user:' + p.id} ?selected=${this.to === 'user:' + p.id}>→ ${p.name}</option>`)}
-          </select>` : nothing}
+          ${chips(this.destinations, [this.to], (v) => {
+            if (v === 'pick') { this.picking = !this.picking; return; }
+            this.to = v; this.picking = false; this.first.focus();
+          })}
+          ${this.picking ? html`<div class="capture-people">
+            ${chips(this.people.map((p) => ({ value: 'user:' + p.id, text: '→ ' + p.name })), [this.to], (v) => { this.to = v; this.picking = false; this.first.focus(); })}
+          </div>` : nothing}
         </div>` : nothing}
       <section class="capture ${this.detail ? 'detail' : ''}">
         ${this.detail ? html`<input class="capture-title" type="text" maxlength="200" placeholder=${t('capture.title')} aria-label=${t('capture.title')}

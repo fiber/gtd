@@ -369,7 +369,7 @@ action is then your step. **Take it back…** on your action ends the hand-over,
 a line to them.
 
 **Just telling them.** For something a colleague should know or deal with, where
-you do not need to follow up, pick **→ someone's inbox…** on the Capture page before
+you do not need to follow up, pick the chip with their name on the Capture page before
 you capture. It lands in their inbox, marked as from you, and is theirs from then on.
 
 **Anyone else** is a name. Choose **Someone else** and type it: the action stays

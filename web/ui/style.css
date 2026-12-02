@@ -248,8 +248,7 @@ button.show-more { width: 100%; margin-top: 6px; border-style: dashed; color: va
 .iconbtn:hover { background: var(--accent-soft); color: var(--accent-strong); }
 /* Capture and its companion stay together at the right, also when the bar wraps. */
 .capture-go { display: flex; align-items: center; gap: 6px; margin-left: auto; white-space: nowrap; }
-.capture-to select { width: auto; padding: 4px 26px 4px 10px; border-radius: 999px; font-size: .85rem; color: var(--muted); }
-.capture-to select.on { color: var(--fg, inherit); border-color: var(--accent); font-weight: 600; }
+.capture-people { flex-basis: 100%; }
 .capture .capture-title { font-size: 1.35rem; font-weight: 550; padding: 16px 18px 8px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none !important; width: 100%; }
 .capture.detail textarea { font-size: 1rem; font-weight: 400; padding-top: 12px; min-height: 120px; }
 .capture-detail { width: auto; padding: 0 10px; font-size: .82rem; color: var(--muted); }
