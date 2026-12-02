@@ -972,7 +972,15 @@ func (v *View) CaptureOnce(opID, text, fallbackTitle string, src core.Source, at
 	it := core.Item{ID: v.s.NewID(), Kind: core.KindCapture, State: core.StInbox, Title: title,
 		Original: text, Source: src, Attachments: atts}
 	if multi {
+		// A headline, an empty line and a text (what "Title + text" on the
+		// capture page, a mail or a hand-over sends): the text is the notes,
+		// without the headline again. Lines that simply follow one another
+		// stay whole, since their first line is not a title of its own.
+		// Original keeps everything either way.
 		it.Body = text
+		if head, rest, ok := strings.Cut(text, "\n\n"); ok && !strings.Contains(head, "\n") && strings.TrimSpace(rest) != "" {
+			it.Body = strings.TrimSpace(rest)
+		}
 	}
 	it.Source.By = v.user
 	it.AIGenerated = src.Via == core.ViaMCP // written by an assistant or agent (COLLAB §7)

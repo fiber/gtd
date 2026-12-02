@@ -107,8 +107,9 @@ Until you have clarified your first capture, the page has a line under the field
 that leads to **Getting started**. After that it is gone; Help (the question mark)
 always has it.
 
-- One thought per capture. The first line becomes the title; the whole text becomes
-  the notes.
+- One thought per capture. The first line becomes the title. With an empty line
+  after it, what follows becomes the notes; lines that simply follow one another
+  are kept whole as the notes.
 - Shift+Enter adds a line. Pasting several lines asks whether that is one item or
   one per line.
 - **Title + text** under the field gives you two fields, for something you want to

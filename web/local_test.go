@@ -847,3 +847,24 @@ func TestCaptureForSomeone(t *testing.T) {
 		t.Errorf("a refused capture arrived: %d in jo's inbox", len(in.Captures))
 	}
 }
+
+// TestCaptureHeadline: a capture written as a headline, an empty line and a
+// text has the text as its notes, without the headline again; lines that
+// follow one another stay whole. The original keeps everything.
+func TestCaptureHeadline(t *testing.T) {
+	s := newSite(t)
+	robin := s.login("robin")
+	for _, c := range []struct{ text, title, body string }{
+		{"Gate latch is loose\n\nSeen this morning.\n\n- it rattles", "Gate latch is loose", "Seen this morning.\n\n- it rattles"},
+		{"tap in kitchen drips\nask the landlord", "tap in kitchen drips", "tap in kitchen drips\nask the landlord"},
+		{"one line", "one line", ""},
+	} {
+		var cap struct{ ID string }
+		robin.ok("POST", "/api/v1/capture", map[string]any{"text": c.text}, &cap)
+		var iv ItemView
+		robin.ok("GET", "/api/v1/items/"+cap.ID, nil, &iv)
+		if iv.Title != c.title || iv.Body != c.body || iv.Original != c.text {
+			t.Errorf("%q: title %q, body %q, original %q", c.text, iv.Title, iv.Body, iv.Original)
+		}
+	}
+}
