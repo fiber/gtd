@@ -10,6 +10,7 @@ and buttons are the English ones; German is in Settings.
 |---|---|
 | get a thought out of my head | **Capture**, or `c`, or Ctrl+N from any page. See *Capture*. |
 | be reminded of my morning routine | A note with **Show this note on my Inbox page**. See *Capture*. |
+| put existing actions or projects into a project | **Add existing…** on the project's page. See *Projects*. |
 | not pick an area every time | **Settings › My default area** on the area's page. See *Areas*. |
 | decide what a capture is | **Inbox › Process inbox**. See *Clarify*. |
 | see what to do now | **Engage**. See *Engage*. |
@@ -245,6 +246,13 @@ open. To stop, drop it or set Repeat to "Does not repeat".
 **Project details** (top right of the plan) is the project's own page: its
 outcome and notes, its details, the thread, and below them its **open actions**
 (those of its sub-projects included) and its **sub-projects**. **Plan** leads back.
+
+**Add existing…** under those lists puts what is there already into the project.
+It offers open actions that are in no project, and open projects that could go
+under this one. Type to find them by their words; with the similarity search on,
+it also finds what means the same, and before you type it lists what is closest
+to the project. **Add as a step** makes an action a step of the project, **Add as
+a sub-project** puts a project under it. The list stays open for the next one.
 
 **Dependencies.** Drag action A onto action B and A waits for B. On a phone, use
 "Waits for" in A's details, or + Before / + After on the action. Lines beside the

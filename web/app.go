@@ -217,6 +217,8 @@ func (s *Server) initApp() {
 	m.HandleFunc("POST /api/v1/items/{id}/merge", s.user(s.mergeArea))
 	m.HandleFunc("POST /api/v1/items/{id}/default-area", s.user(s.setDefaultArea))
 	m.HandleFunc("POST /api/v1/items/{id}/on-inbox", s.user(s.setInboxNote))
+	m.HandleFunc("GET /api/v1/items/{id}/fits", s.user(s.fits))
+	m.HandleFunc("POST /api/v1/items/{id}/take", s.user(s.take))
 	m.HandleFunc("GET /api/v1/items/{id}/carry", s.user(s.carryOut))
 	m.HandleFunc("POST /api/v1/items/{id}/carried", s.user(s.carriedAway))
 	m.HandleFunc("POST /api/v1/carry", s.user(s.carryIn))

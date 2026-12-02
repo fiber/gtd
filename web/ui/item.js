@@ -16,7 +16,7 @@ class Note extends View {
   static properties = {
     itemId: {}, item: { state: true }, comments: { state: true }, editing: { state: true },
     preview: { state: true }, picks: { state: true }, showOriginal: { state: true }, more: { state: true },
-    showPreview: { state: true }, saveState: { state: true }, saved: { state: true }, moving: { state: true }, proposals: { state: true }, asking: { state: true }, grow: { state: true }, wording: { state: true }, taking: { state: true }, aiWait: { state: true }, areaSettings: { state: true }, noteFind: { state: true },
+    showPreview: { state: true }, saveState: { state: true }, saved: { state: true }, moving: { state: true }, proposals: { state: true }, asking: { state: true }, grow: { state: true }, wording: { state: true }, taking: { state: true }, aiWait: { state: true }, areaSettings: { state: true }, noteFind: { state: true }, adding: { state: true },
   };
 
   willUpdate(changed) {
@@ -24,6 +24,7 @@ class Note extends View {
       this.taking = false;
       this.areaSettings = false;
       this.noteFind = null;
+      this.adding = null;
       this.editing = false;
       this.grow = null;
       this.wording = null;
@@ -479,6 +480,26 @@ class Note extends View {
   }
 
   // Two areas that are one: this one goes into the other, with everything in it.
+  // Adding what exists to a project: the server says what fits (open actions
+  // without a project, projects that could go under it), by the words typed
+  // or, with none, by closeness to the project.
+  async findFits(q, wait = 200) {
+    clearTimeout(this._fitWait);
+    this._fitWait = setTimeout(async () => {
+      const id = this.item.id;
+      const res = await this.run(() => store.fits(id, q.trim()));
+      if (res && this.adding && this.item?.id === id) this.adding = { q: q.trim(), items: res.items || [], meaning: res.by_meaning };
+    }, wait);
+  }
+
+  async takeIn(b) {
+    if (!await this.run(() => store.take(this.item.id, b.id))) return;
+    const q = this.adding?.q || '';
+    await this.reload();
+    this.adding = { q, items: [] };
+    this.findFits(q, 0);
+  }
+
   async setOnInbox(on) {
     await this.run(() => store.onInbox(this.item.id, on));
     this.reload();
@@ -1105,6 +1126,19 @@ class Note extends View {
             ${(it.area_projects || []).length ? html`
               <h2>${t('project.subprojects')} <span class="n">${it.area_projects.length}</span></h2>
               ${it.area_projects.map((b) => row(b, { href: '/p/' + b.id, state: true }))}` : nothing}
+            ${editable && !this.editing && !['done', 'dropped', 'trashed'].includes(it.state) ? html`
+              <p><button class=${this.adding ? 'on' : ''} @click=${async () => {
+                this.adding = this.adding ? null : { q: '', items: [] };
+                if (this.adding) { this.findFits('', 0); await this.updateComplete; this.querySelector('.add-existing input')?.focus(); }
+              }}>${t('project.add_existing')}</button></p>` : nothing}
+            ${this.adding ? html`<div class="add-existing notice">
+              <input type="search" placeholder=${t('project.add_find')} @input=${(e) => this.findFits(e.target.value)}
+                @keydown=${(e) => { if (e.key === 'Escape') { e.stopPropagation(); this.adding = null; } }}>
+              ${!this.adding.q && this.adding.items.length ? html`<small>${t('project.add_close')}</small>` : nothing}
+              ${this.adding.items.map((b) => row(b, { state: true, href: (b.kind === 'project' ? '/p/' : '/i/') + b.id,
+                actions: html`<button @click=${(e) => { e.preventDefault(); e.stopPropagation(); this.takeIn(b); }}>${t(b.kind === 'project' ? 'project.add_sub' : 'project.add_step')}</button>` }))}
+              ${this.adding.items.length ? nothing : html`<span class="empty">${t(this.adding.q ? 'picker.empty' : 'project.add_none')}</span>`}
+            </div>` : nothing}
           </section>` : nothing}
 
         ${(it.attachments || []).length ? html`<div class="related"><label>${t('item.attachments')}</label>

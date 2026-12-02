@@ -2,7 +2,9 @@ package web
 
 import (
 	"fmt"
+	"net/url"
 	"slices"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -646,5 +648,62 @@ func TestInboxNote(t *testing.T) {
 	a := robin.create("robin", map[string]any{"kind": "action", "title": "Call Kim"})
 	if code, _ := robin.do("POST", "/api/v1/items/"+a+"/on-inbox", map[string]bool{"on": true}, nil); code == 200 {
 		t.Error("an action was put on the inbox page")
+	}
+}
+
+// TestAddExistingToProject: a project's page offers open actions without a
+// project and projects that could go under it, found by words; taking one
+// in makes it a step or a sub-project; what is in a project already, what
+// is done, the project itself and what lies above it are not offered.
+func TestAddExistingToProject(t *testing.T) {
+	s := newSite(t)
+	robin := s.login("robin")
+	area := robin.create("robin", map[string]any{"kind": "area", "title": "Yard"})
+	top := robin.create("robin", map[string]any{"kind": "project", "title": "Garden ready for spring", "area": area})
+	p := robin.create("robin", map[string]any{"kind": "project", "title": "Fix the fence quality", "parent": top})
+	free := robin.create("robin", map[string]any{"kind": "action", "state": "next", "title": "Measure the fence posts", "area": area})
+	robin.create("robin", map[string]any{"kind": "action", "state": "next", "title": "Paint the fence gate", "project": top})
+	done := robin.create("robin", map[string]any{"kind": "action", "state": "next", "title": "Buy fence nails", "area": area})
+	var dv ItemView
+	robin.ok("GET", "/api/v1/items/"+done, nil, &dv)
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "transition", "item": done, "base_rev": dv.Rev,
+		"changes": []map[string]any{{"field": "state", "old": "next", "new": "done"}}}}}, nil)
+	sub := robin.create("robin", map[string]any{"kind": "project", "title": "Fence posts replaced", "area": area})
+	fits := func(q string) []string {
+		t.Helper()
+		var out struct{ Items []Brief }
+		robin.ok("GET", "/api/v1/items/"+p+"/fits?q="+url.QueryEscape(q), nil, &out)
+		var titles []string
+		for _, b := range out.Items {
+			titles = append(titles, b.Title)
+		}
+		sort.Strings(titles)
+		return titles
+	}
+	if got := strings.Join(fits("fence"), "|"); got != "Fence posts replaced|Measure the fence posts" {
+		t.Fatalf("what fits: %s", got)
+	}
+	if got := fits("fence posts measure"); len(got) != 1 {
+		t.Errorf("all words: %v", got)
+	}
+	robin.ok("POST", "/api/v1/items/"+p+"/take", map[string]string{"item": free}, nil)
+	robin.ok("POST", "/api/v1/items/"+p+"/take", map[string]string{"item": sub}, nil)
+	var iv ItemView
+	robin.ok("GET", "/api/v1/items/"+free, nil, &iv)
+	if iv.Project != p {
+		t.Errorf("the action's project: %q", iv.Project)
+	}
+	var sv ItemView
+	robin.ok("GET", "/api/v1/items/"+sub, nil, &sv)
+	if sv.Parent != p {
+		t.Errorf("the sub-project's parent: %q", sv.Parent)
+	}
+	if got := fits("fence"); len(got) != 0 {
+		t.Errorf("offered again: %v", got)
+	}
+	for name, id := range map[string]string{"the project above": top, "itself": p, "a done action": done, "an action of a project": free} {
+		if code, _ := robin.do("POST", "/api/v1/items/"+p+"/take", map[string]string{"item": id}, nil); code == 200 {
+			t.Errorf("%s was taken in", name)
+		}
 	}
 }
