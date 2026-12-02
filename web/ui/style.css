@@ -327,6 +327,11 @@ button.capture-detail.on { background: var(--accent-soft); color: var(--accent-s
 .questions label { margin: 0; color: var(--accent-strong); white-space: nowrap; }
 .questions .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .questions .chips::-webkit-scrollbar { display: none; }
+/* On a wide screen every choice is shown: the row wraps instead of running out
+   of the box. A phone keeps one line that scrolls sideways, and its right edge
+   fades to say that there is more. */
+@media (min-width: 701px) { .questions > div { flex-wrap: nowrap; align-items: flex-start; } .questions > div > label { padding-top: 7px; } .questions .chips { flex-wrap: wrap; overflow: visible; } }
+@media (max-width: 700px) { .questions .chips { mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 24px; } }
 .questions .chip { flex: none; background: var(--surface); color: var(--text); }
 /* A choice with something lined up stands out: white, strong, with a dot.
    One that leads nowhere recedes into the panel, but can still be picked. */
