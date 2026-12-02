@@ -1086,7 +1086,7 @@ class Note extends View {
         ${(it.shared_with || []).length ? html`<p class="notice from-others">
           <span>${t('join.shared', { name: it.shared_with.map((n) => who(n)).join(', ') })}</span>
           <button @click=${async () => { if (await this.run(() => store.unjoin(it.id))) { toast(t('join.stopped')); this.reload(); } }}>${t('join.stop')}</button></p>` : nothing}
-        ${it.from_link && !it.hand_back ? html`<p class="notice">${t('item.delegated_to_you', { name: who(it.from_link) })}</p>` : nothing}
+        ${it.from_link && !it.hand_back ? html`<p class="notice">${t(it.taken_back ? 'item.taken_from_you' : 'item.delegated_to_you', { name: who(it.from_link) })}</p>` : nothing}
         ${(it.notices || []).slice(-1).map((n) => html`<p class="notice from-others">
           <span><b>${t('notification.' + n.type)}</b>${n.from ? ' · ' + who(n.from) : ''} · ${fmtTime(n.ts)}${
             it.notices.length > 1 ? ' · ' + t('inbox.notices', { n: it.notices.length }) : ''}</span>

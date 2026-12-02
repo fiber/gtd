@@ -90,8 +90,8 @@ func (s *Server) openCopy(v *store.View, user, id string) (*core.Item, error) {
 	if link, _ := fromLink(it); link == "" || it.Source.By != user {
 		return nil, fmt.Errorf("%w: item %s was not handed to you", core.ErrInvalid, it.ID)
 	}
-	if _, joined := s.joinOf(user, it.ID); joined || core.HandoverOutcome(core.OutcomeReopened, it.State) != "" {
-		return nil, fmt.Errorf("%w: item %s is closed or joined already", core.ErrConflict, it.ID)
+	if _, joined := s.joinOf(user, it.ID); joined || s.takenFrom(user)[it.ID] || core.HandoverOutcome(core.OutcomeReopened, it.State) != "" {
+		return nil, fmt.Errorf("%w: item %s is closed, joined already or was taken back", core.ErrConflict, it.ID)
 	}
 	return it, nil
 }

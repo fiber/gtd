@@ -502,8 +502,10 @@ two things:
 
 - **Take it back…** opens a field for a line to them; nothing happens until you
   confirm there (Esc or Cancel leaves it as it is). It is then your next action again;
-  they are told once, with your line, that it no longer waits for them. Their copy
-  stays theirs. After that every button is there again: drop it, park it, give it
+  they are told once, with your line, that it no longer waits for them. If they
+  have not touched their copy (it is still in their inbox), it goes to their trash;
+  what they made of it stays theirs, marked as taken back, and can no longer be
+  handed back or joined. Given to them again later, it arrives as a new copy. After that every button is there again: drop it, park it, give it
   to someone else.
 - **Done**, for when they are through with it. They are not told: it usually
   follows their own "done".

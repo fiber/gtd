@@ -359,6 +359,7 @@ type ItemView struct {
 	// its end are told to them. CloseWith: given away, it closes when the
 	// other is done.
 	CanJoin    bool     `json:"can_join,omitempty"`
+	TakenBack  bool     `json:"taken_back,omitempty"` // a copy whose origin took it back
 	JoinedWith *Named   `json:"joined_with,omitempty"`
 	SharedWith []string `json:"shared_with,omitempty"`
 	CloseWith  bool     `json:"close_with,omitempty"`
@@ -553,6 +554,9 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 			if own, err := v.Find(j.Item); err == nil {
 				iv.JoinedWith = &Named{ID: own.ID, Title: own.Title, Kind: own.Kind, State: own.State}
 			}
+		}
+		if iv.TakenBack = s.takenFrom(v.User())[it.ID]; iv.TakenBack {
+			iv.HandBack = false
 		}
 		iv.CanJoin = iv.HandBack
 	}

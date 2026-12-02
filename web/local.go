@@ -152,7 +152,7 @@ func (s *Server) giveTo(user string, it *core.Item, st *core.State, apply func(.
 			text += "\n\n(Not yet: it waits for \"" + strings.Join(first, "\", \"") + "\" first.)"
 		}
 	}
-	if _, err := theirs.CaptureOnce(linkOp(from, to.ID, "hand/"+it.ID), text, "",
+	if _, err := theirs.CaptureOnce(linkOp(from, to.ID, fmt.Sprintf("hand/%s/%d", it.ID, it.Rev)), text, "", // given again after taking it back: a new copy
 		core.Source{Via: core.ViaHandover, Ref: from + ":" + it.ID}, slices.Clone(it.Attachments)); err != nil {
 		return err
 	}

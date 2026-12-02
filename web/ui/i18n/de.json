@@ -610,6 +610,7 @@
  "item.take_back_ask": "Von {name} zurücknehmen? Es wird wieder deine nächste Aktion, und sie erfahren es.",
  "item.take_back_note": "Eine Zeile für {name} (optional)",
  "item.taken_back": "Es ist wieder deins. {name} weiß Bescheid.",
+ "item.taken_from_you": "{name} hat dir dies gegeben und es zurückgenommen. Es wartet nicht mehr auf dich; was du damit machst, ist deine Sache.",
  "item.target": "Ziel {date}",
  "item.trashed_toast": "In den Papierkorb verschoben.",
  "item.unavailable": "nicht verfügbarer Eintrag",

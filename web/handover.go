@@ -32,14 +32,17 @@ import (
 
 // linkNote is a comment or an outcome on its way to the other copy.
 type linkNote struct {
-	ID      string    `json:"id"`             // the same on every attempt
-	Link    string    `json:"link,omitempty"` // the link it waits for (not sent)
-	Origin  string    `json:"origin"`         // the item's ID on the server that handed it over
-	To      string    `json:"to"`             // which copy it is for: "origin" or "copy"
-	Kind    string    `json:"kind"`           // "comment" or "outcome"
-	Outcome string    `json:"outcome,omitempty"`
-	Text    string    `json:"text,omitempty"`
-	Queued  time.Time `json:"queued,omitzero"` // when it was queued here (not sent)
+	ID      string `json:"id"`             // the same on every attempt
+	Link    string `json:"link,omitempty"` // the link it waits for (not sent)
+	Origin  string `json:"origin"`         // the item's ID on the server that handed it over
+	To      string `json:"to"`             // which copy it is for: "origin" or "copy"
+	Kind    string `json:"kind"`           // "comment" or "outcome"
+	Outcome string `json:"outcome,omitempty"`
+	Text    string `json:"text,omitempty"`
+	// Taken: with this line the origin takes back what it handed over, or
+	// no longer wants it. (A version that does not know it reads a line.)
+	Taken  bool      `json:"taken,omitempty"`
+	Queued time.Time `json:"queued,omitzero"` // when it was queued here (not sent)
 }
 
 const (
@@ -159,7 +162,7 @@ func (s *Server) takenBack(user string, it *core.Item, opID, text string) {
 	if why, ok := s.takeNote.LoadAndDelete(it.ID); ok && why.(string) != "" {
 		text += "\n\n" + why.(string)
 	}
-	s.queueNote(user, to, linkNote{ID: "b-" + opID, Origin: it.ID, To: noteToCopy, Kind: noteComment, Text: text})
+	s.queueNote(user, to, linkNote{ID: "b-" + opID, Origin: it.ID, To: noteToCopy, Kind: noteComment, Text: text, Taken: true})
 }
 
 // waitAgain puts a given-away action that was just unblocked back among what
@@ -520,6 +523,9 @@ func (s *Server) handBack(w http.ResponseWriter, r *http.Request, a actor) error
 	if link == "" || it.Source.By != a.user {
 		return fmt.Errorf("%w: item %s was not handed to you by a linked server", core.ErrInvalid, it.ID)
 	}
+	if s.takenFrom(a.user)[it.ID] {
+		return fmt.Errorf("%w: item %s was taken back by the one who gave it to you", core.ErrConflict, it.ID)
+	}
 	if j, joined := s.joinOf(a.user, it.ID); joined {
 		return fmt.Errorf("%w: item %s is joined with %s: stop sharing there to give it back", core.ErrConflict, it.ID, j.Item)
 	}
@@ -550,17 +556,56 @@ func (s *Server) handBack(w http.ResponseWriter, r *http.Request, a actor) error
 	return reply(w, map[string]bool{"ok": true})
 }
 
-// copyOf finds the user's copy of an item a link handed over.
+// copyOf finds the user's copy of an item a link handed over: the latest,
+// if it was taken back and given again.
 func copyOf(v *store.View, user, link, origin string) *core.Item {
+	var latest *core.Item
 	for _, sp := range v.Spaces() {
 		found, err := v.Items(sp.ID, func(it *core.Item) bool {
 			return it.Source.Via == core.ViaHandover && it.Source.Ref == link+":"+origin && it.Source.By == user
 		})
-		if err == nil && len(found) > 0 {
-			return found[0]
+		if err != nil {
+			continue
+		}
+		for _, it := range found {
+			if latest == nil || it.ID > latest.ID {
+				latest = it
+			}
 		}
 	}
-	return nil
+	return latest
+}
+
+// takenFrom are the user's copies whose origin took them back.
+func (s *Server) takenFrom(user string) map[string]bool {
+	m := map[string]bool{}
+	s.st.GetUserState(user, "taken-from", &m)
+	return m
+}
+
+// withdrawn records that the origin took back what it gave the user. The
+// copy can no longer be handed back or joined. If the user has not touched
+// it (a capture still in their inbox), it leaves the inbox for the trash:
+// the one who put it there took it away again. Anything they made of it
+// stays theirs. A join ends: the item that stood in is the user's alone.
+func (s *Server) withdrawn(v *store.View, user string, cp *core.Item) error {
+	s.linkMu.Lock()
+	m := s.takenFrom(user)
+	m[cp.ID] = true
+	err := s.st.PutUserState(user, "taken-from", m)
+	s.linkMu.Unlock()
+	if err != nil {
+		return err
+	}
+	if _, joined := s.joinOf(user, cp.ID); joined {
+		return s.setJoins(user, func(all []join) []join { return slices.DeleteFunc(all, func(j join) bool { return j.Copy == cp.ID }) })
+	}
+	if cp.Kind != core.KindCapture || cp.State != core.StInbox {
+		return nil
+	}
+	_, err = v.Apply(cp.Space, core.Op{Via: core.ViaLink, Type: core.OpTransition, Item: cp.ID, BaseRev: cp.Rev,
+		Changes: []core.FieldChange{{Field: "state", Old: mustJSON(core.StInbox), New: mustJSON(core.StTrashed)}}})
+	return err
 }
 
 // applyNote adds a note from a link to the thread of the item it is about.
@@ -575,7 +620,7 @@ func (s *Server) applyNote(v *store.View, user, link string, n linkNote) (handle
 	if n.ID == "" || len(n.ID) > 80 || len(n.Text) > maxNoteText {
 		return true, nil
 	}
-	var it *core.Item
+	var it, cp *core.Item
 	switch n.To {
 	case noteToOrigin:
 		if s.handed(user)[n.Origin] == link {
@@ -586,6 +631,9 @@ func (s *Server) applyNote(v *store.View, user, link string, n linkNote) (handle
 			return false, nil // an origin reports no outcome (yet)
 		}
 		if it = copyOf(v, user, link, n.Origin); it != nil {
+			if cp = it; s.takenFrom(user)[it.ID] {
+				return true, nil // taken back: nothing more arrives for it
+			}
 			if j, joined := s.joinOf(user, it.ID); joined {
 				it, _ = v.Find(j.Item) // the item that stands in for it
 			}
@@ -607,6 +655,12 @@ func (s *Server) applyNote(v *store.View, user, link string, n linkNote) (handle
 		return false, nil // an outcome this version does not know
 	case err != nil:
 		return false, err
+	}
+	if n.Taken && cp != nil {
+		if cp, err = v.Find(cp.ID); err == nil {
+			err = s.withdrawn(v, user, cp)
+		}
+		return true, err
 	}
 	if n.Kind == noteOutcome && n.Outcome == core.OutcomeDone && n.To == noteToOrigin {
 		if err := s.closeWith(v, user, it.ID); err != nil {

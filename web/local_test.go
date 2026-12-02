@@ -275,6 +275,9 @@ func TestTakeBackWithNote(t *testing.T) {
 		t.Errorf("taking back what was not given: %d", code)
 	}
 	robin.ok("POST", "/api/v1/items/"+a+"/delegate", map[string]string{"to": "@jo"}, nil)
+	var got struct{ Captures []Brief }
+	jo.ok("GET", "/api/v1/inbox", nil, &got)
+	first := got.Captures[0].ID
 	var iv ItemView
 	robin.ok("GET", "/api/v1/items/"+a, nil, &iv)
 	if strings.Join(iv.Transitions, ",") != "done" {
@@ -286,12 +289,57 @@ func TestTakeBackWithNote(t *testing.T) {
 	if iv.State != core.StNext || iv.WaitingOn != "" || iv.HandedTo != "" || len(iv.Transitions) < 3 {
 		t.Errorf("taken back: %s waiting_on=%q handed_to=%q moves %v", iv.State, iv.WaitingOn, iv.HandedTo, iv.Transitions)
 	}
+	// Jo had not touched the copy: it left the inbox for the trash, with
+	// the line, and can be neither handed back nor joined.
 	var in struct{ Captures []Brief }
 	jo.ok("GET", "/api/v1/inbox", nil, &in)
+	if len(in.Captures) != 0 {
+		t.Fatalf("jo's inbox after robin took it back: %+v", in.Captures)
+	}
+	var cp ItemView
+	jo.ok("GET", "/api/v1/items/"+first, nil, &cp)
+	if cp.State != core.StTrashed || !cp.TakenBack || cp.HandBack || cp.CanJoin {
+		t.Errorf("jo's copy: %s taken_back=%v hand_back=%v can_join=%v", cp.State, cp.TakenBack, cp.HandBack, cp.CanJoin)
+	}
 	var thread []struct{ From, Body string }
-	jo.ok("GET", "/api/v1/items/"+in.Captures[0].ID+"/comments", nil, &thread)
+	jo.ok("GET", "/api/v1/items/"+first+"/comments", nil, &thread)
 	if len(thread) != 1 || !strings.Contains(thread[0].Body, "taken back") || !strings.Contains(thread[0].Body, "I am at the gate anyway.") {
 		t.Errorf("jo's thread: %+v", thread)
+	}
+	if code, _ := jo.do("POST", "/api/v1/items/"+first+"/handback", map[string]string{"why": "x"}, nil); code != 409 {
+		t.Errorf("handing back what was taken back: %d", code)
+	}
+	// Given again, it arrives as a new copy, and the thread goes to that one.
+	robin.ok("POST", "/api/v1/items/"+a+"/delegate", map[string]string{"to": "@jo"}, nil)
+	jo.ok("GET", "/api/v1/inbox", nil, &in)
+	if len(in.Captures) != 1 || in.Captures[0].ID == first {
+		t.Fatalf("jo's inbox after robin gave it again: %+v", in.Captures)
+	}
+	second := in.Captures[0].ID
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "comment", "item": a, "payload": map[string]any{"body": "After all, please."}}}}, nil)
+	thread = nil
+	jo.ok("GET", "/api/v1/items/"+second+"/comments", nil, &thread)
+	if len(thread) != 1 || thread[0].Body != "After all, please." {
+		t.Errorf("the new copy's thread: %+v", thread)
+	}
+
+	// What jo made of a copy stays jo's when robin takes it back.
+	b := robin.create("robin", map[string]any{"kind": "action", "title": "Oil the hinges"})
+	robin.ok("POST", "/api/v1/items/"+b+"/delegate", map[string]string{"to": "@jo"}, nil)
+	jo.ok("GET", "/api/v1/inbox", nil, &in)
+	kept := in.Captures[0].ID
+	if kept == second {
+		kept = in.Captures[1].ID
+	}
+	var kv ItemView
+	jo.ok("GET", "/api/v1/items/"+kept, nil, &kv)
+	jo.ok("POST", "/api/v1/ops", map[string]any{"space": "jo", "ops": []map[string]any{{"type": "transition", "item": kept, "base_rev": kv.Rev,
+		"changes": []map[string]any{{"field": "kind", "new": "action"}, {"field": "state", "new": "next"}}}}}, nil)
+	robin.ok("POST", "/api/v1/items/"+b+"/takeback", map[string]string{"note": ""}, nil)
+	kv = ItemView{}
+	jo.ok("GET", "/api/v1/items/"+kept, nil, &kv)
+	if kv.State != core.StNext || !kv.TakenBack || kv.HandBack {
+		t.Errorf("jo's action after robin took it back: %s taken_back=%v hand_back=%v", kv.State, kv.TakenBack, kv.HandBack)
 	}
 }
 
