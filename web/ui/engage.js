@@ -227,7 +227,7 @@ class Engage extends View {
           : html`<b>${f.count}</b> ${f.text || f.key}`} <small>${f.text && !f.key.startsWith('link:') ? f.key + ' · ' : ''}${t('flags.as_of', { time: fmtAgo(f.at) })}</small></span>
           ${f.url ? html`<a class="button" href=${f.url} target="_blank" rel="noopener">${t('flags.open')}</a>` : nothing}</p>`) : nothing}
       ${this.tab === 'today' ? html`<gtd-day></gtd-day>` : nothing}
-      ${!d || this.tab === 'agents' ? nothing : shown.length ? shown.map((b, i) => html`${this.tab === 'waiting' ? this.whom(b, shown, i) : this.tab === '' ? this.heading(b, shown, i) : nothing}${row(b, { state: !!this.tab, noProject: this.tab === '', noWhom: this.tab === 'waiting' && !b.signal && !b.back, actions: b.back ? this.close(b) : this.tab && this.tab !== 'today' ? null : this.actions(b) })}`)
+      ${!d || this.tab === 'agents' ? nothing : shown.length ? shown.map((b, i) => html`${this.tab === 'waiting' ? this.whom(b, shown, i) : this.tab === '' ? this.heading(b, shown, i) : nothing}${row(b, { state: !!this.tab, noProject: this.tab === '', noWhom: this.tab === 'waiting' && !b.signal && !b.back, actions: b.back ? this.close(b) : this.tab && this.tab !== 'today' ? null : this.actions(b) })}${this.tab === 'waiting' && b.said ? html`<p class="agent-said">${b.said}</p>` : nothing}`)
         : html`<p class="empty">${t(this.tab === 'today' ? 'engage.empty_today' : this.tab ? 'engage.empty_tab' : 'engage.empty')}</p>`}
       ${!this.tab && d?.rest ? html`
         <button class="show-more" @click=${() => { this.all = true; this.reload(); }}>${t('engage.more', { n: d.rest })}</button>` : nothing}

@@ -30,6 +30,7 @@ and buttons are the English ones; German is in Settings.
 | keep what I wrote on an action as reference | **New note from this** on the action. See *Notes*. |
 | say that a task I was given is one I track already | **This is already one of mine…** on the copy. See *Delegating*. |
 | have my action close when the other is done | **Close this when they are done** on the action you gave away. See *Delegating*. |
+| have an agent answer the code review of its change | `gtdtool wait -gerrit …`; the agent names the change in the thread. See *Code review with an agent*. |
 | wait for a code change to merge | Set **Waiting for** to `gerrit:1234`. See *Signals and flags*. |
 | see what I finished lately | **Review › What got done**. See *Done*. |
 | let an AI agent work for me | A token for it, limited to an area. See *Agents*. |
@@ -917,10 +918,60 @@ wakes nobody, and neither does closing it.
 | `-every` | How often it looks (default 30 seconds). |
 | `-once` | Look once and leave: exit status 0 with news, 3 with none. For cron: `gtdtool wait -once … && claude -p "…"` starts an agent only when there is work. |
 | `-seen` | The file that remembers what was handed out (default `~/.gtd-wait/<name>.json`). |
+| `-gerrit` | Also watch the code review of the agent's work: `[user@]host` of the Gerrit SSH server. See *Code review with an agent*. |
+| `-gerrit-port` | Its port (default 29418; 0 leaves it to `~/.ssh/config`). |
+| `-gerrit-key` | A private key file for Gerrit, and then only that one. |
+| `-gerrit-source` | The name this Gerrit goes by in threads (default `gerrit`). |
 
 The action stays yours and stays waiting: an assistant cannot complete it. While
 the server cannot be reached the command keeps trying and says so once; a refused
 token ends it at once.
+
+### Code review with an agent
+
+An action you gave an agent stays **waiting for the agent** while its change is in
+review: the going to and fro with the reviewers is the agent's, not yours. You do
+not set the action to wait for `gerrit:1234` yourself (that is for a change you
+wait for without an agent, see *Signals and flags*).
+
+```
+gtdtool wait -on nis-agent -server https://<server> -token-file ~/.gtd-mcp-token \
+  -gerrit nis-agent@gerrit.example.org
+```
+
+- **The agent names its change in the thread**, as `gerrit:5344`, when it puts it
+  up for review. A task can name several; a follow-up change is named the same way.
+- **wait then looks at those changes too.** It returns when a reviewer, a person or
+  a review bot, said something new, and when a change is merged or abandoned. The
+  agent's own messages and the note of an upload wake nobody. It prints who said
+  what, in one line each; the agent reads the whole review in Gerrit.
+- **Where it stands** shows in **Engage › Waiting for**: each action carries the
+  first line of what the other side said last ("In review as gerrit:5344, second
+  round"). The same goes for what you gave to a person.
+- **It comes back to you** when the agent reports it done (every change merged,
+  nothing left) or asks you something: then it stands under **Back with you**.
+
+Gerrit is asked with the ssh of the machine the agent runs on, as `watch-gerrit`
+does. Nothing Gerrit says is sent to gtd by `wait`; only what the agent then
+writes in the thread is.
+
+What the agent does with a review is in its own instructions, not in gtd. A text
+to start from, for its `CLAUDE.md`:
+
+> When you put a change up for review, say so in the task's thread and name it as
+> `gerrit:<number>`. Start `gtdtool wait` again. When it returns with a review:
+> read all of it, also when nothing is marked blocking. For each finding say in the
+> thread what you do: fix it in this change, move it to a change of its own (name
+> it), or leave it, and why. Blocking findings are fixed in this change. Findings
+> marked important that are still open when the change is merged get a follow-up
+> change; so does a fix you were still working on when someone merged. After three
+> rounds on one change without getting it through, stop and ask me. When every
+> change the task names is merged or abandoned and nothing is left, report the
+> task done, with the changes that carried it.
+
+Whether the agent pushes for review itself is a matter of the Gerrit account it
+has on its machine. With an account of its own, its uploads and replies are told
+apart from the reviewers'; `-gerrit` should name that account.
 
 ## Signals and flags
 

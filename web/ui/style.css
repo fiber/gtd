@@ -194,6 +194,7 @@ button.chip:hover { background: color-mix(in srgb, var(--c) 26%, transparent); }
 .chip.back-failed { --c: var(--bad); }
 .chip.back-needs_you { --c: var(--warn); }
 .chip.back { font-weight: 700; }
+p.agent-said { margin: -2px 0 6px 34px; color: var(--muted); font-size: .82rem; }
 .join-confirm { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
 .join-confirm span { flex: 1; min-width: 200px; }
 .notice.came-back { border-left-color: var(--ok); color: var(--text, inherit); }

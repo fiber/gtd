@@ -220,6 +220,11 @@ for {
 While the server cannot be reached `Wait` keeps trying and calls `w.Failing`
 once, if set.
 
+`w.Held()` returns everything the last look read, news or not: the actions that
+wait for you and your own tasks, with text and threads. A program that watches
+something else for those items (gtdtool watches the code review of a change a
+thread names) reads them there instead of asking again.
+
 An action handed to you stays the user's and stays waiting: you cannot complete
 it. Write the result into its thread with `Comment`, signed with your name, and
 the user closes it.

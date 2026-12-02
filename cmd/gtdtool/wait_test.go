@@ -189,3 +189,69 @@ func TestCallAndTools(t *testing.T) {
 		t.Errorf("a bare argument: %v", err)
 	}
 }
+
+// TestWaitReviews: with -gerrit, a change the agent names in a task's
+// thread is watched too. A reviewer's new message wakes the agent once, its
+// own messages and the note of an upload do not, and the merge is news.
+func TestWaitReviews(t *testing.T) {
+	s := newAgentSite(t)
+	var tok struct{ Token string }
+	s.do("POST", "/api/v1/me/tokens", map[string]any{"label": "builder", "scopes": []string{"mcp"}}, &tok)
+	server := strings.TrimSuffix(s.url, "/gtd")
+	seen := filepath.Join(t.TempDir(), "seen.json")
+	t.Setenv("GTD_TOKEN", tok.Token)
+	gerrit := func(answer string) { fakeSSH(t, answer+`{"type":"stats","rowCount":1}`+"\n", 0) }
+	wait := func() (string, error) {
+		var out bytes.Buffer
+		err := cmdWait([]string{"-on", "builder", "-server", server, "-once", "-seen", seen, "-gerrit", "builder@gerrit.example.org"}, &out, io.Discard)
+		return out.String(), err
+	}
+	a := s.action("Fix the parser")
+	var iv struct{ Rev uint64 }
+	s.do("GET", "/api/v1/items/"+a, nil, &iv)
+	s.do("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "patch", "item": a, "base_rev": iv.Rev,
+		"changes": []map[string]any{{"field": "waiting_on", "new": "builder"}}}}}, nil)
+	gerrit("")
+	if out, err := wait(); err != nil || !strings.Contains(out, "Fix the parser") || strings.Contains(out, "in review") {
+		t.Fatalf("the new action: %q %v", out, err)
+	}
+	// The agent pushes and says so in the thread.
+	body, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+		"params": map[string]any{"name": "comment", "arguments": map[string]string{"item_id": a, "text": "Up for review as gerrit:5344."}}})
+	req, _ := http.NewRequest("POST", s.url+"/mcp", bytes.NewReader(body))
+	req.Header.Set("Authorization", "Bearer "+tok.Token)
+	if res, err := http.DefaultClient.Do(req); err != nil || res.StatusCode != 200 {
+		t.Fatalf("the agent's comment: %v %v", res, err)
+	}
+	change := func(status string, messages string) string {
+		return `{"number":5344,"status":"` + status + `","url":"https://gerrit.example.org/c/net/+/5344","currentPatchSet":{"number":2},"comments":[` + messages + `]}` + "\n"
+	}
+	upload := `{"timestamp":100,"reviewer":{"name":"Builder","username":"builder"},"message":"Uploaded patch set 1."}`
+	own := `{"timestamp":150,"reviewer":{"name":"Builder","username":"builder"},"message":"Patch Set 1: done as asked"}`
+	bot := `{"timestamp":200,"reviewer":{"name":"Review Bot","username":"reviewbot"},"message":"Patch Set 1: Code-Review-1\n\nIMPORTANT: the loop never ends on empty input."}`
+	gerrit(change("NEW", upload+","+own))
+	if out, err := wait(); !errors.Is(err, errNothing) {
+		t.Errorf("woken by its own upload: %q %v", out, err)
+	}
+	gerrit(change("NEW", upload+","+own+","+bot))
+	out, err := wait()
+	if err != nil || !strings.Contains(out, "1 of your changes in review have news") || !strings.Contains(out, `gerrit:5344 of "Fix the parser"  (id `+a+", patch set 2, new)") ||
+		!strings.Contains(out, "Review Bot: Patch Set 1: Code-Review-1 IMPORTANT: the loop never ends on empty input.") || strings.Contains(out, "waiting for builder") {
+		t.Errorf("the review: %q %v", out, err)
+	}
+	if out, err := wait(); !errors.Is(err, errNothing) {
+		t.Errorf("the same review twice: %q %v", out, err)
+	}
+	gerrit(change("MERGED", upload+","+own+","+bot))
+	if out, err := wait(); err != nil || !strings.Contains(out, "now merged") {
+		t.Errorf("the merge: %q %v", out, err)
+	}
+	if out, err := wait(); !errors.Is(err, errNothing) {
+		t.Errorf("the merge twice: %q %v", out, err)
+	}
+	// Without -gerrit nothing of this is asked.
+	var plain bytes.Buffer
+	if err := cmdWait([]string{"-on", "builder", "-server", server, "-once", "-seen", seen}, &plain, io.Discard); !errors.Is(err, errNothing) {
+		t.Errorf("without -gerrit: %q %v", plain.String(), err)
+	}
+}

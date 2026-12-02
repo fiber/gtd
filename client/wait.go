@@ -38,6 +38,7 @@ type Waiter struct {
 
 	mu   sync.Mutex
 	seen map[string]string // without a file
+	held []Item
 }
 
 // What a News is about.
@@ -96,6 +97,16 @@ func sameName(a, b string) bool {
 	return a != "" && b != "" && key(a) == key(b)
 }
 
+// Held returns everything the agent has, as the last Look read it, with
+// text and threads: the actions that wait for it and its own tasks, news or
+// not. A caller that watches something else for those items (a code review
+// they name) reads them here instead of asking again.
+func (w *Waiter) Held() []Item {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return append([]Item(nil), w.held...)
+}
+
 // Look looks once and returns what is news, marking it as handed out.
 func (w *Waiter) Look(ctx context.Context) ([]News, error) {
 	w.mu.Lock()
@@ -138,11 +149,14 @@ func (w *Waiter) Look(ctx context.Context) ([]News, error) {
 	}
 	now := map[string]string{}
 	var news []News
+	var held []Item
+	defer func() { w.held = held }()
 	for _, e := range all {
 		it, err := w.Client.GetItem(ctx, e.id)
 		if err != nil {
 			return nil, err
 		}
+		held = append(held, *it)
 		said := it.Earlier + len(it.Thread)
 		mark := fmt.Sprintf("rev %d, %d in the thread", it.Rev, said)
 		if e.own {

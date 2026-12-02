@@ -65,6 +65,7 @@ type Brief struct {
 	// Back: what the user waits for has come back to them (core.CameBack):
 	// "done", "failed" or "needs_you". The Waiting for list puts these first.
 	Back         string `json:"back,omitempty"`
+	Said         string `json:"said,omitempty"`      // … and the first line of what the other side said last
 	FromLink     string `json:"from_link,omitempty"` // the linked server that handed it over
 	Confidential bool   `json:"confidential,omitempty"`
 	// What may leave (core/restrict.go): the tier that holds for the item

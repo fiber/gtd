@@ -1255,6 +1255,9 @@ func (s *Server) engage(w http.ResponseWriter, r *http.Request, a actor) error {
 			if b.Back, err = cameBack(v, e.it); err != nil {
 				return err
 			}
+			if b.Said, err = lastSaid(v, e.it); err != nil {
+				return err
+			}
 			if b.Back != "" {
 				back++
 			}
@@ -1282,6 +1285,29 @@ func cameBack(v *store.View, it *core.Item) (string, error) {
 	}
 	what, _ := core.CameBack(thread)
 	return what, nil
+}
+
+// lastSaid is the first line of the latest thing the other side said in an
+// action's thread, an agent or whoever it was given to: where the work
+// stands, in their words.
+func lastSaid(v *store.View, it *core.Item) (string, error) {
+	thread, err := v.Comments(it.Space, it.ID)
+	if err != nil {
+		return "", err
+	}
+	for i := len(thread) - 1; i >= 0; i-- {
+		c := thread[i]
+		if c.Deleted || c.From == "" || c.Outcome != "" || strings.TrimSpace(c.Body) == "" {
+			continue
+		}
+		line, _, _ := strings.Cut(strings.TrimSpace(c.Body), "\n")
+		if r := []rune(strings.TrimSpace(line)); len(r) > 160 {
+			return string(r[:159]) + "…", nil
+		} else {
+			return string(r), nil
+		}
+	}
+	return "", nil
 }
 
 // byWhom orders the Waiting for list by who is waited for: one group per

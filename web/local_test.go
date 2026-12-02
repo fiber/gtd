@@ -903,6 +903,9 @@ func TestWaitingCameBack(t *testing.T) {
 		t.Fatalf("while it is worked on: %+v", l)
 	}
 	agent.ok("report", map[string]any{"agent": "builder", "session": "run-1", "status": "done", "message": "Painted."})
+	if l := waiting(); l.Items[0].Said != "Painted." || l.Items[1].Said != "" {
+		t.Errorf("what the agent said last: %q, %q", l.Items[0].Said, l.Items[1].Said)
+	}
 	if l := waiting(); l.Back != 1 || l.Items[0].ID != task || l.Items[0].Back != core.AgentDone || l.Items[1].Back != "" {
 		t.Errorf("after the report: back %d, %+v", l.Back, l.Items)
 	}

@@ -55,6 +55,7 @@ func cmdWait(args []string, stdout, stderr io.Writer) error {
 		server, tokenFile string
 		w                 client.Waiter
 		once              bool
+		g                 gerritWatch
 	)
 	fs := flag.NewFlagSet("wait", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -64,8 +65,12 @@ func cmdWait(args []string, stdout, stderr io.Writer) error {
 	fs.StringVar(&w.Seen, "seen", "", "")
 	fs.DurationVar(&w.Every, "every", 30*time.Second, "")
 	fs.BoolVar(&once, "once", false, "")
+	fs.StringVar(&g.gerrit, "gerrit", "", "")
+	fs.IntVar(&g.port, "gerrit-port", 29418, "")
+	fs.StringVar(&g.key, "gerrit-key", "", "")
+	fs.StringVar(&g.source, "gerrit-source", "gerrit", "")
 	if err := fs.Parse(args); err != nil || fs.NArg() > 0 || strings.TrimSpace(w.Name) == "" {
-		return errors.New("wait: want -on name [-server url] [-token-file file] [-every 30s] [-once] [-seen file]")
+		return errors.New("wait: want -on name [-server url] [-token-file file] [-every 30s] [-once] [-seen file] [-gerrit [user@]host [-gerrit-port 29418] [-gerrit-key file] [-gerrit-source gerrit]]")
 	}
 	tok, err := token("wait", tokenFile, ", the type for an assistant or agent")
 	if err != nil {
@@ -85,16 +90,45 @@ func cmdWait(args []string, stdout, stderr io.Writer) error {
 	w.Failing = func(err error) {
 		fmt.Fprintf(stderr, "gtdtool wait: %v (trying again every %s)\n", err, max(w.Every, 5*time.Second))
 	}
-	look := w.Wait
-	if once {
-		look = w.Look
+	// With -gerrit the changes the agent's tasks name are looked at as well
+	// (review.go). That Gerrit cannot be reached is said once and holds up
+	// nothing: what waits in gtd is still handed out.
+	ctx := context.Background()
+	every := max(w.Every, 5*time.Second)
+	var news []client.News
+	var reviewed []reviewNews
+	failing, deaf := false, false
+	for {
+		news, err = w.Look(ctx)
+		if client.Refused(err) || err != nil && once {
+			return fmt.Errorf("wait: %w", err)
+		}
+		if err != nil {
+			if !failing {
+				w.Failing(err)
+			}
+			failing = true
+		} else if failing = false; g.gerrit != "" {
+			var rerr error
+			if reviewed, rerr = g.reviews(w.Held(), strings.TrimSuffix(w.Seen, ".json")+".reviews.json"); rerr != nil && !deaf {
+				fmt.Fprintf(stderr, "gtdtool wait: the reviews could not be read: %v\n", rerr)
+			}
+			deaf = rerr != nil
+		}
+		if len(news) > 0 || len(reviewed) > 0 {
+			break
+		}
+		if once {
+			return errNothing
+		}
+		time.Sleep(every)
 	}
-	news, err := look(context.Background())
-	switch {
-	case err != nil:
-		return fmt.Errorf("wait: %w", err)
-	case len(news) == 0:
-		return errNothing
+	if len(reviewed) > 0 {
+		printReviews(stdout, reviewed)
+		if len(news) == 0 {
+			return nil
+		}
+		fmt.Fprintln(stdout)
 	}
 	fmt.Fprintf(stdout, "%d waiting for %s in gtd:\n", len(news), w.Name)
 	own := false

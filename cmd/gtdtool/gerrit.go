@@ -39,6 +39,7 @@ type gerritWatch struct {
 	// source is the name this Gerrit goes by in gtd: actions wait for
 	// "<source>:<change>". With two Gerrits, each watcher has its own.
 	source string
+	more   string // further options of "gerrit query", for the reviews
 	// One flag in gtd for everything a Gerrit query finds: "n changes wait".
 	pending, pendingKey, pendingText, pendingURL string
 }
@@ -63,6 +64,18 @@ type gerritChange struct {
 	URL    string      `json:"url"`
 	Type   string      `json:"type"` // "stats" on the last line, "error" on a refused query
 	Msg    string      `json:"message"`
+	// With --current-patch-set and --comments (review.go):
+	Patch struct {
+		Number json.Number `json:"number"`
+	} `json:"currentPatchSet"`
+	Messages []struct {
+		At int64 `json:"timestamp"`
+		By struct {
+			Name     string `json:"name"`
+			Username string `json:"username"`
+		} `json:"reviewer"`
+		Text string `json:"message"`
+	} `json:"comments"`
 }
 
 func (w *gerritWatch) run(stdout io.Writer) error {
@@ -190,7 +203,7 @@ func (w *gerritWatch) query(numbers []string, changes map[string]gerritChange) e
 	for i, n := range numbers {
 		terms[i] = "change:" + n
 	}
-	return w.ask(strings.Join(terms, " OR "), changes)
+	return w.ask(w.more+strings.Join(terms, " OR "), changes)
 }
 
 // ask runs one "gerrit query" and adds the changes it answers, by number.

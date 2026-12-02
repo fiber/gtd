@@ -80,6 +80,14 @@ const usage = `usage: gtdtool <command>
                         that starts an agent only when there is work
           -seen         the file that remembers what was handed out
                         (default ~/.gtd-wait/<name>.json)
+          -gerrit       also watch the code review of the agent's work: [user@]host of the
+                        Gerrit SSH server. A change the agent names in a task's thread as
+                        gerrit:5344 is looked at too; a reviewer's new message, a merge or
+                        an abandon is news. Asked with this machine's ssh, as watch-gerrit
+                        does; nothing Gerrit says is sent to gtd
+          -gerrit-port  its port (default 29418; 0 leaves it to ~/.ssh/config)
+          -gerrit-key   a private key file for Gerrit, and then only that one
+          -gerrit-source  the name this Gerrit goes by in threads (default gerrit)
 
   gtdtool tools [-server url] [-token-file file]
         List what the token may do in gtd: the same tools an assistant gets.
