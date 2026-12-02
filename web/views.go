@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -452,6 +453,48 @@ func (s *Server) tokensFor(v *store.View, it *core.Item, lang string) tokens {
 			return "", false
 		},
 		unavailable: s.t(lang, "item.unavailable"),
+		doc:         s.docFinder(v),
+	}
+}
+
+// docFinder returns a lookup from a document's path to the note it is
+// synced into, among what the viewer can see. The path may be written
+// longer or shorter than the source knows it ("repo/reviews/x.md" for
+// "reviews/x.md", or just "x.md"): it matches where one ends with the other
+// at a slash. If that fits several notes, a path that is exactly one of them
+// wins, and otherwise none is chosen. The index is built at the first lookup.
+func (s *Server) docFinder(v *store.View) func(string) (string, string, bool) {
+	type doc struct{ path, id, title string }
+	var docs []doc
+	var once sync.Once
+	return func(path string) (string, string, bool) {
+		once.Do(func() {
+			for _, sp := range v.Spaces() {
+				st, err := v.State(sp.ID)
+				if err != nil {
+					continue
+				}
+				st.Each(func(it *core.Item) {
+					if it.Tracked != nil && it.Kind == core.KindNote && it.State != core.StTrashed {
+						docs = append(docs, doc{it.Tracked.Path, it.ID, it.Title})
+					}
+				})
+			}
+		})
+		path = strings.TrimPrefix(path, "./")
+		var found []doc
+		for _, d := range docs {
+			if d.path == path {
+				return d.id, d.title, true
+			}
+			if strings.HasSuffix(d.path, "/"+path) || strings.HasSuffix(path, "/"+d.path) {
+				found = append(found, d)
+			}
+		}
+		if len(found) != 1 {
+			return "", "", false
+		}
+		return found[0].id, found[0].title, true
 	}
 }
 

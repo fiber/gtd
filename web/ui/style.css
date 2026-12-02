@@ -1102,3 +1102,5 @@ details.carry small { display: block; color: var(--muted); margin-top: 4px; }
 :root[data-accent] .nav-item.on svg { color: var(--accent); }
 nav a.switch .n.in { background: none; color: inherit; box-shadow: inset 0 0 0 1px currentColor; margin-left: 3px; }
 nav a.switch .n { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: .7rem; font-weight: 800; }
+a.doc-link { text-decoration: none; }
+a.doc-link code { color: var(--accent-strong); text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; cursor: pointer; }

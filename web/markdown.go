@@ -36,6 +36,9 @@ type tokens struct {
 	// user returns the display name of a participant.
 	user        func(id string) (name string, ok bool)
 	unavailable string // localized "unavailable item"
+	// doc finds the note a synced document's path stands for (tracked
+	// documents, "gtdtool docs sync"), if the viewer has exactly one such.
+	doc func(path string) (id, title string, ok bool)
 }
 
 var tokensKey = parser.NewContextKey()
@@ -204,7 +207,7 @@ func (tokenRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 // turns images into links to them.
 type linkTransformer struct{}
 
-func (linkTransformer) Transform(doc *ast.Document, _ text.Reader, pc parser.Context) {
+func (linkTransformer) Transform(doc *ast.Document, reader text.Reader, pc parser.Context) {
 	if on, _ := pc.Get(anchorsKey).(bool); on {
 		i := 0
 		for n := doc.FirstChild(); n != nil; n = n.NextSibling() {
@@ -213,11 +216,17 @@ func (linkTransformer) Transform(doc *ast.Document, _ text.Reader, pc parser.Con
 		}
 	}
 	var images []*ast.Image
+	var paths []*ast.CodeSpan
+	tk, _ := pc.Get(tokensKey).(tokens)
 	ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
 			return ast.WalkContinue, nil
 		}
 		switch x := n.(type) {
+		case *ast.CodeSpan:
+			if _, inLink := x.Parent().(*ast.Link); tk.doc != nil && !inLink {
+				paths = append(paths, x)
+			}
 		case *ast.Image:
 			images = append(images, x)
 		case *ast.Link:
@@ -227,6 +236,25 @@ func (linkTransformer) Transform(doc *ast.Document, _ text.Reader, pc parser.Con
 		}
 		return ast.WalkContinue, nil
 	})
+	// A file path written as code that names one of the viewer's synced
+	// documents opens that note: an agent's "full text: reviews/x.md" is then
+	// one click away. Anything else stays code.
+	for _, c := range paths {
+		var b strings.Builder
+		for t := c.FirstChild(); t != nil; t = t.NextSibling() {
+			if seg, ok := t.(*ast.Text); ok {
+				b.Write(seg.Segment.Value(reader.Source()))
+			}
+		}
+		path := strings.TrimSpace(b.String())
+		if !docPath(path) {
+			continue
+		}
+		if id, title, ok := tk.doc(path); ok {
+			esc := html.EscapeString
+			c.Parent().ReplaceChild(c.Parent(), c, &tokenNode{html: `<a class="doc-link" href="i/` + esc(id) + `" title="` + esc(title) + `"><code>` + esc(path) + `</code></a>`})
+		}
+	}
 	for _, img := range images {
 		link := ast.NewLink()
 		link.Destination, link.Title = img.Destination, img.Title
@@ -238,6 +266,20 @@ func (linkTransformer) Transform(doc *ast.Document, _ text.Reader, pc parser.Con
 		external(link, link.Destination)
 		img.Parent().ReplaceChild(img.Parent(), img, link)
 	}
+}
+
+// docPath says whether a code span could be the path of a document: one
+// word that ends like a text file.
+func docPath(s string) bool {
+	if len(s) < 4 || len(s) > 300 || strings.ContainsAny(s, " \t\n<>\"'`") {
+		return false
+	}
+	for _, ext := range []string{".md", ".markdown", ".txt"} {
+		if strings.HasSuffix(strings.ToLower(s), ext) {
+			return true
+		}
+	}
+	return false
 }
 
 func external(n ast.Node, dest []byte) {

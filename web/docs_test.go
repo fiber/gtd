@@ -65,6 +65,26 @@ func TestDocsOverHTTP(t *testing.T) {
 	if code, body := call(tok.Token, "POST", "/api/v1/docs/handbook/sync", sync, &res); code != 200 || res != (core.DocResult{Created: 2}) {
 		t.Fatalf("first sync with the token: %d %s", code, body)
 	}
+	// A path of a synced document, written as code, opens its note: for its
+	// owner, however much of the path is written, and for nobody else.
+	said := func(c *client, user, text string) string {
+		t.Helper()
+		id := c.create(user, map[string]any{"kind": "action", "state": "next", "title": "Read it"})
+		c.ok("POST", "/api/v1/ops", map[string]any{"space": user, "ops": []map[string]any{{"type": "comment", "item": id, "payload": map[string]string{"body": text}}}}, nil)
+		var thread []struct {
+			BodyHTML string `json:"body_html"`
+		}
+		c.ok("GET", "/api/v1/items/"+id+"/comments", nil, &thread)
+		return thread[0].BodyHTML
+	}
+	text := "Full text: `docs/setup.md`, also `setup.md`, not `other.md`, not `setup.go`, and [`usage.md`](https://example.org)."
+	got := said(robin, "robin", text)
+	if strings.Count(got, `<a class="doc-link" href="i/doc-setup" title="Setting up">`) != 2 || strings.Contains(got, `href="i/doc-usage"`) || !strings.Contains(got, "<code>other.md</code>") {
+		t.Errorf("robin's comment: %s", got)
+	}
+	if got := said(jo, "jo", text); strings.Contains(got, "doc-link") {
+		t.Errorf("jo's comment links robin's document: %s", got)
+	}
 	if code, body := call(tok.Token, "POST", "/api/v1/docs/Hand Book/sync", sync, nil); code != 400 {
 		t.Errorf("a bad source name: %d %s", code, body)
 	}

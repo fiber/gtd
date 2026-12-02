@@ -31,6 +31,7 @@ and buttons are the English ones; German is in Settings.
 | wait for a code change to merge | Set **Waiting for** to `gerrit:1234`. See *Signals and flags*. |
 | see what I finished lately | **Review › What got done**. See *Done*. |
 | let an AI agent work for me | A token for it, limited to an area. See *Agents*. |
+| open the file an agent names in a thread | Its path is a link once the file is synced. See *Documents that live elsewhere*. |
 | have an agent's Markdown files as notes | `gtdtool docs sync`. See *Documents that live elsewhere*. |
 | keep work and private life on two servers | Link them. See *Two servers: work and home*. |
 | move an area with everything in it to another server | **Settings** on the area's page, then **Move this area to another server**. See *Two servers: work and home*. |
@@ -391,6 +392,13 @@ Markdown files that have their home in a repository, such as what an agent write
 under `docs/`, can be notes that follow their files. Each file becomes a note; it is
 found by search, can be linked and discussed, and changes when the file does. It is
 not edited in gtd: its page says where it comes from.
+
+**A path opens its note.** Where a thread, a decision or a note names such a file
+as code, for example an agent writing "full text: `reviews/2026-12-02-ha-events.md`",
+the path is a link to the note once the file has been synced. It need not be
+written exactly as the source knows it: `repo/reviews/x.md` and plain `x.md` find
+`reviews/x.md` too, as long as only one of your documents fits. Only your own
+documents are linked, and a path that fits none stays as it is.
 
 The machine that has the files sends them, with `gtdtool docs sync` and a token of
 the type for documents (Settings › Tokens):
