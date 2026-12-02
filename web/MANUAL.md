@@ -429,7 +429,13 @@ which contact they are sit there too.
 
 ### Delegating
 
-**Delegate…** on an action, then type who takes it.
+**Delegate…** on an action, then type who takes it. The suggestions list your
+assistants first, then everyone with an account here, then the people you named
+before.
+
+- **One of your assistants** (an agent with a token of yours): the action waits
+  for its name, which is how the agent finds it. The same as **✦ name** on the
+  action's page.
 
 - **Someone with an account on this server** gets a copy in their inbox with your
   notes and files, marked as from you. Your action stays and waits for them. Neither

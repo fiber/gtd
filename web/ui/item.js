@@ -561,7 +561,7 @@ class Note extends View {
       this.updateComplete.then(() => this.querySelector('form.grow input[type=text]')?.focus());
     };
     const shared = store.space(it.space)?.kind === 'shared';
-    const names = [...new Set([...(shared ? store.space(it.space).members : []), ...(store.me.users || []), ...(it.options.people || [])])].filter((n) => n !== store.me.user.id);
+    const names = [...new Set([...(it.give_agents || []), ...(shared ? store.space(it.space).members : []), ...(store.me.users || []), ...(it.options.people || [])])].filter((n) => n !== store.me.user.id);
     return html`
       <div class="buttons grow">
         ${open ? html`<button class=${this.grow === 'before' ? 'on' : ''} title=${t('grow.before_hint')} @click=${pick('before')}>${t('grow.before')}</button>` : nothing}
