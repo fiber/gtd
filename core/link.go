@@ -17,6 +17,11 @@ const ViaLink = "link"
 // Source.Ref is "<link name>:<the item's ID over there>".
 const ViaHandover = "handover"
 
+// ViaSent is the source of a capture another user of the same server put
+// straight into this one's inbox: Source.Ref is "@<their user id>". Unlike a
+// hand-over it is tied to nothing on the sender's side.
+const ViaSent = "sent"
+
 // Outcomes of a handed-over item, as told to the server it came from.
 const (
 	OutcomeDone       = "done"

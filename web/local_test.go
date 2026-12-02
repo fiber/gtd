@@ -798,3 +798,52 @@ func TestNewAccount(t *testing.T) {
 		t.Error("still new with an area")
 	}
 }
+
+// TestCaptureForSomeone: a capture can go straight into the inbox of another
+// user of the server. They find it marked as from the sender; the sender
+// keeps a trashed record that says where it went; nothing ties the two. It is
+// refused for someone who has no account, for oneself, and for text that may
+// not be shared.
+func TestCaptureForSomeone(t *testing.T) {
+	s := newSite(t)
+	robin, jo := s.login("robin"), s.login("jo")
+	var sent struct{ ID, Sent string }
+	robin.ok("POST", "/api/v1/capture", map[string]any{"text": "the gate latch is loose\n\nSeen this morning.", "user": "jo"}, &sent)
+	if sent.Sent == "" || sent.ID == "" {
+		t.Fatalf("sent: %+v", sent)
+	}
+	var in struct{ Captures []Brief }
+	jo.ok("GET", "/api/v1/inbox", nil, &in)
+	if len(in.Captures) != 1 || in.Captures[0].Title != "the gate latch is loose" || in.Captures[0].FromLink != "@robin" {
+		t.Fatalf("jo's inbox: %+v", in.Captures)
+	}
+	var mine struct{ Captures []Brief }
+	robin.ok("GET", "/api/v1/inbox", nil, &mine)
+	if len(mine.Captures) != 0 {
+		t.Errorf("it stayed in robin's inbox: %+v", mine.Captures)
+	}
+	var iv ItemView
+	robin.ok("GET", "/api/v1/items/"+sent.ID, nil, &iv)
+	if iv.State != core.StTrashed {
+		t.Errorf("robin's record: %s", iv.State)
+	}
+	// Jo clarifies it like any capture: it is theirs.
+	var jv ItemView
+	jo.ok("GET", "/api/v1/items/"+in.Captures[0].ID, nil, &jv)
+	if jv.HandBack || jv.Source.Via != core.ViaSent {
+		t.Errorf("jo's capture: hand back %v, source %+v", jv.HandBack, jv.Source)
+	}
+	for name, body := range map[string]map[string]any{
+		"nobody":     {"text": "x", "user": "ghost"},
+		"oneself":    {"text": "x", "user": "robin"},
+		"two places": {"text": "x", "user": "jo", "space": "robin"},
+	} {
+		if code, _ := robin.do("POST", "/api/v1/capture", body, nil); code == 200 {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	jo.ok("GET", "/api/v1/inbox", nil, &in)
+	if len(in.Captures) != 1 {
+		t.Errorf("a refused capture arrived: %d in jo's inbox", len(in.Captures))
+	}
+}

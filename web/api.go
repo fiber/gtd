@@ -603,6 +603,7 @@ func (s *Server) capture(w http.ResponseWriter, r *http.Request, a actor) error 
 		atts []core.Attachment
 		opID string // from a sender that may retry: the same op is not captured twice
 		link string // the linked server it is sent on to
+		toUs string // the user of this server whose inbox it goes to
 		toSp string // the shared space Clarify will propose
 	)
 	mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
@@ -651,6 +652,8 @@ func (s *Server) capture(w http.ResponseWriter, r *http.Request, a actor) error 
 				link = string(val)
 			case "space":
 				toSp = string(val)
+			case "user":
+				toUs = string(val)
 			}
 		}
 		text = sharedText(shared["title"], text, shared["url"])
@@ -660,20 +663,34 @@ func (s *Server) capture(w http.ResponseWriter, r *http.Request, a actor) error 
 			Source core.Source `json:"source"`
 			Link   string      `json:"link"`
 			Space  string      `json:"space"`
+			User   string      `json:"user"`
 		}
 		if err := body(r, &in); err != nil {
 			return err
 		}
-		text, src, link, toSp = in.Text, in.Source, in.Link, in.Space
+		text, src, link, toSp, toUs = in.Text, in.Source, in.Link, in.Space, in.User
 	}
 	if strings.TrimSpace(text) == "" && len(atts) == 0 {
 		return fmt.Errorf("%w: nothing to capture", core.ErrInvalid)
 	}
 	// Checked before anything is created: a capture must not end up in the
 	// inbox here because its destination was misspelt.
+	var other *core.User
+	if toUs != "" {
+		s.st.EachUser(func(u *core.User) {
+			if u.ID == toUs && u.ID != a.user && !u.Service && !u.Disabled {
+				c := *u
+				other = &c
+			}
+		})
+	}
 	switch {
-	case link != "" && toSp != "":
-		return fmt.Errorf("%w: a capture goes to a linked server or to a space, not both", core.ErrInvalid)
+	case link != "" && toSp != "" || toUs != "" && (link != "" || toSp != ""):
+		return fmt.Errorf("%w: a capture goes to a linked server, to a space or to another user, not to two of them", core.ErrInvalid)
+	case toUs != "" && a.link != "":
+		return fmt.Errorf("%w: a capture from linked server %q is not passed on to user %q", core.ErrInvalid, a.link, toUs)
+	case toUs != "" && other == nil:
+		return fmt.Errorf("%w: user %q (someone else with an account here)", core.ErrNotFound, toUs)
 	case link != "" && a.link != "":
 		return fmt.Errorf("%w: a capture from linked server %q is not passed on to %q", core.ErrInvalid, a.link, link)
 	case link != "" && !slices.ContainsFunc(s.userLinks(a.user), func(l Link) bool { return l.Name == link }):
@@ -694,6 +711,16 @@ func (s *Server) capture(w http.ResponseWriter, r *http.Request, a actor) error 
 					return err
 				}
 			}
+		}
+	}
+	if other != nil {
+		// It leaves for another person: the same question as for a link.
+		own, err := v.State(a.user)
+		if err != nil {
+			return err
+		}
+		if r := core.EffectiveText(own, text); !r.Allows(core.ExitShare) {
+			return &core.Restricted{Restriction: r, Exit: core.ExitShare}
 		}
 	}
 	fallback := ""
@@ -723,6 +750,25 @@ func (s *Server) capture(w http.ResponseWriter, r *http.Request, a actor) error 
 		return reply(w, map[string]any{"id": "", "duplicate": true})
 	}
 	switch {
+	case other != nil:
+		// Into their inbox, marked as from this user, and to the trash here
+		// with a line that says where it went, as with a linked server.
+		theirs, err := s.st.View(other.ID)
+		if err != nil {
+			return err
+		}
+		if _, err := theirs.CaptureOnce(linkOp(localMark+a.user, other.ID, "sent/"+it.ID), text, fallback,
+			core.Source{Via: core.ViaSent, Ref: localMark + a.user}, slices.Clone(atts)); err != nil {
+			return err
+		}
+		name := cmpOr(other.Name, other.ID)
+		if _, err := v.Apply(a.user,
+			core.Op{Via: src.Via, Type: core.OpComment, Item: it.ID, Payload: sendNote(name)},
+			core.Op{Via: src.Via, Type: core.OpTransition, Item: it.ID, BaseRev: it.Rev,
+				Changes: []core.FieldChange{{Field: "state", New: json.RawMessage(`"` + core.StTrashed + `"`)}}}); err != nil {
+			return err
+		}
+		return reply(w, map[string]string{"id": it.ID, "sent": name})
 	case link != "":
 		// Into the outbox for that server and to the trash here, with a line
 		// that says where it went: what Clarify's "send" does.

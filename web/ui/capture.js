@@ -44,6 +44,11 @@ class Capture extends View {
     for (const name of me.links || []) out.push({ value: 'link:' + name, text: '→ ' + name });
     return out;
   }
+  // The other people with an account here: a capture can go straight into
+  // one's inbox ("user:<id>").
+  get people() {
+    return Object.entries(store.me?.names || {}).map(([id, name]) => ({ id, name })).filter((p) => (store.me.users || []).includes(p.name)).sort((a, b) => a.name.localeCompare(b.name));
+  }
   get dest() {
     const [kind, ...rest] = this.to.split(':');
     return this.to ? { [kind]: rest.join(':') } : {};
@@ -148,7 +153,7 @@ class Capture extends View {
       this.waits = !!made?.queued; // no connection: it is kept here and sent later
       // The next thought is private again unless it is sent elsewhere on purpose.
       this.to = '';
-      this.sent = to.link || '';
+      this.sent = to.link || made?.sent || '';
       this.field.value = '';
       this.files = [];
       this.split = null;
@@ -170,9 +175,14 @@ class Capture extends View {
   render() {
     return html`
       <p class="capture-brand">${logo(34)}gtd</p>
-      ${this.places.length > 1 ? html`
+      ${this.places.length > 1 || this.people.length ? html`
         <div class="capture-to" title=${t('capture.to_hint')}>
           ${chips(this.places, [this.to], (v) => { this.to = v; this.field.focus(); })}
+          ${this.people.length ? html`<select class=${this.to.startsWith('user:') ? 'on' : ''} aria-label=${t('capture.to_person')}
+            @change=${(e) => { this.to = e.target.value; this.field.focus(); }}>
+            <option value="" ?selected=${!this.to.startsWith('user:')}>${t('capture.to_person')}</option>
+            ${this.people.map((p) => html`<option value=${'user:' + p.id} ?selected=${this.to === 'user:' + p.id}>→ ${p.name}</option>`)}
+          </select>` : nothing}
         </div>` : nothing}
       <section class="capture">
         <textarea rows="1" placeholder=${t('capture.placeholder')} aria-label=${t('nav.capture')}
@@ -191,7 +201,7 @@ class Capture extends View {
           ${fileChips(this.files, (i) => { this.files = this.files.filter((_, j) => j !== i); })}
           <span class="capture-go">
           <span class="captured ${this.done ? 'show' : ''}" role="status">${this.done ? (this.waits ? t('offline.captured') : this.sent ? t('capture.sent', { name: this.sent }) : t('capture.done')) : ''}</span>
-          <button ?disabled=${this.busy || this.to.startsWith('link:')} title=${t('capture.clarify_hint')} @click=${() => this.submit(false, true)}>${t('capture.clarify')}</button>
+          <button ?disabled=${this.busy || this.to.startsWith('link:') || this.to.startsWith('user:')} title=${t('capture.clarify_hint')} @click=${() => this.submit(false, true)}>${t('capture.clarify')}</button>
           <button class="primary" ?disabled=${this.busy} @click=${() => this.submit()}>${t('capture.submit')}</button>
           </span>
         </div>

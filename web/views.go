@@ -134,7 +134,9 @@ func brief(st *core.State, it *core.Item, today string, roll map[string]core.Rol
 		Unblocked:  core.Unblocked(it, recent(today)),
 		Resurfaced: core.Resurfaced(it, recent(today)),
 	}
-	b.FromLink, _ = fromLink(it)
+	if b.FromLink, _ = fromLink(it); it.Source.Via == core.ViaSent {
+		b.FromLink = it.Source.Ref // "@user": put into this inbox by them
+	}
 	b.Confidential = it.Confidential
 	if r := core.Effective(st, it); r.Tier != core.RestrictOpen {
 		// Veil (Privacy switch): what was restricted for itself, by its own
