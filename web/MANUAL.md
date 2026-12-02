@@ -222,7 +222,10 @@ The tabs:
   says the same in a line on top. Nothing closes by itself: look at the result,
   then **Done**, or **Make it next** if something is left for you. When you
   answer a question in the thread, the action is with them again and leaves the
-  group; what is closed on their side stays until you close yours.
+  group; so it does when an agent says more after its "done" ("in review now").
+  What is closed on a person's side stays until you close yours. An action that
+  waits for a signal such as `gerrit:1234` is never in this group: it waits for
+  the merge, whatever was said.
 - **Due and targets**: what has a date in the next two weeks.
 
 A line starting with ⚑ above the list is a **flag**: see *Signals and flags*.
@@ -966,9 +969,12 @@ to start from, for its `CLAUDE.md`:
 > it), or leave it, and why. Blocking findings are fixed in this change. Findings
 > marked important that are still open when the change is merged get a follow-up
 > change; so does a fix you were still working on when someone merged. After three
-> rounds on one change without getting it through, stop and ask me. When every
-> change the task names is merged or abandoned and nothing is left, report the
-> task done, with the changes that carried it.
+> rounds on one change without getting it through, stop and ask me. A task is
+> done when every change it names is merged or abandoned and nothing is left: only
+> then report it done, with the changes that carried it. Built but not pushed, or
+> in review, is not done: report it as working with where it stands, or as
+> needing me if the next step is mine. A finding you leave that needs my call is a
+> question to me (`ask`), not a remark.
 
 Whether the agent pushes for review itself is a matter of the Gerrit account it
 has on its machine. With an account of its own, its uploads and replies are told

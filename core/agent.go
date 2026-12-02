@@ -150,7 +150,8 @@ func SameAgent(a, b string) bool {
 // other side is a linked server (the outcome of the copy there) or an agent
 // (its report). That the copy there is closed holds until it is open again.
 // Anything else, a hand-back or an agent's report, holds until the user
-// writes back or the agent reports work again: then it is with them again.
+// writes back or the agent says more (reports work, or adds a line without
+// a status: "in review now"): then it is with them again.
 func CameBack(thread []*Comment) (what string, at time.Time) {
 	closed := false // the copy on a linked server is closed: no answer reopens it
 	set := func(w string, c *Comment, l bool) {
@@ -174,6 +175,8 @@ func CameBack(thread []*Comment) (what string, at time.Time) {
 			set(AgentNeedsYou, c, false)
 		case c.Status == AgentWorking:
 			set("", c, false)
+		case c.Status == "" && !closed:
+			set("", c, false) // it said more: not through after all
 		}
 	}
 	if what == "" {

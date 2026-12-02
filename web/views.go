@@ -577,7 +577,7 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 		iv.Foundations, iv.Supports = named(core.Foundations(st, it)), named(core.Supports(st, it.ID))
 	}
 	iv.CanNudge = canNudge(it, v.User())
-	if it.Kind == core.KindAction && it.State == core.StWaiting && !locked {
+	if it.Kind == core.KindAction && it.State == core.StWaiting && !locked && !iv.Signal {
 		thread, err := v.Comments(it.Space, it.ID)
 		if err != nil {
 			return nil, err

@@ -1155,6 +1155,9 @@ func (s *Server) engage(w http.ResponseWriter, r *http.Request, a actor) error {
 		if q.Get("tab") == "" {
 			// The page's first tab says how much of Waiting for is back.
 			for _, it := range core.WaitingFor(st, a.user) {
+				if _, signal := core.SignalKey(it.WaitingOn); signal && it.State == core.StWaiting {
+					continue
+				}
 				what, err := cameBack(v, it)
 				if err != nil {
 					return err
@@ -1252,8 +1255,11 @@ func (s *Server) engage(w http.ResponseWriter, r *http.Request, a actor) error {
 				}
 			}
 			var err error
-			if b.Back, err = cameBack(v, e.it); err != nil {
-				return err
+			// What waits for a signal waits for that, whatever anyone said.
+			if !b.Signal {
+				if b.Back, err = cameBack(v, e.it); err != nil {
+					return err
+				}
 			}
 			if b.Said, err = lastSaid(v, e.it); err != nil {
 				return err
