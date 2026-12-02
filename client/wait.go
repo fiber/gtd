@@ -97,13 +97,20 @@ func (w *Waiter) Look(ctx context.Context) ([]News, error) {
 		id  string
 		own bool
 	}
+	// A task of the agent's own stays its own when the user files it as
+	// waiting for the agent: that is where it belongs on their lists, and no
+	// new work.
+	own := map[string]bool{}
+	for _, t := range work {
+		own[t.ID] = strings.EqualFold(t.Agent, w.Name)
+	}
 	var all []entry
 	listed := map[string]bool{}
 	for _, it := range waiting {
-		all, listed[it.ID] = append(all, entry{it.ID, false}), true
+		all, listed[it.ID] = append(all, entry{it.ID, own[it.ID]}), true
 	}
 	for _, t := range work {
-		if strings.EqualFold(t.Agent, w.Name) && !listed[t.ID] {
+		if own[t.ID] && !listed[t.ID] {
 			all, listed[t.ID] = append(all, entry{t.ID, true}), true
 		}
 	}

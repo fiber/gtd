@@ -846,6 +846,13 @@ gtdtool wait -on nis-agent -server https://<server> -token-file ~/.gtd-mcp-token
    starts on it. Your later lines in the action's thread wake it again; its own
    comments do not, and the same state of an action wakes nobody twice.
 
+**Clarifying an agent's own task.** A task an agent reports lands in your inbox
+like any capture, and it is yours to file: give it a project or an area, and under
+**Who does it** choose the agent, so that it stands under Waiting for and not among
+your next actions. The agent finds its task by its session, wherever you put it,
+and filing it does not wake it or hand it new work. Do not trash or finish it
+while the agent still works on it: that tells the agent you have closed it.
+
 The same command watches the agent's **own tasks**, the ones it reports and asks
 under its name (*Agents*). When you decide one of its questions, ask back under
 one, or write in the task's thread, it returns and says which task and what you

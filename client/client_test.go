@@ -161,6 +161,14 @@ func TestWaiter(t *testing.T) {
 		if n := look(); len(n) != 1 || n[0].What != Wrote {
 			t.Fatalf("line 58 of a long thread: %+v", n)
 		}
+		// The user files the agent's own task as waiting for the agent: it
+		// stays its task, and is no new work.
+		waiting = []Item{{ID: "a"}, {ID: "t"}}
+		items["t"].Rev = 12
+		if n := look(); len(n) != 0 {
+			t.Fatalf("its own task, filed as waiting for it: %+v", n)
+		}
+		waiting = []Item{{ID: "a"}}
 		// Taken back and handed over again: new again.
 		waiting = nil
 		look()
