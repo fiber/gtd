@@ -186,6 +186,13 @@ have cost time in practice:
   `error_page 401 403 = /login-redirect;` also set `proxy_intercept_errors off;`,
   or gtd's own 403 (someone without an account in gtd) becomes a redirect too, and
   the login page and gtd send the browser back and forth.
+- **Uploads need room in the auth location too.** nginx checks the size of the
+  request again for the `auth_request` subrequest, against that location's own
+  `client_max_body_size` (1 MB if unset). A larger attachment then fails with 500
+  and `auth request unexpected status: 413` in the error log, although the gtd
+  location allows it. In the auth location set `client_max_body_size 0;`, and
+  `proxy_pass_request_body off;` with `proxy_set_header Content-Length "";` so
+  the file is not sent to the auth service.
 - **If gtd and the web server are on different hosts**, gtd listens on a network
   address and `auth.trusted` must name the web server's address (an address or a
   network, not a host name).
