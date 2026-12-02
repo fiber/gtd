@@ -287,6 +287,10 @@ func (s *Server) any(h handler) http.HandlerFunc {
 			if errors.As(err, &re) {
 				err = s.refusal(s.lang(r, a.user), re)
 			}
+			if internal(err) {
+				// Nothing the user did wrong: the operator has to know.
+				fmt.Fprintf(errLog, "gtd: %s %s by %s failed: %v\n", r.Method, r.URL.Path, a.user, err)
+			}
 			fail(w, err)
 		}
 	}
@@ -486,6 +490,22 @@ func (s *Server) adminSpaces(w http.ResponseWriter, r *http.Request, a actor) er
 	})
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return reply(w, out)
+}
+
+// internal says whether fail answers an error with 500: it is none of the
+// kinds a request can be blamed for.
+func internal(err error) bool {
+	var ke *keyError
+	var te *textError
+	if errors.As(err, &ke) || errors.As(err, &te) {
+		return false
+	}
+	for _, kind := range []error{core.ErrNotFound, core.ErrConflict, core.ErrInvalid, errDenied, auth.ErrDenied, errForbidden, errScope} {
+		if errors.Is(err, kind) {
+			return false
+		}
+	}
+	return true
 }
 
 func fail(w http.ResponseWriter, err error) {
