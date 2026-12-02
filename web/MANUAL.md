@@ -975,8 +975,8 @@ remembered on the device. For an admin, **Administration** is at the top right.
   hints), your own **contexts**, your names in notes, and **People** who have no
   account here.
 - **This device**: theme (Light, Dark, or as the system has it), and **Offline**:
-  what this device keeps. The sun or moon in the title bar switches between light
-  and dark with one click.
+  what this device keeps. The button in the title bar steps through the three: a sun for
+  light, a moon for dark, a half-filled circle for "as the system".
 - **AI and what may leave**: your model, and the default for what may go to it (off, local
   only, any). Protected terms raise whatever mentions them to a stricter tier.
 - **Calendars** and **Contacts**.
