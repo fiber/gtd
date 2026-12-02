@@ -739,6 +739,27 @@ func TestGiveToAssistant(t *testing.T) {
 	if wv.State != core.StWaiting || len(wv.GiveAgents) != 0 {
 		t.Errorf("given: state %s, still offered %v", wv.State, wv.GiveAgents)
 	}
+	// However the name is spelt, it is the same agent: the token's label
+	// "claude-code" finds what waits for "Claude Code".
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "patch", "item": inYard, "base_rev": yv.Rev,
+		"changes": []map[string]any{{"field": "waiting_on", "new": "Claude Code"}}}}}, nil)
+	var sv ItemView
+	robin.ok("GET", "/api/v1/items/"+inYard, nil, &sv)
+	if got := strings.Join(sv.GiveAgents, ","); got != "yard-bot" {
+		t.Errorf("offered for what already waits for Claude Code: %q", got)
+	}
+	var ag struct {
+		Assistants []struct {
+			Name    string
+			Waiting int
+		}
+	}
+	robin.ok("GET", "/api/v1/agents", nil, &ag)
+	for _, x := range ag.Assistants {
+		if x.Name == "claude-code" && x.Waiting != 2 {
+			t.Errorf("claude-code has %d waiting, want 2", x.Waiting)
+		}
+	}
 	// Clarify offers them under Who.
 	var cap struct{ ID string }
 	robin.ok("POST", "/api/v1/capture", map[string]any{"text": "look at the gutter"}, &cap)

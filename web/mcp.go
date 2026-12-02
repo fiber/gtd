@@ -492,7 +492,7 @@ func (s *Server) mcpToolsFor(user string, local bool, area, name string) []mcp.T
 		{
 			Name:        "list_waiting_for",
 			Description: "What the user waits for from others: actions given to someone, and actions that wait for a person. With \"on\", only what waits for that name: an agent the user calls by a name (for example \"Claude@Work\") finds here what they are waiting for from it.",
-			Schema:      schema(`"on":{"type":"string","description":"A name: only what the user waits for from them. Upper and lower case do not matter."},` + propSpace + `,` + propLimit),
+			Schema:      schema(`"on":{"type":"string","description":"A name: only what the user waits for from them. Upper and lower case, spaces and hyphens do not matter."},` + propSpace + `,` + propLimit),
 			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
 				var in struct {
 					On    string `json:"on"`
@@ -512,7 +512,7 @@ func (s *Server) mcpToolsFor(user string, local bool, area, name string) []mcp.T
 					// By name: a redacted entry is left out, or the list would
 					// say whom it waits for.
 					out.Items = slices.DeleteFunc(out.Items, func(b Brief) bool {
-						return !strings.EqualFold(b.WaitingOn, in.On) || g.withheld(b.Space, b.ID) != ""
+						return !core.SameAgent(b.WaitingOn, in.On) || g.withheld(b.Space, b.ID) != ""
 					})
 				}
 				return mcpCut(inSpace(briefs(out.Items), in.Space), in.Limit), nil

@@ -122,7 +122,7 @@ func TestWaiter(t *testing.T) {
 		items["t"] = &Item{ID: "t", Title: "Weekly brief", Rev: 1, Thread: []Comment{{By: "nuro", Agent: true, Status: "question", Key: "day"}}}
 		items["x"] = &Item{ID: "x", Title: "Another agent's", Thread: []Comment{{By: "Robin"}}}
 		waiting = []Item{{ID: "a"}}
-		work = []Work{{Item: Item{ID: "t"}, Agent: "nuro"}, {Item: Item{ID: "x"}, Agent: "other"}}
+		work = []Work{{Item: Item{ID: "t"}, Agent: "nu-ro"}, {Item: Item{ID: "x"}, Agent: "other"}}
 		if n := look(); len(n) != 1 || n[0].What != NewWork || n[0].Own || n[0].Item.Title != "Check the margin" {
 			t.Fatalf("a new action, and a task that only asks: %+v", n)
 		}

@@ -512,7 +512,7 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 	if iv.HandedTo = s.handedNow(v.User(), it); iv.HandedTo == "" && s.canHandOver(v.User(), it) {
 		iv.HandTo = linkNames(s.userLinks(v.User()))
 		for _, name := range s.agentNames(v.User(), st, it) {
-			if !strings.EqualFold(name, it.WaitingOn) {
+			if !core.SameAgent(name, it.WaitingOn) {
 				iv.GiveAgents = append(iv.GiveAgents, name)
 			}
 		}

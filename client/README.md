@@ -196,7 +196,7 @@ once.
 ```go
 w := &client.Waiter{
 	Client: c,
-	Name:   "nuro",                        // as the user writes it into Waiting for
+	Name:   "nuro",                        // the label of your token; case, spaces and hyphens do not matter
 	Seen:   "/var/lib/nuro/gtd-seen.json", // survives a restart; empty: memory only
 	Every:  time.Minute,
 }

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 // Waiter tells an agent when the user has something for it. The user gives
@@ -81,6 +82,20 @@ func (n News) String() string {
 	return n.What
 }
 
+// sameName says whether two spellings name the same agent, as the server
+// sees it: case, spaces, hyphens, underscores and dots do not matter.
+func sameName(a, b string) bool {
+	key := func(s string) string {
+		return strings.Map(func(r rune) rune {
+			if r == ' ' || r == '-' || r == '_' || r == '.' {
+				return -1
+			}
+			return unicode.ToLower(r)
+		}, s)
+	}
+	return a != "" && b != "" && key(a) == key(b)
+}
+
 // Look looks once and returns what is news, marking it as handed out.
 func (w *Waiter) Look(ctx context.Context) ([]News, error) {
 	w.mu.Lock()
@@ -102,7 +117,7 @@ func (w *Waiter) Look(ctx context.Context) ([]News, error) {
 	// new work.
 	own := map[string]bool{}
 	for _, t := range work {
-		own[t.ID] = strings.EqualFold(t.Agent, w.Name)
+		own[t.ID] = sameName(t.Agent, w.Name)
 	}
 	var all []entry
 	listed := map[string]bool{}

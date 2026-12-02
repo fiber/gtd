@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Work an agent does for a user. An agent is a program acting with one of
@@ -124,6 +125,22 @@ func AgentOf(src Source) string {
 // without the colon that separates it from the session in AgentRef.
 func ValidAgentName(s string) bool {
 	return s != "" && len(s) <= maxAgentName && s == strings.TrimSpace(s) && !strings.ContainsAny(s, ":\n\r\t\x00")
+}
+
+// SameAgent says whether two spellings name the same agent: upper and lower
+// case, spaces, hyphens, underscores and dots do not tell agents apart, so
+// that "Claude Code" (a token's label), "claude-code" (what the agent calls
+// itself) and "claude_code" are one.
+func SameAgent(a, b string) bool {
+	key := func(s string) string {
+		return strings.Map(func(r rune) rune {
+			if r == ' ' || r == '-' || r == '_' || r == '.' {
+				return -1
+			}
+			return unicode.ToLower(r)
+		}, s)
+	}
+	return a != "" && b != "" && key(a) == key(b)
 }
 
 // agentComment checks a comment that came through MCP: it may name the

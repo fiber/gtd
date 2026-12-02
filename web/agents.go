@@ -3,7 +3,6 @@ package web
 import (
 	"net/http"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/fiber/gtd/core"
@@ -140,7 +139,7 @@ func (s *Server) agentNames(user string, st *core.State, it *core.Item) []string
 		if it != nil && t.Area != "" && !core.UnderArea(st, it, t.Area) {
 			continue
 		}
-		if !slices.ContainsFunc(out, func(n string) bool { return strings.EqualFold(n, t.Label) }) {
+		if !slices.ContainsFunc(out, func(n string) bool { return core.SameAgent(n, t.Label) }) {
 			out = append(out, t.Label)
 		}
 	}
@@ -178,7 +177,7 @@ func (s *Server) assistants(v *store.View, user string) []assistant {
 		}
 		for _, it := range core.WaitingFor(st, user) {
 			for i := range out {
-				if it.WaitingOn != "" && strings.EqualFold(it.WaitingOn, out[i].Name) {
+				if core.SameAgent(it.WaitingOn, out[i].Name) {
 					out[i].Waiting++
 				}
 			}

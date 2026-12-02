@@ -842,6 +842,13 @@ gtdtool wait -on nis-agent -server https://<server> -token-file ~/.gtd-mcp-token
    action's **Waiting for** to that name, which you can also type. The buttons
    are there for every assistant token you have, by its label; one limited to an
    area is offered only for what lies in that area.
+
+   **One agent, one name.** The buttons show the token's label ("Claude Code");
+   the agent may call itself by another spelling when it waits and reports
+   ("claude-code"). gtd treats them as one name: upper and lower case, spaces,
+   hyphens, underscores and dots make no difference. A label that is a different
+   word altogether ("dev server") is a different name, and the agent would not
+   find what waits for it: label the token as the agent is called.
 3. Within half a minute the command prints the action and ends, and the session
    starts on it. Your later lines in the action's thread wake it again; its own
    comments do not, and the same state of an action wakes nobody twice.
