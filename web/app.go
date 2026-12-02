@@ -651,7 +651,16 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request, a actor) error {
 	if contexts == nil {
 		contexts = []string{}
 	}
+	// Someone who has clarified nothing yet (there is nothing of theirs but
+	// captures) is new: the capture page then points to Getting started.
+	fresh := true
+	for _, sp := range v.Spaces() {
+		if st, err := v.State(sp.ID); err == nil {
+			st.Each(func(it *core.Item) { fresh = fresh && it.Kind == core.KindCapture })
+		}
+	}
 	return reply(w, map[string]any{
+		"new": fresh,
 		"user": map[string]any{"id": u.ID, "name": u.Name, "admin": slices.Contains(s.Admins, u.ID), "personal_contexts": contexts, "coach": !u.NoCoach,
 			"aliases": append([]string{}, u.Aliases...)},
 		"ai":       s.aiInfo(a.user),

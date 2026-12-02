@@ -197,6 +197,7 @@ class Capture extends View {
         </div>
       </section>
       <p class="capture-hint hint">${t('capture.hint')}</p>
+      ${store.me?.new ? html`<p class="capture-new">${t('capture.new_here')} <a href="help?doc=intro">${t('help.intro')}</a></p>` : nothing}
       ${this.similar?.length ? html`
         <section class="capture-similar">
           <label>${t('capture.similar')}</label>

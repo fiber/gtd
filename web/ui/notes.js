@@ -194,6 +194,12 @@ class Help extends View {
     this.q = '';
   }
 
+  // A link may name the document: help?doc=intro opens Getting started.
+  connectedCallback() {
+    if (new URLSearchParams(location.search).get('doc') === 'intro' && !history.state?.view) this.doc = 'intro';
+    super.connectedCallback(); // loads the document: the choice comes first
+  }
+
   async reload() {
     const res = await this.run(() => store.help(this.doc));
     if (res) this.html = res.html;

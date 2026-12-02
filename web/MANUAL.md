@@ -102,6 +102,10 @@ renovated" is a project. "Home" is an area.
 
 Open gtd, type, press Enter. Nothing else happens, on purpose.
 
+Until you have clarified your first capture, the page has a line under the field
+that leads to **Getting started**. After that it is gone; Help (the question mark)
+always has it.
+
 - One thought per capture. The first line becomes the title; the whole text becomes
   the notes.
 - Shift+Enter adds a line. Pasting several lines asks whether that is one item or

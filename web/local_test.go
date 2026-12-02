@@ -775,3 +775,26 @@ func TestGiveToAssistant(t *testing.T) {
 		t.Errorf("clarified: %s waiting for %q", cv.State, cv.WaitingOn)
 	}
 }
+
+// TestNewAccount: an account with nothing but captures is new, and no
+// longer once something was clarified.
+func TestNewAccount(t *testing.T) {
+	s := newSite(t)
+	robin := s.login("robin")
+	fresh := func() bool {
+		var me struct{ New bool }
+		robin.ok("GET", "/api/v1/me", nil, &me)
+		return me.New
+	}
+	if !fresh() {
+		t.Fatal("an empty account is not new")
+	}
+	robin.ok("POST", "/api/v1/capture", map[string]any{"text": "the tap drips"}, nil)
+	if !fresh() {
+		t.Error("the first capture ended it")
+	}
+	robin.create("robin", map[string]any{"kind": "area", "title": "Home"})
+	if fresh() {
+		t.Error("still new with an area")
+	}
+}
