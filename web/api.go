@@ -762,6 +762,7 @@ func (s *Server) capture(w http.ResponseWriter, r *http.Request, a actor) error 
 			return err
 		}
 		name := cmpOr(other.Name, other.ID)
+		s.sentTo(a.user, other.ID)
 		if _, err := v.Apply(a.user,
 			core.Op{Via: src.Via, Type: core.OpComment, Item: it.ID, Payload: sendNote(name)},
 			core.Op{Via: src.Via, Type: core.OpTransition, Item: it.ID, BaseRev: it.Rev,

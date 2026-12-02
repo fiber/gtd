@@ -88,7 +88,11 @@ class Capture extends View {
   get destinations() {
     const people = this.people.map((p) => ({ value: 'user:' + p.id, text: '→ ' + p.name }));
     if (people.length <= 5) return [...this.places, ...people];
-    return [...this.places, ...people.filter((p) => p.value === this.to), { value: 'pick', label: 'capture.to_person' }];
+    // The ones captured for lately keep their chip (the server remembers
+    // four), and so does whoever is chosen now.
+    const recent = (store.me?.recent || []).map((id) => 'user:' + id);
+    const shown = [...recent.map((v) => people.find((p) => p.value === v)).filter(Boolean), ...people.filter((p) => p.value === this.to && !recent.includes(p.value))];
+    return [...this.places, ...shown, { value: 'pick', label: 'capture.to_person' }];
   }
   get dest() {
     const [kind, ...rest] = this.to.split(':');
@@ -199,6 +203,7 @@ class Capture extends View {
       // The next thought is private again unless it is sent elsewhere on purpose.
       this.to = '';
       this.sent = to.link || made?.sent || '';
+      if (to.user && store.me) store.me.recent = [to.user, ...(store.me.recent || []).filter((id) => id !== to.user)].slice(0, 4);
       this.clear();
       this.files = [];
       this.split = null;
@@ -247,7 +252,7 @@ class Capture extends View {
           <label class="iconbtn" title=${t('capture.file')}>${icon.clip}
             <input type="file" multiple hidden @change=${(e) => this.addFiles(e)}></label>
           <button class="iconbtn capture-detail ${this.detail ? 'on' : ''}" title=${t('capture.detail_hint')} aria-pressed=${this.detail ? 'true' : 'false'}
-            @click=${() => this.setDetail(!this.detail)}>${t('capture.detail')}</button>
+            aria-label=${t('capture.detail')} @click=${() => this.setDetail(!this.detail)}>${icon.lines}</button>
           ${fileChips(this.files, (i) => { this.files = this.files.filter((_, j) => j !== i); })}
           <span class="capture-go">
           <span class="captured ${this.done ? 'show' : ''}" role="status">${this.done ? (this.waits ? t('offline.captured') : this.sent ? t('capture.sent', { name: this.sent }) : t('capture.done')) : ''}</span>

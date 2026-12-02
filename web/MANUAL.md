@@ -112,7 +112,7 @@ always has it.
   are kept whole as the notes.
 - Shift+Enter adds a line. Pasting several lines asks whether that is one item or
   one per line.
-- **Title + text** under the field gives you two fields, for something you want to
+- **Title + text** (the button with the lines, beside the paperclip) gives you two fields, for something you want to
   spell out: a title, and a text in which Enter is a new line and Markdown works.
   Enter in the title goes to the text; Ctrl+Enter (⌘+Enter) captures. The result is
   an ordinary capture whose first line is the title. The page stays in that mode on
@@ -124,8 +124,8 @@ always has it.
 - **Already there?** While you type, up to four existing items that say the same are
   listed. **Add to this instead** puts your text into that item's thread.
 - With a linked server, pick **→ name** before capturing to send it there.
-- A chip **→ name** above the field (with more than five colleagues: **→ someone's
-  inbox…**, which opens their names) sends the capture straight into the inbox
+- A chip **→ name** above the field (with more than five colleagues: chips for the four you
+  last captured for, and **→ someone's inbox…**, which opens all the names) sends the capture straight into the inbox
   of another person with an account here, with its files. They find it marked
   "from" you and decide what it becomes. You keep a line in your trash that says
   where it went, and nothing else: it is not an action of yours that waits for

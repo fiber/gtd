@@ -827,6 +827,11 @@ func TestCaptureForSomeone(t *testing.T) {
 	if iv.State != core.StTrashed {
 		t.Errorf("robin's record: %s", iv.State)
 	}
+	var me struct{ Recent []string }
+	robin.ok("GET", "/api/v1/me", nil, &me)
+	if len(me.Recent) != 1 || me.Recent[0] != "jo" {
+		t.Errorf("whom robin captured for: %v", me.Recent)
+	}
 	// Jo clarifies it like any capture: it is theirs.
 	var jv ItemView
 	jo.ok("GET", "/api/v1/items/"+in.Captures[0].ID, nil, &jv)

@@ -251,8 +251,8 @@ button.show-more { width: 100%; margin-top: 6px; border-style: dashed; color: va
 .capture-people { flex-basis: 100%; }
 .capture .capture-title { font-size: 1.35rem; font-weight: 550; padding: 16px 18px 8px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none !important; width: 100%; }
 .capture.detail textarea { font-size: 1rem; font-weight: 400; padding-top: 12px; min-height: 120px; }
-.capture-detail { width: auto; padding: 0 10px; font-size: .82rem; color: var(--muted); }
-.capture-detail.on { color: var(--accent); font-weight: 600; }
+button.capture-detail { border: 0; background: none; padding: 0; box-shadow: none; min-height: 0; }
+button.capture-detail.on { background: var(--accent-soft); color: var(--accent-strong); }
 .capture-new { max-width: 680px; margin: 22px auto 0; padding: 10px 14px; text-align: center; border: 1px dashed var(--line); border-radius: var(--r-m); color: var(--muted); }
 .capture-new a { font-weight: 600; }
 .capture-hint { max-width: 680px; margin: 8px auto 0; padding: 0 6px; text-align: right; }

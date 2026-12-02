@@ -216,7 +216,7 @@
  "capture.clarify": "Capture and clarify",
  "capture.clarify_hint": "Capture this and decide about it right away (Ctrl+Enter or ⌘+Enter)",
  "capture.detail": "Title + text",
- "capture.detail_hint": "Write a title and a text in two fields, for something you want to spell out. The first line of any capture is its title; this only makes it easier to write.",
+ "capture.detail_hint": "Title + text: write a title and a text in two fields, for something you want to spell out. The first line of any capture is its title; this only makes it easier to write.",
  "capture.done": "Captured",
  "capture.file": "Attach a file",
  "capture.here": "Here",

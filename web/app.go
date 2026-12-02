@@ -676,6 +676,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request, a actor) error {
 		"sso":      map[string]any{"on": s.ProxyAuth.Header != "", "logout": s.ProxyAuth.Logout, "password": u.PasswordHash != ""},
 		"links":    linkNames(s.userLinks(a.user)),
 		"switch":   switches(s.userLinks(a.user), s.flags(a.user)), // linked servers whose pages the title bar can jump to
+		"recent":   s.recentTo(a.user),                             // whom they last captured for: chips on the capture page
 		"users":    s.colleagues(a.user),                           // who else is on this server: an action can be given to them
 		"names":    s.names(a.user),                                // … and what each is called, by ID
 	})

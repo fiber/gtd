@@ -54,6 +54,33 @@ func (s *Server) names(me string) map[string]string {
 	return out
 }
 
+// sentTo remembers whom the user captured for, the latest first: the capture
+// page keeps a chip for the four they write to most recently.
+func (s *Server) sentTo(user, to string) {
+	s.linkMu.Lock()
+	defer s.linkMu.Unlock()
+	var recent []string
+	s.st.GetUserState(user, "capture_to", &recent)
+	recent = append([]string{to}, slices.DeleteFunc(recent, func(id string) bool { return id == to })...)
+	if len(recent) > 4 {
+		recent = recent[:4]
+	}
+	s.st.PutUserState(user, "capture_to", recent)
+}
+
+// recentTo lists them, without anyone who is gone or deactivated since.
+func (s *Server) recentTo(user string) []string {
+	var recent []string
+	s.st.GetUserState(user, "capture_to", &recent)
+	out := []string{}
+	for _, id := range recent {
+		if u := s.st.User(id); u != nil && !u.Disabled && !u.Service {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
 // colleagues are the names offered when giving something away.
 func (s *Server) colleagues(me string) []string {
 	out := []string{}

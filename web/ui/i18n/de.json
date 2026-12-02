@@ -216,7 +216,7 @@
  "capture.clarify": "Erfassen und klären",
  "capture.clarify_hint": "Erfassen und gleich darüber entscheiden (Strg+Enter oder ⌘+Enter)",
  "capture.detail": "Titel + Text",
- "capture.detail_hint": "Titel und Text in zwei Feldern schreiben, für etwas, das du ausführen willst. Die erste Zeile jeder Erfassung ist ihr Titel; so schreibt es sich nur leichter.",
+ "capture.detail_hint": "Titel + Text: Titel und Text in zwei Feldern schreiben, für etwas, das du ausführen willst. Die erste Zeile jeder Erfassung ist ihr Titel; so schreibt es sich nur leichter.",
  "capture.done": "Erfasst",
  "capture.file": "Datei anhängen",
  "capture.here": "Hier",
