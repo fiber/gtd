@@ -513,7 +513,7 @@ svg.deps .hot path { fill: var(--accent); }
 /* ---- Notes ---- */
 .notes-filters { align-items: center; margin-bottom: 10px; }
 .notes-filters .tabs { margin: 0; }
-.notes-filters input[type=search] { width: auto; flex: 1 1 180px; min-height: 34px; }
+.notes-filters input[type=search] { width: auto; flex: 1 1 100%; min-height: 40px; font-size: 1rem; }
 .tabs .n { font-size: .72rem; opacity: .65; margin-left: 2px; }
 .bar .tabs { margin: 0 auto 0 8px; }
 .note-card { display: block; padding: 9px 12px; margin: 5px 0; border: 1px solid var(--line); border-radius: var(--r-m); color: inherit; transition: border-color .12s, background .12s; }
@@ -700,7 +700,9 @@ section.agenda.after textarea { width: 100%; margin: 6px 0; }
 .notice.nudge textarea { width: 100%; margin: 4px 0 8px; }
 .notice.nudge .buttons small { color: var(--faint); margin-left: auto; }
 .buttons.nudge { margin: 10px 0 0; }
-form.ask { display: flex; gap: 8px; margin: 0 0 10px; }
+.notes-tools gtd-ask { display: contents; }
+.notes-tools gtd-ask > :not(.ask-open) { flex-basis: 100%; }
+form.ask { display: flex; gap: 8px; margin: 4px 0 6px; }
 form.ask input { flex: 1; min-width: 0; }
 a.button.agenda-link { display: inline-flex; margin: 0 8px 10px 0; }
 a.chip.state { text-decoration: none; }

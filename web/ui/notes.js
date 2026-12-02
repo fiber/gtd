@@ -110,11 +110,11 @@ class Notes extends View {
     const total = Object.values(d.counts).reduce((a, b) => a + b, 0);
     return html`
       <div class="filters notes-filters">
+        <input type="search" .value=${this.q || ''} placeholder=${t('notes.filter')} @input=${(e) => this.search(e)} @keydown=${(e) => this.byMeaning(e)}>
         <div class="tabs">${STATES.map((s) => html`
           <button class=${this.state === s ? 'on' : ''} @click=${() => this.set('state', s)}>
             ${s ? t('state.' + s) : t('notes.all')} <span class="n">${s ? d.counts[s] || 0 : total}</span></button>`)}</div>
         ${d.counts.unsorted > 1 ? html`<a class="button" href="sweep">${t('notes.sweep', { n: d.counts.unsorted })}</a>` : nothing}
-        <input type="search" .value=${this.q || ''} placeholder=${t('notes.filter')} @input=${(e) => this.search(e)} @keydown=${(e) => this.byMeaning(e)}>
         ${select(d.projects, this.project, (v) => this.set('project', v), t('board.all_projects'))}
         ${d.sources?.length ? select(d.sources.map((s) => ({ id: s, title: s })), this.source, (v) => this.set('source', v), t('docs.all_sources')) : nothing}
       </div>
@@ -122,6 +122,7 @@ class Notes extends View {
         <a class="button" href="notes/map">${t('map.title')}</a>
         <a class="button" href="notes/links">${t('suggest.title')}</a>
         <a class="button" href="notes/thin">${t('thin.title')}</a>
+        <gtd-ask></gtd-ask>
       </div>
       ${d.similar ? html`<p class="notice similar-to">
         <span>${t('notes.similar_to', { title: d.similar.title })}${d.similar.state === 'ok' ? '' : ' · ' + t('ai.state.' + d.similar.state)}</span>
@@ -176,7 +177,6 @@ class Notes extends View {
         <div class="tabs">${tab('notes')}${tab('ideas')}</div>
         <button class="primary" @click=${() => this.run(() => newNote('', this.project))}>${t('note.new')}</button>
       </header>
-      ${this.tab === 'ideas' ? nothing : html`<gtd-ask></gtd-ask>`}
       ${this.tab === 'ideas' ? this.ideasTab() : this.notesTab()}`;
   }
 }

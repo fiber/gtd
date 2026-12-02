@@ -341,11 +341,11 @@ project is flagged.
 ## Notes
 
 **Notes** lists every note, most recently changed first. Tabs: Unsorted, Filed,
-Archived. The box filters by words; Enter also finds notes that say the same in
-other words.
+Archived. The box at the top filters by words; Enter also finds notes that say the
+same in other words.
 
-With an AI model there is a second box above the list, **Ask a model about your
-notes…**. It is not a search: it takes the passages closest in meaning to your
+With an AI model, **✦ Ask your notes…** among the buttons below the tabs opens a
+second box (Esc or × closes it). It is not a search: it takes the passages closest in meaning to your
 question, sends them with the question to the model, and shows an answer with its
 sources numbered. Nothing is sent by typing or by Enter alone: Enter moves to the
 **✦ Ask** button and says where the question would go; pressing the button (or

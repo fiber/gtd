@@ -8,7 +8,7 @@ import { View, html, nothing } from './widgets.js';
 const KEY = 'gtd.ask';
 
 class Ask extends View {
-  static properties = { q: { state: true }, res: { state: true }, asking: { state: true }, armed: { state: true } };
+  static properties = { q: { state: true }, res: { state: true }, asking: { state: true }, armed: { state: true }, open: { state: true } };
 
   constructor() {
     super();
@@ -62,6 +62,13 @@ class Ask extends View {
 
   render() {
     if (!store.me.ai?.on) return nothing;
+    // Closed, it is one button among the page's tools: the field people type
+    // into on this page is the filter. It opens on request, and stays open
+    // while there is a question or an answer.
+    if (!this.open && !this.q && !this.res && !this.asking) {
+      return html`<button class="button ask-open" title=${t('ask.hint', { model: store.me.ai.name })}
+        @click=${async () => { this.open = true; await this.updateComplete; this.querySelector('form.ask input')?.focus(); }}>✦ ${t('ask.open')}</button>`;
+    }
     return html`
       <form class="ask" @submit=${(e) => this.ask(e)}>
         <input type="text" maxlength="1000" placeholder=${t('ask.placeholder')} .value=${this.q} @input=${(e) => { this.q = e.target.value; }}
@@ -69,11 +76,14 @@ class Ask extends View {
           @keydown=${(e) => {
             // Enter does not send anything to a model: it goes to the button,
             // which says where the question goes. Pressing that is the request.
+            if (e.key === 'Escape' && !this.q.trim()) { this.open = false; return; }
             if (e.key !== 'Enter') return;
             e.preventDefault();
             if (this.q.trim()) { this.armed = true; this.querySelector('button[type=submit]').focus(); }
           }}>
         <button type="submit" ?disabled=${this.asking || !this.q.trim()}>${this.asking ? t('tasklines.asking') : '✦ ' + t('ask.ask')}</button>
+        <button type="button" title=${t('action.cancel')} aria-label=${t('action.cancel')} ?disabled=${this.asking}
+          @click=${() => { this.q = ''; this.res = null; this.armed = false; this.open = false; try { sessionStorage.removeItem(KEY); } catch { /* private browsing */ } }}>×</button>
       </form>
       ${this.armed && !this.asking && !this.res ? html`<p class="ask-hint"><small>${t('ask.confirm', { model: store.me.ai.name })}</small></p>` : nothing}
       ${this.answer()}`;

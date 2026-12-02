@@ -142,6 +142,7 @@
  "ask.hint": "Sucht die Notizen, die deiner Frage am nächsten sind, und schickt ihre Passagen zusammen mit der Frage an {model}. Nur Notizen, deren Einschränkung dieses Modell erlaubt, werden geschickt.",
  "ask.no_index": "Um deine Notizen zu fragen, braucht es den Ähnlichkeitsindex, und der ist nicht bereit:",
  "ask.none": "Deine Notizen beantworten das nicht.",
+ "ask.open": "Die Notizen fragen …",
  "ask.placeholder": "Ein Modell zu deinen Notizen fragen …",
  "ask.same": "{n} ausgelassen: derselbe Text wie eine schon verwendete Notiz.",
  "ask.skipped": "{n} der nächstliegenden Notizen wurden ausgelassen: Ihre Einschränkung erlaubt dieses Modell nicht. Meist ist das die Vorgabe „Nur ein Modell auf unseren eigenen Rechnern“ bei einem Cloud-Modell: siehe Einstellungen › KI und was hinaus darf.",
