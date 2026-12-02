@@ -1224,8 +1224,16 @@ func (s *Server) engage(w http.ResponseWriter, r *http.Request, a actor) error {
 		}
 		if q.Get("tab") == "waiting" {
 			b.Whom = core.Whom(e.st, e.it, a.user)
-			_, b.Signal = core.SignalKey(e.it.WaitingOn)
-			b.Signal = b.Signal && e.it.State == core.StWaiting
+			key, signal := core.SignalKey(e.it.WaitingOn)
+			b.Signal = signal && e.it.State == core.StWaiting
+			switch b.Group = b.Whom; {
+			case b.Signal:
+				b.Group = core.SignalSource(key) // every change of one Gerrit under one heading
+			default:
+				if name := s.agentCalled(a.user, b.Whom); name != "" {
+					b.Group, b.GroupAgent = name, true
+				}
+			}
 		}
 		out = append(out, b)
 	}
@@ -1248,9 +1256,14 @@ func byWhom(list []Brief) []Brief {
 	var order []string
 	groups := map[string][]Brief{}
 	for _, b := range list {
-		key := strings.ToLower(strings.TrimSpace(b.Whom))
+		if b.Group == "" {
+			b.Group = b.Whom
+		}
+		key := strings.ToLower(strings.TrimSpace(b.Group))
 		if g := groups[key]; len(g) > 0 {
-			b.Whom = g[0].Whom
+			if b.Group = g[0].Group; !b.Signal {
+				b.Whom = g[0].Whom
+			}
 		} else if key != "" {
 			order = append(order, key)
 		}

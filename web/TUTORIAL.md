@@ -388,7 +388,7 @@ it an action, press **✦** with its name on the action's page, or choose it und
 there and it goes on. The action stays yours: an agent can write and ask, and only
 you finish things.
 
-- The **Agents** page lists all agent work in the order it needs you: questions
+- **Engage › Agents** lists all agent work in the order it needs you: questions
   first, then what failed, what is finished, what still runs.
 - **Decisions.** When an agent's plan has open points, it puts each one to you
   separately. The task's page shows them under **Decisions**: the question, the

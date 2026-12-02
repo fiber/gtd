@@ -208,7 +208,9 @@ The tabs:
 - **Today**: appointments first, then what is due or has its target today or is
   overdue, and what came back today. It ignores the questions.
 - **Waiting for**: grouped by whom you wait for, the longest wait on top. A name
-  opens that person's page.
+  opens that person's page. One of your agents has one heading, marked ✦, however
+  its name was spelt, and it leads to the Agents page. What waits for signals
+  stands under their source: every `gerrit:…` under **gerrit**.
 - **Due and targets**: what has a date in the next two weeks.
 
 A line starting with ⚑ above the list is a **flag**: see *Signals and flags*.
@@ -427,7 +429,10 @@ gtdtool docs sync -source nora-docs -area <area id> -server https://<server> -to
 
 ## People
 
-**People** (the button on Engage) lists everyone you have something with.
+**People** (the button on Engage) lists everyone you have something with. Your
+agents are not among them, however their name is spelt: they are under **Engage ›
+Agents**. Neither is what you wait for from outside, such as `gerrit:5344`: that
+is under **Engage › Waiting for**.
 
 A person's page shows:
 
@@ -659,7 +664,8 @@ An assistant such as Claude connects to gtd with a token you make for it. It can
 read, capture into your inbox, comment, and write notes. It cannot complete, move
 or delete anything.
 
-The **Agents** page has two parts. On top, the work agents have reported, ordered by
+**Agents** is a tab of **Engage**, beside Waiting for; the tab shows how many
+agents need you. It has two parts. On top, the work agents have reported, ordered by
 what it needs from you. Below, **Your agents**: every assistant you have a token
 for and every runner, with when it last connected and how many actions wait for
 it. A token alone puts nothing into the upper part: an agent shows there once it
@@ -744,7 +750,7 @@ Claude Desktop and other MCP clients take the same three things.
 **What an agent does there**
 
 - `report`: where its work stands (working, needs you, done, failed). The task
-  appears on the **Agents** page, ordered by what it needs from you.
+  appears under **Engage › Agents**, ordered by what it needs from you.
 - `ask`: one decision it needs, under a short key, with options and what it would
   choose. On the task's page these are under **Decisions**. **Ask back** keeps one
   open and the agent answers there; **Decide** makes what you wrote the verdict.

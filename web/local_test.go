@@ -760,6 +760,36 @@ func TestGiveToAssistant(t *testing.T) {
 			t.Errorf("claude-code has %d waiting, want 2", x.Waiting)
 		}
 	}
+	// An agent is not a person: both spellings are off the People page, and
+	// in Waiting for they stand under one heading, the agent's own name. What
+	// waits for signals of one source stands under that source.
+	sig := robin.create("robin", map[string]any{"kind": "action", "state": "next", "title": "Merge the fix", "area": yard})
+	sig2 := robin.create("robin", map[string]any{"kind": "action", "state": "next", "title": "Merge the other fix", "area": yard})
+	for id, key := range map[string]string{sig: "gerrit:5344", sig2: "gerrit:5345"} {
+		var x ItemView
+		robin.ok("GET", "/api/v1/items/"+id, nil, &x)
+		robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "patch", "item": id, "base_rev": x.Rev,
+			"changes": []map[string]any{{"field": "waiting_on", "new": key}}}}}, nil)
+	}
+	var people []struct{ Name string }
+	robin.ok("GET", "/api/v1/people", nil, &people)
+	for _, p := range people {
+		if core.SameAgent(p.Name, "claude-code") || strings.HasPrefix(p.Name, "gerrit") {
+			t.Errorf("%q is listed among people", p.Name)
+		}
+	}
+	var eng struct{ Items []Brief }
+	robin.ok("GET", "/api/v1/engage?tab=waiting", nil, &eng)
+	groups := map[string]int{}
+	for _, b := range eng.Items {
+		groups[b.Group]++
+		if core.SameAgent(b.Whom, "claude-code") && !b.GroupAgent {
+			t.Errorf("%q is not marked as an agent's", b.Title)
+		}
+	}
+	if groups["claude-code"] != 2 || groups["gerrit"] != 2 || len(groups) != 2 {
+		t.Errorf("groups in Waiting for: %v", groups)
+	}
 	// Clarify offers them under Who.
 	var cap struct{ ID string }
 	robin.ok("POST", "/api/v1/capture", map[string]any{"text": "look at the gutter"}, &cap)

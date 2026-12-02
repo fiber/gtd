@@ -31,7 +31,7 @@ class Agents extends View {
     if (!d) return nothing;
     const groups = ['needs_you', 'failed', 'done', 'working'].map((s) => [s, d.runs.filter((r) => r.status === s)]);
     return html`
-      <header class="bar"><h1>${t('nav.agents')}</h1></header>
+      ${this.hasAttribute('embedded') ? nothing : html`<header class="bar"><h1>${t('nav.agents')}</h1></header>`}
       ${d.runs.length ? nothing : html`<p class="empty">${t('agents.empty')}</p><p class="notice">${t('agents.how')}</p>`}
       ${(d.assistants || []).length ? html`
         <h2 class="agent-group">${t('agents.yours')} <span class="count">${d.assistants.length}</span></h2>

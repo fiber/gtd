@@ -3,6 +3,7 @@
 import { store } from './store.js';
 import { t, fmtAgo } from './i18n.js';
 import './day.js';
+import './agents.js';
 import { View, html, nothing, row, chips, select, toast, shown, go } from './widgets.js';
 import { contactCard } from './contacts.js';
 
@@ -19,7 +20,7 @@ class Engage extends View {
   static keep = ['tab', 'all', 'hidden', 'every', 'placed'];
   static properties = {
     tab: { state: true }, answers: { state: true }, data: { state: true }, all: { state: true },
-    hidden: { state: true }, menu: { state: true }, focus: { state: true }, every: { state: true }, placed: { state: true }, proposed: { state: true }, asking: { state: true },
+    hidden: { state: true }, menu: { state: true }, focus: { state: true }, every: { state: true }, placed: { state: true }, proposed: { state: true }, asking: { state: true }, agentsWaiting: { state: true },
   };
 
   constructor() {
@@ -36,6 +37,11 @@ class Engage extends View {
   }
 
   async reload() {
+    if (this.tab === 'agents') { // the tab shows the agents' own list
+      this.data = { items: [] };
+      try { this.agentsWaiting = (await store.agents()).waiting; } catch { /* the list says so itself */ }
+      return;
+    }
     const a = this.answers;
     const params = this.tab === 'place' ? { tab: 'place', keep: this.placed.join(',') }
       : this.tab ? { tab: this.tab } : { context: a.context, time: a.time, energy: a.energy, area: a.area, all: this.every ? '1' : '', group: '1', limit: this.all ? '' : 7 };
@@ -166,10 +172,15 @@ class Engage extends View {
       ${b.place_project ? html`<a class="project" href=${'p/' + b.place_project}>${b.project_title}</a>` : nothing}</h2>`;
   }
 
+  // The heading of a group in Waiting for, as the server grouped it: a
+  // person (their page), one of the user's agents (the Agents page), or the
+  // source of signals, such as "gerrit".
   whom(b, list, i) {
-    if (i && (list[i - 1].whom || '') === (b.whom || '')) return nothing;
-    const n = list.filter((x) => (x.whom || '') === (b.whom || '')).length;
-    return html`<h2 class="whom">${b.signal ? b.whom : b.whom ? html`<a href=${'people/' + encodeURIComponent(b.whom)} title=${t('people.open', { name: b.whom })}>${b.whom}</a>` : t('engage.whom_none')}
+    const g = (x) => x.whom_group || '';
+    if (i && g(list[i - 1]) === g(b)) return nothing;
+    const n = list.filter((x) => g(x) === g(b)).length;
+    return html`<h2 class="whom">${b.signal ? g(b) : b.whom_agent ? html`<a href="agents">✦ ${g(b)}</a>`
+      : g(b) ? html`<a href=${'people/' + encodeURIComponent(g(b))} title=${t('people.open', { name: g(b) })}>${g(b)}</a>` : t('engage.whom_none')}
       <span class="n">${n}</span></h2>`;
   }
 
@@ -179,13 +190,15 @@ class Engage extends View {
     }
     const d = this.data;
     if (this.tab === 'place') return this.placing(d);
-    const tabs = [['', 'engage.tab.next'], ['today', 'engage.tab.today'], ['waiting', 'engage.tab.waiting'], ['dates', 'engage.tab.dates']];
+    const tabs = [['', 'engage.tab.next'], ['today', 'engage.tab.today'], ['waiting', 'engage.tab.waiting'], ['dates', 'engage.tab.dates'], ['agents', 'nav.agents']];
+    const needs = this.agentsWaiting ?? document.querySelector('gtd-app')?.agentsWaiting; // agents that need the user
     const items = (d?.items || []).filter((b) => !this.hidden.includes(b.id));
     const shown = items; // the server cuts the next actions to the most pressing seven
     return html`
       <header class="bar"><h1>${t('nav.engage')}</h1><a class="button" href="people">${t('people.title')}</a></header>
       <div class="tabs">${tabs.map(([k, label]) => html`
-        <button class=${this.tab === k ? 'on' : ''} @click=${() => this.setTab(k)}>${t(label)}</button>`)}</div>
+        <button class=${this.tab === k ? 'on' : ''} @click=${() => this.setTab(k)}>${t(label)}${k === 'agents' && needs ? html` <span class="count">${needs}</span>` : nothing}</button>`)}</div>
+      ${this.tab === 'agents' ? html`<gtd-agents embedded></gtd-agents>` : nothing}
       ${this.tab ? nothing : html`
         <div class="questions">
           <div><label>${t('engage.where')}</label>${chips(d?.contexts || [], this.answers.context, (v) => this.answer('context', v), d?.active?.context || [])}</div>
@@ -205,7 +218,7 @@ class Engage extends View {
           : html`<b>${f.count}</b> ${f.text || f.key}`} <small>${f.text && !f.key.startsWith('link:') ? f.key + ' · ' : ''}${t('flags.as_of', { time: fmtAgo(f.at) })}</small></span>
           ${f.url ? html`<a class="button" href=${f.url} target="_blank" rel="noopener">${t('flags.open')}</a>` : nothing}</p>`) : nothing}
       ${this.tab === 'today' ? html`<gtd-day></gtd-day>` : nothing}
-      ${!d ? nothing : shown.length ? shown.map((b, i) => html`${this.tab === 'waiting' ? this.whom(b, shown, i) : this.tab === '' ? this.heading(b, shown, i) : nothing}${row(b, { state: !!this.tab, noProject: this.tab === '', noWhom: this.tab === 'waiting' && !b.signal, actions: this.tab && this.tab !== 'today' ? null : this.actions(b) })}`)
+      ${!d || this.tab === 'agents' ? nothing : shown.length ? shown.map((b, i) => html`${this.tab === 'waiting' ? this.whom(b, shown, i) : this.tab === '' ? this.heading(b, shown, i) : nothing}${row(b, { state: !!this.tab, noProject: this.tab === '', noWhom: this.tab === 'waiting' && !b.signal, actions: this.tab && this.tab !== 'today' ? null : this.actions(b) })}`)
         : html`<p class="empty">${t(this.tab === 'today' ? 'engage.empty_today' : this.tab ? 'engage.empty_tab' : 'engage.empty')}</p>`}
       ${!this.tab && d?.rest ? html`
         <button class="show-more" @click=${() => { this.all = true; this.reload(); }}>${t('engage.more', { n: d.rest })}</button>` : nothing}

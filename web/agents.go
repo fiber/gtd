@@ -147,6 +147,26 @@ func (s *Server) agentNames(user string, st *core.State, it *core.Item) []string
 	return out
 }
 
+// agentCalled returns the name of the user's agent that a name stands for,
+// however it is spelt (core.SameAgent): an assistant's token by its label,
+// or a link an agent's runner collects from. "" if it is nobody's agent.
+func (s *Server) agentCalled(user, name string) string {
+	if name == "" {
+		return ""
+	}
+	for _, n := range s.agentNames(user, nil, nil) {
+		if core.SameAgent(n, name) {
+			return n
+		}
+	}
+	for _, l := range s.userLinks(user) {
+		if l.Agent && core.SameAgent(l.Name, name) {
+			return l.Name
+		}
+	}
+	return ""
+}
+
 func (s *Server) assistants(v *store.View, user string) []assistant {
 	out := []assistant{}
 	tokens, _ := s.st.Tokens(user)

@@ -57,8 +57,12 @@ type Brief struct {
 	// and the project's ID and title if it is in one.
 	PlaceArea    string `json:"place_area,omitempty"`
 	PlaceProject string `json:"place_project,omitempty"`
-	Signal       bool   `json:"signal,omitempty"`    // … and that is a signal's source, not a person
-	FromLink     string `json:"from_link,omitempty"` // the linked server that handed it over
+	Signal       bool   `json:"signal,omitempty"` // … and that is a signal's source, not a person
+	// The Waiting for list's heading for this row: the person, the agent by
+	// its own name however it was spelt, or a signal's source ("gerrit").
+	Group        string `json:"whom_group,omitempty"`
+	GroupAgent   bool   `json:"whom_agent,omitempty"` // … and that heading is one of the user's agents
+	FromLink     string `json:"from_link,omitempty"`  // the linked server that handed it over
 	Confidential bool   `json:"confidential,omitempty"`
 	// What may leave (core/restrict.go): the tier that holds for the item
 	// and where it comes from; whether lists show it as a chip (not when it

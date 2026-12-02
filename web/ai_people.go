@@ -133,6 +133,9 @@ func (s *Server) people(w http.ResponseWriter, r *http.Request, a actor) error {
 			continue
 		}
 		seen[key] = true
+		if s.agentCalled(a.user, name) != "" {
+			continue // an agent of the user's is on the Agents page, not among people
+		}
 		ag, err := s.personAgenda(v, name, time.Time{})
 		if err != nil {
 			return err

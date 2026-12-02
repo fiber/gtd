@@ -33,7 +33,7 @@ const BAR = 5;
 const NAV = [
   ['/', 'nav.capture', 'capture'], ['/inbox', 'nav.inbox', 'inbox'], ['/engage', 'nav.engage', 'engage'], ['/notes', 'nav.notes', 'notes'], ['/search', 'nav.search', 'search'],
   ['/calendar', 'nav.calendar', 'calendar'], ['/projects', 'nav.projects', 'projects'], ['/people', 'nav.people', 'people'],
-  ['/agents', 'nav.agents', 'agents'], ['/review', 'nav.review', 'review'], ['/board', 'nav.board', 'board'],
+  ['/review', 'nav.review', 'review'], ['/board', 'nav.board', 'board'],
   ['/settings', 'nav.settings', 'settings'],
 ];
 
@@ -69,7 +69,7 @@ class App extends LitElement {
 
   constructor() {
     super();
-    this.path = appPath();
+    this.path = this.where();
     this.ready = false;
     this.inbox = 0;
     this.theme = window.gtdTheme();
@@ -80,7 +80,7 @@ class App extends LitElement {
     super.connectedCallback();
     // The app restores scroll positions itself: the browser would try before the list is there.
     history.scrollRestoration = 'manual';
-    window.addEventListener('popstate', () => { this.path = appPath(); this.menu = false; this.scrollBack(history.state?.scroll || 0); });
+    window.addEventListener('popstate', () => { this.path = this.where(); this.menu = false; this.scrollBack(history.state?.scroll || 0); });
     window.addEventListener('gtd-auth', () => this.requestUpdate());
     // What makes the app installable on a phone ("Add to home screen").
     navigator.serviceWorker?.register(BASE + '/sw.js', { scope: BASE + '/' }).catch(() => {});
@@ -354,6 +354,15 @@ class App extends LitElement {
       ${net.queued ? html`<span class="net-queue">${t(net.queued === 1 ? 'offline.waiting_one' : 'offline.waiting', { n: net.queued })}</span>` : nothing}</a>`;
   }
 
+  // Agents is a tab of Engage: its old address leads there.
+  where() {
+    const p = appPath();
+    if (p !== '/agents') return p;
+    history.replaceState({ ...history.state, view: { ...history.state?.view, tab: 'agents' } }, '', BASE + '/engage');
+    document.querySelector('gtd-engage')?.setTab('agents'); // already on Engage: it is not made anew
+    return '/engage';
+  }
+
   view() {
     const p = this.path;
     const q = new URLSearchParams(location.search);
@@ -377,7 +386,6 @@ class App extends LitElement {
     if (p === '/sweep') return html`<gtd-sweep></gtd-sweep>`;
     if (p === '/help') return html`<gtd-help></gtd-help>`;
     if (p === '/board') return html`<gtd-board></gtd-board>`;
-    if (p === '/agents') return html`<gtd-agents></gtd-agents>`;
     if (p === '/calendar') return html`<gtd-calendar></gtd-calendar>`;
     if (p === '/areas') return html`<gtd-areas></gtd-areas>`;
     if (p === '/search') return html`<gtd-search></gtd-search>`;
@@ -417,7 +425,6 @@ class App extends LitElement {
       <a href=${rel(href)} class="nav-item ${active(href) ? 'on' : ''}">
         ${icon[name]}<span class="text">${t(key)}</span>
         ${href === '/inbox' && this.inbox ? html`<span class="count">${this.inbox}</span>` : nothing}
-        ${href === '/agents' && this.agentsWaiting ? html`<span class="count">${this.agentsWaiting}</span>` : nothing}
       </a>`;
     return html`
       ${setAccent(store.me.look)}<nav style=${barStyle(store.me.look)}>
