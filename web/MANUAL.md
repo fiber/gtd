@@ -522,7 +522,8 @@ ask a question; that action goes on waiting for your answer.)
 
 **Something you were given that you track already.** On the copy, **This is
 already one of mine…** lists your open actions and projects, by the words you type
-and by closeness. **Use this one** makes that item stand in for the copy: the copy
+and by closeness. Clicking an entry chooses it and asks once; **Use this one**
+on the entry takes it at once. Either makes that item stand in for the copy: the copy
 leaves your lists (the one who gave it is not told it was dropped), what was asked
 for is added to your item's thread, and from then on what you write in that thread
 reaches them and what they write reaches you. When you finish or drop your item,

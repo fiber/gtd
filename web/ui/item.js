@@ -608,7 +608,7 @@ class Note extends View {
     this._joinWait = setTimeout(async () => {
       const id = this.item.id;
       const res = await this.run(() => store.joinable(id, q.trim()));
-      if (res && this.joining && this.item?.id === id) this.joining = { q: q.trim(), items: res.items || [] };
+      if (res && this.joining && this.item?.id === id) this.joining = { q: q.trim(), items: res.items || [], pick: null };
     }, wait);
   }
 
@@ -1078,8 +1078,19 @@ class Note extends View {
           <small>${t('join.hint')}</small>
           <input type="search" placeholder=${t('join.find')} @input=${(e) => this.findJoin(e.target.value)}
             @keydown=${(e) => { if (e.key === 'Escape') { e.stopPropagation(); this.joining = null; } }}>
-          ${this.joining.items.map((b) => row(b, { state: true, href: (b.kind === 'project' ? '/p/' : '/i/') + b.id,
-            actions: html`<button @click=${(e) => { e.preventDefault(); e.stopPropagation(); this.joinWith(b); }}>${t('join.pick')}</button>` }))}
+          ${this.joining.pick ? html`<p class="join-confirm">
+            <span>${t('join.confirm', { title: this.joining.pick.title })}</span>
+            <button class="primary" @click=${() => this.joinWith(this.joining.pick)}>${t('join.pick')}</button>
+            <button @click=${() => { this.joining = { ...this.joining, pick: null }; }}>${t('action.cancel')}</button></p>` : nothing}
+          ${this.joining.pick ? nothing : html`<div @click=${{ capture: true, handleEvent: (e) => {
+            // A click anywhere on an entry chooses it: it does not open it.
+            const at = e.target.closest('.row');
+            if (!at || e.target.closest('button')) return;
+            e.preventDefault(); e.stopPropagation();
+            const b = this.joining.items.find((x) => x.id === at.dataset.id);
+            if (b) this.joining = { ...this.joining, pick: b };
+          } }}>${this.joining.items.map((b) => row(b, { state: true, href: (b.kind === 'project' ? '/p/' : '/i/') + b.id,
+            actions: html`<button @click=${(e) => { e.preventDefault(); e.stopPropagation(); this.joinWith(b); }}>${t('join.pick')}</button>` }))}</div>`}
           ${this.joining.items.length ? nothing : html`<span class="empty">${t('picker.empty')}</span>`}
         </div>` : nothing}
         ${it.joined_with ? html`<p class="notice">${t('join.joined')} <a href=${(it.joined_with.kind === 'project' ? 'p/' : 'i/') + it.joined_with.id}>${it.joined_with.title}</a></p>` : nothing}

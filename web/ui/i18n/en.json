@@ -621,6 +621,7 @@
  "item.waits_for": "waits for: {title}",
  "join.close_with": "Close this when they are done",
  "join.close_with_hint": "When they finish theirs, this action is finished too, and you are told. Without the tick it stays until you close it.",
+ "join.confirm": "Use “{title}” for this? It then stands in for it, and its thread is shared from now on.",
  "join.done": "Joined. This one carries it now.",
  "join.find": "Find one of your actions or projects",
  "join.hint": "Pick the action or project of yours that covers this. It then stands in for this one: what you write in its thread reaches them, and they are told when you close it. Nothing else of it is shared.",
