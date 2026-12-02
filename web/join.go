@@ -222,10 +222,29 @@ func (s *Server) joinWith(w http.ResponseWriter, r *http.Request, a actor) error
 			break
 		}
 	}
-	// What was asked for goes into the thread of the item that carries it now.
-	if _, err := v.Apply(own.Space, core.Op{ID: linkOp(link, a.user, "join/"+cp.ID), Via: core.ViaLink, Type: core.OpComment, Item: own.ID,
-		Payload: mustJSON(core.Comment{Body: "↪ joined with this:\n\n" + handText(cp), From: link})}); err != nil {
+	// What was asked for goes into the thread of the item that carries it
+	// now, as a line of the user's own: it is no news to them (no notice
+	// under "From others") and nothing to send back (quiet).
+	from := link
+	if id, ok := localUser(link); ok {
+		if u := s.st.User(id); u != nil && u.Name != "" {
+			from = u.Name
+		}
+	}
+	text := s.st.NewID()
+	s.quiet.Store(text, true)
+	if _, err := v.Apply(own.Space, core.Op{ID: text, Via: "web", Type: core.OpComment, Item: own.ID,
+		Payload: mustJSON(core.Comment{Body: "↪ joined with what " + from + " gave you:\n\n" + handText(cp)})}); err != nil {
+		s.quiet.Delete(text)
 		return err
+	}
+	// Notices about the copy point at something that is gone from the lists.
+	if all, err := v.Notifications(); err == nil {
+		for _, n := range all {
+			if n.Item == cp.ID && !n.Dismissed {
+				v.Dismiss(n.Seq)
+			}
+		}
 	}
 	s.queueNote(a.user, link, linkNote{ID: "j-" + cp.ID, Origin: origin, To: noteToOrigin, Kind: noteComment,
 		Text: "↪ tracked there with a task of their own. What is written in its thread from now on arrives here, and you are told when it is closed."})

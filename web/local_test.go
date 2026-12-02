@@ -747,6 +747,7 @@ func TestJoinWithOwn(t *testing.T) {
 	a := robin.create("robin", map[string]any{"kind": "action", "title": "Replace the pump"})
 	robin.ok("POST", "/api/v1/items/"+a+"/delegate", map[string]string{"to": "jo"}, nil)
 	cp := inbox(jo)[0].ID
+	say(robin, "robin", a, "It is the one in the cellar.") // a notice about the copy
 	if iv := get(jo, cp); !iv.CanJoin {
 		t.Fatalf("the copy can be joined: %+v", iv.CanJoin)
 	}
@@ -762,6 +763,11 @@ func TestJoinWithOwn(t *testing.T) {
 	if n := len(inbox(jo)); n != 0 {
 		t.Errorf("jo's inbox after joining: %d", n)
 	}
+	var news struct{ Notifications []struct{ Item, Type string } }
+	jo.ok("GET", "/api/v1/inbox", nil, &news)
+	if len(news.Notifications) != 0 {
+		t.Errorf("jo's notices after joining: %+v", news.Notifications)
+	}
 	if iv := get(jo, cp); iv.CanJoin || iv.HandBack || iv.JoinedWith == nil || iv.JoinedWith.ID != own {
 		t.Errorf("the copy after joining: %+v", iv.JoinedWith)
 	}
@@ -769,7 +775,7 @@ func TestJoinWithOwn(t *testing.T) {
 		t.Errorf("jo's action is shared with %v", iv.SharedWith)
 	}
 	// Robin is told once, and not that anything was dropped.
-	if got := thread(robin, a); len(got) != 1 || !strings.HasPrefix(got[0], "@jo||↪ tracked there") {
+	if got := thread(robin, a); len(got) != 2 || !strings.HasPrefix(got[1], "@jo||↪ tracked there") {
 		t.Fatalf("robin's thread after the join: %q", got)
 	}
 	if iv := get(robin, a); iv.State != core.StWaiting || iv.HandedTo != "@jo" {
@@ -778,7 +784,7 @@ func TestJoinWithOwn(t *testing.T) {
 	// The thread is shared from now on, both ways; what jo wrote before is not.
 	say(jo, "jo", own, "Delivery is set for Friday.")
 	say(robin, "robin", a, "Good, thanks.")
-	if got := thread(robin, a); len(got) != 3 || got[1] != "@jo||Delivery is set for Friday." {
+	if got := thread(robin, a); len(got) != 4 || got[2] != "@jo||Delivery is set for Friday." {
 		t.Errorf("robin's thread: %q", got)
 	}
 	if got := thread(jo, own); len(got) != 4 || got[0] != "||Ordered on Monday." || !strings.Contains(got[1], "Replace the pump") || got[3] != "@robin||Good, thanks." {
@@ -791,7 +797,7 @@ func TestJoinWithOwn(t *testing.T) {
 	}
 	jo.ok("POST", "/api/v1/ops", map[string]any{"space": "jo", "ops": []map[string]any{{"type": "transition", "item": own, "base_rev": get(jo, own).Rev,
 		"changes": []map[string]any{{"field": "state", "new": "done"}}}}}, nil)
-	if got := thread(robin, a); len(got) != 4 || got[3] != "@jo|done|" {
+	if got := thread(robin, a); len(got) != 5 || got[4] != "@jo|done|" {
 		t.Errorf("after jo is done: %q", got)
 	}
 	if iv := get(robin, a); iv.State != core.StDone {
