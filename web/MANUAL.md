@@ -974,7 +974,9 @@ remembered on the device. For an admin, **Administration** is at the top right.
 - **How you work**: language, your **review day**, **Learning the method** (the
   hints), your own **contexts**, your names in notes, and **People** who have no
   account here.
-- **This device**: theme, and **Offline**: what this device keeps.
+- **This device**: theme (Light, Dark, or as the system has it), and **Offline**:
+  what this device keeps. The sun or moon in the title bar switches between light
+  and dark with one click.
 - **AI and what may leave**: your model, and the default for what may go to it (off, local
   only, any). Protected terms raise whatever mentions them to a stricter tier.
 - **Calendars** and **Contacts**.

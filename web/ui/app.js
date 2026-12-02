@@ -233,9 +233,10 @@ class App extends LitElement {
     } catch { /* not available on this device */ }
   }
 
+  // One click switches between light and dark, from what is on screen now.
+  // "As the system" is a choice in Settings; pressing the button ends it.
   cycleTheme() {
-    const next = { light: 'dark', dark: 'system', system: 'light' }[this.theme] || 'light';
-    this.theme = window.gtdTheme(next);
+    this.theme = window.gtdTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
   }
 
   // What the calendar says comes next, for the title bar. Asked for again
@@ -431,7 +432,7 @@ class App extends LitElement {
             @click=${() => { this.private = !this.private; privacy.set(this.private); }}>
             ${this.private ? icon.eyeoff : icon.eye}<span class="text">${t('capture.private')}</span></button>
           <button class="nav-item tool" title=${t('nav.theme')} @click=${() => this.cycleTheme()}>
-            ${this.theme === 'dark' ? icon.moon : icon.sun}<span class="text">${t('nav.theme')}: ${t('theme.' + this.theme)}</span></button>
+            ${document.documentElement.dataset.theme === 'dark' ? icon.moon : icon.sun}<span class="text">${t('nav.theme')}: ${t('theme.' + this.theme)}</span></button>
           <button class="nav-item tool ${this.zen ? 'on' : ''}" title=${t('nav.fullscreen')} @click=${() => this.toggleZen()}>
             ${icon.expand}<span class="text">${t('nav.fullscreen')}</span></button>
           <a class="nav-item tool ${active('/settings') ? 'on' : ''}" href="settings" title=${t('nav.settings')}>${icon.settings}<span class="text">${t('nav.settings')}</span></a>
