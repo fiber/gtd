@@ -238,6 +238,12 @@ location /gtd/ {
 }
 ```
 
+`client_max_body_size` is the largest request nginx lets through; without the line
+it is 1 MB and every larger attachment fails with 413. 30 MB covers attachments.
+Moving an area to another server sends the area with all its files as one upload
+(gtd takes up to 2 GB there): if you use that, set the limit to what your largest
+area needs, for example `500m`, as the examples below do.
+
 Then, with the daemon running and your SSH key in the agent:
 
 ```sh
