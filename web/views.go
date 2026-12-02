@@ -353,6 +353,15 @@ type ItemView struct {
 	// The user's assistants this open action could be given to by setting
 	// Waiting for to their name (agentNames).
 	GiveAgents []string `json:"give_agents,omitempty"`
+	// Joining (join.go). CanJoin: this open copy could be joined with an
+	// item of the user's own. JoinedWith: it was, with that item. SharedWith:
+	// this item stands in for copies from these links, so its thread and
+	// its end are told to them. CloseWith: given away, it closes when the
+	// other is done.
+	CanJoin    bool     `json:"can_join,omitempty"`
+	JoinedWith *Named   `json:"joined_with,omitempty"`
+	SharedWith []string `json:"shared_with,omitempty"`
+	CloseWith  bool     `json:"close_with,omitempty"`
 	// Back and BackAt: the action waits, and the other side has given it
 	// back (core.CameBack), since when.
 	Back   string    `json:"back,omitempty"`
@@ -539,6 +548,18 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 	if link, _ := fromLink(it); link != "" && it.Source.By == v.User() {
 		iv.FromLink = link
 		iv.HandBack = core.HandoverOutcome(core.OutcomeReopened, it.State) == ""
+		if j, joined := s.joinOf(v.User(), it.ID); joined {
+			iv.HandBack = false
+			if own, err := v.Find(j.Item); err == nil {
+				iv.JoinedWith = &Named{ID: own.ID, Title: own.Title, Kind: own.Kind, State: own.State}
+			}
+		}
+		iv.CanJoin = iv.HandBack
+	}
+	for _, j := range s.standsFor(v.User(), it.ID) {
+		if !slices.Contains(iv.SharedWith, j.Link) {
+			iv.SharedWith = append(iv.SharedWith, j.Link)
+		}
 	}
 	iv.AreaList, iv.AlsoForList, iv.Foundations, iv.Supports = []Named{}, []Named{}, []Named{}, []Named{}
 	if a := refs(st, it.Areas(), core.KindArea); a != nil {
@@ -570,7 +591,9 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 	if s.handedNow(v.User(), it) != "" {
 		iv.Transitions = slices.DeleteFunc(slices.Clone(iv.Transitions), func(st string) bool { return st != core.StDone })
 	}
-	if iv.HandedTo = s.handedNow(v.User(), it); iv.HandedTo == "" && s.canHandOver(v.User(), it) {
+	iv.HandedTo = s.handedNow(v.User(), it)
+	iv.CloseWith = iv.HandedTo != "" && s.closesWith(v.User(), it.ID)
+	if iv.HandedTo == "" && s.canHandOver(v.User(), it) {
 		iv.HandTo = linkNames(s.userLinks(v.User()))
 		for _, name := range s.agentNames(v.User(), st, it) {
 			if !core.SameAgent(name, it.WaitingOn) {

@@ -28,6 +28,8 @@ and buttons are the English ones; German is in Settings.
 | know what "talk to Megan" was about | Open it: **From the project** shows the project's text and notes. |
 | prepare a meeting | Tag the appointment, then **People › the person**. See *Calendar* and *People*. |
 | keep what I wrote on an action as reference | **New note from this** on the action. See *Notes*. |
+| say that a task I was given is one I track already | **This is already one of mine…** on the copy. See *Delegating*. |
+| have my action close when the other is done | **Close this when they are done** on the action you gave away. See *Delegating*. |
 | wait for a code change to merge | Set **Waiting for** to `gerrit:1234`. See *Signals and flags*. |
 | see what I finished lately | **Review › What got done**. See *Done*. |
 | let an AI agent work for me | A token for it, limited to an area. See *Agents*. |
@@ -505,12 +507,27 @@ two things:
   to someone else.
 - **Done**, for when they are through with it. They are not told: it usually
   follows their own "done".
+- **Close this when they are done**, a tick beside Take it back. With it, your
+  action is finished the moment they finish theirs, and you are told. Without it
+  nothing closes by itself: their "done" puts it under **Back with you** in
+  Waiting for.
 
 What you write in the thread reaches them as before.
 
 If they **hand it back**, it is yours again at once: a next action, no longer
 waiting for them, with their reason in the thread. (An agent's runner hands back to
 ask a question; that action goes on waiting for your answer.)
+
+**Something you were given that you track already.** On the copy, **This is
+already one of mine…** lists your open actions and projects, by the words you type
+and by closeness. **Use this one** makes that item stand in for the copy: the copy
+leaves your lists (the one who gave it is not told it was dropped), what was asked
+for is added to your item's thread, and from then on what you write in that thread
+reaches them and what they write reaches you. When you finish or drop your item,
+they are told, as they would be for the copy. They see nothing else of your item:
+not its title, its text or what was in its thread before. Your item says whom it
+is shared with; **Stop sharing** ends it, and they get it back as handed back. One
+item of yours can stand in for what several people gave you.
 
 What you give away is a copy of the action's text at that moment; after that the
 two texts are each side's own. When either of you changes the text (under

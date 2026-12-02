@@ -61,7 +61,9 @@ Read before writing any code, in this order:
    One exception, by the owner (DECISIONS 2026-11-24): a **signal**. An action the
    user set to wait for `source:name` becomes `next` when a token of scope `signal`
    reports that signal over. It is a rule the user set up per action, not a
-   judgement; the token can do nothing else.
+   judgement; the token can do nothing else. A second, of the same kind
+   (DECISIONS 2026-12-02): an action the user gave away and ticked "close this
+   when they are done" becomes `done` when the other side reports its copy done.
 3. **Every mutation is an op.** Item/comment state and its op record are written in
    the same Pebble batch. No write path bypasses `Apply`.
 4. **Space isolation.** No read or write path exists without a membership check.

@@ -292,6 +292,13 @@ func (s *Server) onOps(_ string, ops []core.Op, items map[string]*core.Item) {
 			continue
 		}
 		link, origin := fromLink(it)
+		if link != "" {
+			if _, joined := s.joinOf(it.Source.By, it.ID); joined {
+				continue // another item stands in for this copy (join.go)
+			}
+		} else {
+			s.joinedOps(op, it)
+		}
 		// A step that was given away while it still waited for another has
 		// been unblocked: it is "next" by the rule for every step (SPEC
 		// §6.2), and goes on to wait for the one who has it. That is a
@@ -513,6 +520,9 @@ func (s *Server) handBack(w http.ResponseWriter, r *http.Request, a actor) error
 	if link == "" || it.Source.By != a.user {
 		return fmt.Errorf("%w: item %s was not handed to you by a linked server", core.ErrInvalid, it.ID)
 	}
+	if j, joined := s.joinOf(a.user, it.ID); joined {
+		return fmt.Errorf("%w: item %s is joined with %s: stop sharing there to give it back", core.ErrConflict, it.ID, j.Item)
+	}
 	// The outcome is recorded first, so that dropping the copy does not
 	// report "dropped" as well.
 	told := s.setTold(a.user, it.ID, core.OutcomeHandedBack)
@@ -575,7 +585,11 @@ func (s *Server) applyNote(v *store.View, user, link string, n linkNote) (handle
 		if n.Kind == noteOutcome {
 			return false, nil // an origin reports no outcome (yet)
 		}
-		it = copyOf(v, user, link, n.Origin)
+		if it = copyOf(v, user, link, n.Origin); it != nil {
+			if j, joined := s.joinOf(user, it.ID); joined {
+				it, _ = v.Find(j.Item) // the item that stands in for it
+			}
+		}
 	default:
 		return false, nil
 	}
@@ -593,6 +607,11 @@ func (s *Server) applyNote(v *store.View, user, link string, n linkNote) (handle
 		return false, nil // an outcome this version does not know
 	case err != nil:
 		return false, err
+	}
+	if n.Kind == noteOutcome && n.Outcome == core.OutcomeDone && n.To == noteToOrigin {
+		if err := s.closeWith(v, user, it.ID); err != nil {
+			return true, err
+		}
 	}
 	if n.Kind == noteOutcome && n.Outcome == core.OutcomeHandedBack && n.To == noteToOrigin &&
 		!slices.ContainsFunc(s.userLinks(user), func(l Link) bool { return l.Name == link && l.Agent }) {

@@ -713,6 +713,109 @@ func TestAddExistingToProject(t *testing.T) {
 // under Who and on an open action's page, so that nobody types the name. One
 // limited to an area is offered only for what lies in it; choosing one makes
 // the action wait for that name.
+// Jo was given something they track already: their own action stands in for
+// the copy. The thread is shared from then on, robin is told when jo's
+// action is done, and robin's closes with it if robin set that.
+func TestJoinWithOwn(t *testing.T) {
+	s := newSite(t)
+	robin, jo := s.login("robin"), s.login("jo")
+	get := func(c *client, id string) ItemView {
+		var iv ItemView
+		c.ok("GET", "/api/v1/items/"+id, nil, &iv)
+		return iv
+	}
+	thread := func(c *client, id string) []string {
+		var list []struct{ From, Outcome, Body string }
+		c.ok("GET", "/api/v1/items/"+id+"/comments", nil, &list)
+		var out []string
+		for _, x := range list {
+			out = append(out, x.From+"|"+x.Outcome+"|"+x.Body)
+		}
+		return out
+	}
+	say := func(c *client, space, id, text string) {
+		t.Helper()
+		c.ok("POST", "/api/v1/ops", map[string]any{"space": space, "ops": []map[string]any{{"type": "comment", "item": id, "payload": map[string]any{"body": text}}}}, nil)
+	}
+	inbox := func(c *client) []Brief {
+		var out struct{ Captures []Brief }
+		c.ok("GET", "/api/v1/inbox", nil, &out)
+		return out.Captures
+	}
+	own := jo.create("jo", map[string]any{"kind": "action", "state": "next", "title": "Wait for the pump to be delivered"})
+	say(jo, "jo", own, "Ordered on Monday.") // before the join: jo's alone
+	a := robin.create("robin", map[string]any{"kind": "action", "title": "Replace the pump"})
+	robin.ok("POST", "/api/v1/items/"+a+"/delegate", map[string]string{"to": "jo"}, nil)
+	cp := inbox(jo)[0].ID
+	if iv := get(jo, cp); !iv.CanJoin {
+		t.Fatalf("the copy can be joined: %+v", iv.CanJoin)
+	}
+	var found struct{ Items []Brief }
+	jo.ok("GET", "/api/v1/items/"+cp+"/joinable?q=pump", nil, &found)
+	if len(found.Items) != 1 || found.Items[0].ID != own {
+		t.Fatalf("what could stand in: %+v", found.Items)
+	}
+	if code, body := jo.do("POST", "/api/v1/items/"+cp+"/join", map[string]string{"item": cp}, nil); code != 400 {
+		t.Errorf("joined with itself: %d %s", code, body)
+	}
+	jo.ok("POST", "/api/v1/items/"+cp+"/join", map[string]string{"item": own}, nil)
+	if n := len(inbox(jo)); n != 0 {
+		t.Errorf("jo's inbox after joining: %d", n)
+	}
+	if iv := get(jo, cp); iv.CanJoin || iv.HandBack || iv.JoinedWith == nil || iv.JoinedWith.ID != own {
+		t.Errorf("the copy after joining: %+v", iv.JoinedWith)
+	}
+	if iv := get(jo, own); !slices.Equal(iv.SharedWith, []string{"@robin"}) {
+		t.Errorf("jo's action is shared with %v", iv.SharedWith)
+	}
+	// Robin is told once, and not that anything was dropped.
+	if got := thread(robin, a); len(got) != 1 || !strings.HasPrefix(got[0], "@jo||↪ tracked there") {
+		t.Fatalf("robin's thread after the join: %q", got)
+	}
+	if iv := get(robin, a); iv.State != core.StWaiting || iv.HandedTo != "@jo" {
+		t.Errorf("robin's action: %s, handed to %q", iv.State, iv.HandedTo)
+	}
+	// The thread is shared from now on, both ways; what jo wrote before is not.
+	say(jo, "jo", own, "Delivery is set for Friday.")
+	say(robin, "robin", a, "Good, thanks.")
+	if got := thread(robin, a); len(got) != 3 || got[1] != "@jo||Delivery is set for Friday." {
+		t.Errorf("robin's thread: %q", got)
+	}
+	if got := thread(jo, own); len(got) != 4 || got[0] != "||Ordered on Monday." || !strings.Contains(got[1], "Replace the pump") || got[3] != "@robin||Good, thanks." {
+		t.Errorf("jo's thread: %q", got)
+	}
+	// Robin wants theirs closed when jo is done.
+	robin.ok("POST", "/api/v1/items/"+a+"/close-with", map[string]bool{"on": true}, nil)
+	if !get(robin, a).CloseWith {
+		t.Error("the rule is not shown")
+	}
+	jo.ok("POST", "/api/v1/ops", map[string]any{"space": "jo", "ops": []map[string]any{{"type": "transition", "item": own, "base_rev": get(jo, own).Rev,
+		"changes": []map[string]any{{"field": "state", "new": "done"}}}}}, nil)
+	if got := thread(robin, a); len(got) != 4 || got[3] != "@jo|done|" {
+		t.Errorf("after jo is done: %q", got)
+	}
+	if iv := get(robin, a); iv.State != core.StDone {
+		t.Errorf("robin's action is %s, want done", iv.State)
+	}
+
+	// Without the rule nothing closes; and jo can stop sharing: it comes back.
+	b := robin.create("robin", map[string]any{"kind": "action", "title": "Check the valve"})
+	robin.ok("POST", "/api/v1/items/"+b+"/delegate", map[string]string{"to": "jo"}, nil)
+	other := jo.create("jo", map[string]any{"kind": "action", "state": "next", "title": "Valve round"})
+	jo.ok("POST", "/api/v1/items/"+inbox(jo)[0].ID+"/join", map[string]string{"item": other}, nil)
+	jo.ok("POST", "/api/v1/items/"+other+"/unjoin", nil, nil)
+	if got := thread(robin, b); len(got) != 2 || !strings.HasPrefix(got[1], "@jo|handed_back|") {
+		t.Errorf("after jo stopped sharing: %q", got)
+	}
+	if iv := get(robin, b); iv.State != core.StNext || iv.HandedTo != "" {
+		t.Errorf("robin's action after that: %s, handed to %q", iv.State, iv.HandedTo)
+	}
+	say(jo, "jo", other, "Mine alone again.")
+	if got := thread(robin, b); len(got) != 2 {
+		t.Errorf("a line after sharing stopped arrived: %q", got)
+	}
+}
+
 // What the user waits for and the other side reports done comes first in
 // Waiting for, marked, and the page of the action says so; when the user
 // writes back it is with the agent again.

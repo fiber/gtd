@@ -16,7 +16,7 @@ class Note extends View {
   static properties = {
     itemId: {}, item: { state: true }, comments: { state: true }, editing: { state: true },
     preview: { state: true }, picks: { state: true }, showOriginal: { state: true }, more: { state: true },
-    showPreview: { state: true }, saveState: { state: true }, saved: { state: true }, moving: { state: true }, proposals: { state: true }, asking: { state: true }, grow: { state: true }, wording: { state: true }, taking: { state: true }, aiWait: { state: true }, areaSettings: { state: true }, noteFind: { state: true }, adding: { state: true },
+    showPreview: { state: true }, saveState: { state: true }, saved: { state: true }, moving: { state: true }, proposals: { state: true }, asking: { state: true }, grow: { state: true }, wording: { state: true }, taking: { state: true }, aiWait: { state: true }, areaSettings: { state: true }, noteFind: { state: true }, adding: { state: true }, joining: { state: true },
   };
 
   willUpdate(changed) {
@@ -601,6 +601,25 @@ class Note extends View {
     await this.reload();
   }
 
+  // "This is already one of mine": the server says which of the user's open
+  // actions and projects could stand in for what was handed to them.
+  async findJoin(q, wait = 200) {
+    clearTimeout(this._joinWait);
+    this._joinWait = setTimeout(async () => {
+      const id = this.item.id;
+      const res = await this.run(() => store.joinable(id, q.trim()));
+      if (res && this.joining && this.item?.id === id) this.joining = { q: q.trim(), items: res.items || [] };
+    }, wait);
+  }
+
+  async joinWith(b) {
+    const res = await this.run(() => store.join(this.item.id, b.id));
+    if (!res) return;
+    this.joining = null;
+    toast(t('join.done'));
+    go((b.kind === 'project' ? '/p/' : '/i/') + b.id);
+  }
+
   // Give back what a linked server handed over, with the reason.
   async handBackLink(e) {
     e.preventDefault();
@@ -1050,6 +1069,23 @@ class Note extends View {
             <input type="text" name="why" required placeholder=${t('item.handback_why')}>
             <button type="submit">${t('item.handback')}</button>
           </form>` : nothing}
+        ${it.can_join ? html`
+          <p><button class=${this.joining ? 'on' : ''} title=${t('join.hint')} @click=${async () => {
+            this.joining = this.joining ? null : { q: '', items: [] };
+            if (this.joining) { this.findJoin('', 0); await this.updateComplete; this.querySelector('.join-with input')?.focus(); }
+          }}>${t('join.open')}</button></p>` : nothing}
+        ${it.can_join && this.joining ? html`<div class="add-existing join-with notice">
+          <small>${t('join.hint')}</small>
+          <input type="search" placeholder=${t('join.find')} @input=${(e) => this.findJoin(e.target.value)}
+            @keydown=${(e) => { if (e.key === 'Escape') { e.stopPropagation(); this.joining = null; } }}>
+          ${this.joining.items.map((b) => row(b, { state: true, href: (b.kind === 'project' ? '/p/' : '/i/') + b.id,
+            actions: html`<button @click=${(e) => { e.preventDefault(); e.stopPropagation(); this.joinWith(b); }}>${t('join.pick')}</button>` }))}
+          ${this.joining.items.length ? nothing : html`<span class="empty">${t('picker.empty')}</span>`}
+        </div>` : nothing}
+        ${it.joined_with ? html`<p class="notice">${t('join.joined')} <a href=${(it.joined_with.kind === 'project' ? 'p/' : 'i/') + it.joined_with.id}>${it.joined_with.title}</a></p>` : nothing}
+        ${(it.shared_with || []).length ? html`<p class="notice from-others">
+          <span>${t('join.shared', { name: it.shared_with.map((n) => who(n)).join(', ') })}</span>
+          <button @click=${async () => { if (await this.run(() => store.unjoin(it.id))) { toast(t('join.stopped')); this.reload(); } }}>${t('join.stop')}</button></p>` : nothing}
         ${it.from_link && !it.hand_back ? html`<p class="notice">${t('item.delegated_to_you', { name: who(it.from_link) })}</p>` : nothing}
         ${(it.notices || []).slice(-1).map((n) => html`<p class="notice from-others">
           <span><b>${t('notification.' + n.type)}</b>${n.from ? ' · ' + who(n.from) : ''} · ${fmtTime(n.ts)}${
@@ -1059,7 +1095,9 @@ class Note extends View {
           <span><b>${t('back.' + it.back)}</b> · ${fmtTime(it.back_at)} · ${t('back_note.' + it.back)}</span></p>` : nothing}
         ${it.handed_to && !this.taking ? html`<p class="notice from-others">
           <span>${t('item.delegated_by_you', { name: who(it.handed_to) })} ${t('item.handover_thread')}</span>
-          <button @click=${async () => { this.taking = true; await this.updateComplete; this.querySelector('form.takeback input')?.focus(); }}>${t('item.take_back')}…</button></p>` : nothing}
+          <button @click=${async () => { this.taking = true; await this.updateComplete; this.querySelector('form.takeback input')?.focus(); }}>${t('item.take_back')}…</button>
+          <label class="check" title=${t('join.close_with_hint')}><input type="checkbox" .checked=${!!it.close_with}
+            @change=${async (e) => { await this.run(() => store.closeWith(it.id, e.target.checked)); this.reload(); }}><span>${t('join.close_with')}</span></label></p>` : nothing}
         ${it.handed_to && this.taking ? html`
           <form class="notice handback takeback" @submit=${async (e) => {
             e.preventDefault();
