@@ -340,6 +340,9 @@ type ItemView struct {
 	Appointments []dayEvent `json:"appointments,omitempty"`
 	HandedTo     string     `json:"handed_to,omitempty"`
 	HandTo       []string   `json:"hand_to,omitempty"`
+	// The user's assistants this open action could be given to by setting
+	// Waiting for to their name (agentNames).
+	GiveAgents []string `json:"give_agents,omitempty"`
 	// CanNudge: the user waits for someone on this; a follow-up can be drafted.
 	CanNudge bool `json:"can_nudge,omitempty"`
 	// ContactCard: what the viewer's own contacts know about whom this
@@ -506,6 +509,11 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 	}
 	if iv.HandedTo = s.handedNow(v.User(), it); iv.HandedTo == "" && s.canHandOver(v.User(), it) {
 		iv.HandTo = linkNames(s.userLinks(v.User()))
+		for _, name := range s.agentNames(v.User(), st, it) {
+			if !strings.EqualFold(name, it.WaitingOn) {
+				iv.GiveAgents = append(iv.GiveAgents, name)
+			}
+		}
 	}
 	rel := s.Embed.SimilarTo(v, it, 12, func(x *core.Item) bool { return x.Kind != core.KindCapture })
 	iv.Related, iv.RelatedState = s.related(v, rel.Hits), rel.State

@@ -144,6 +144,9 @@ func (c Clarify) whoOptions(env Env) []Option {
 	for _, name := range env.Links {
 		opts = append(opts, Option{Value: "link:" + name, Label: "clarify.opt.hand_over", Text: name})
 	}
+	for _, name := range env.Agents {
+		opts = append(opts, Option{Value: "agent:" + name, Label: "clarify.opt.agent", Text: name})
+	}
 	return append(opts, Option{Value: "person", Label: "clarify.opt.person"})
 }
 
@@ -627,6 +630,8 @@ func (c Clarify) Next(env Env, in Input, newID func() string) (next Clarify, ops
 			c.Delegate = id
 		} else if name, ok := strings.CutPrefix(who, "link:"); ok {
 			c.HandTo, c.WaitingOn = name, name
+		} else if name, ok := strings.CutPrefix(who, "agent:"); ok {
+			c.WaitingOn = name // it waits for the assistant of that name
 		} else if id, ok := strings.CutPrefix(who, "user:"); ok {
 			for _, u := range env.Colleagues {
 				if u.ID == id {

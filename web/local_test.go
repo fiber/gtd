@@ -707,3 +707,71 @@ func TestAddExistingToProject(t *testing.T) {
 		}
 	}
 }
+
+// TestGiveToAssistant: the user's assistants are offered by name, in Clarify
+// under Who and on an open action's page, so that nobody types the name. One
+// limited to an area is offered only for what lies in it; choosing one makes
+// the action wait for that name.
+func TestGiveToAssistant(t *testing.T) {
+	s := newSite(t)
+	robin := s.login("robin")
+	yard := robin.create("robin", map[string]any{"kind": "area", "title": "Yard"})
+	house := robin.create("robin", map[string]any{"kind": "area", "title": "House"})
+	robin.ok("POST", "/api/v1/me/tokens", map[string]any{"label": "claude-code", "scopes": []string{"mcp"}}, nil)
+	robin.ok("POST", "/api/v1/me/tokens", map[string]any{"label": "yard-bot", "scopes": []string{"mcp"}, "area": yard}, nil)
+	robin.ok("POST", "/api/v1/me/tokens", map[string]any{"label": "phone", "scopes": []string{"capture"}}, nil)
+	inHouse := robin.create("robin", map[string]any{"kind": "action", "state": "next", "title": "Fix the tap", "area": house})
+	inYard := robin.create("robin", map[string]any{"kind": "action", "state": "next", "title": "Mow", "area": yard})
+	var iv ItemView
+	robin.ok("GET", "/api/v1/items/"+inHouse, nil, &iv)
+	if got := strings.Join(iv.GiveAgents, ","); got != "claude-code" {
+		t.Errorf("offered in the house: %q", got)
+	}
+	var yv ItemView
+	robin.ok("GET", "/api/v1/items/"+inYard, nil, &yv)
+	if got := strings.Join(yv.GiveAgents, ","); got != "claude-code,yard-bot" {
+		t.Errorf("offered in the yard: %q", got)
+	}
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "patch", "item": inHouse, "base_rev": iv.Rev,
+		"changes": []map[string]any{{"field": "waiting_on", "new": "claude-code"}}}}}, nil)
+	var wv ItemView
+	robin.ok("GET", "/api/v1/items/"+inHouse, nil, &wv)
+	if wv.State != core.StWaiting || len(wv.GiveAgents) != 0 {
+		t.Errorf("given: state %s, still offered %v", wv.State, wv.GiveAgents)
+	}
+	// Clarify offers them under Who.
+	var cap struct{ ID string }
+	robin.ok("POST", "/api/v1/capture", map[string]any{"text": "look at the gutter"}, &cap)
+	var w struct{ Session string }
+	robin.ok("POST", "/api/v1/wizard/clarify/start", map[string]string{}, &w)
+	var r struct {
+		Done bool
+		Step struct {
+			Fields []struct {
+				Key     string
+				Options []struct{ Value, Text string }
+			}
+		}
+	}
+	robin.ok("POST", "/api/v1/wizard/clarify/"+w.Session+"/step", map[string]any{"choice": "change", "values": map[string]string{"title": "Look at the gutter"}}, &r)
+	offered := ""
+	for _, f := range r.Step.Fields {
+		for _, o := range f.Options {
+			if f.Key == "who" && strings.HasPrefix(o.Value, "agent:") {
+				offered += o.Text + ","
+			}
+		}
+	}
+	if offered != "claude-code,yard-bot," {
+		t.Errorf("Who offers: %q", offered)
+	}
+	if code, body := robin.do("POST", "/api/v1/wizard/clarify/"+w.Session+"/step", map[string]any{"choice": "apply",
+		"values": map[string]string{"title": "Look at the gutter", "area": house, "who": "agent:claude-code"}}, &r); code != 200 || !r.Done {
+		t.Fatalf("apply: %d %s", code, body)
+	}
+	var cv ItemView
+	robin.ok("GET", "/api/v1/items/"+cap.ID, nil, &cv)
+	if cv.State != core.StWaiting || cv.WaitingOn != "claude-code" {
+		t.Errorf("clarified: %s waiting for %q", cv.State, cv.WaitingOn)
+	}
+}

@@ -588,6 +588,13 @@ class Note extends View {
   }
 
   // Hand an action to the person on a linked server. It stays here, waiting.
+  // An assistant takes what waits for its name.
+  async giveAgent(name) {
+    if (!await this.set('waiting_on', name)) return;
+    toast(t('item.given_agent', { name }));
+    await this.reload();
+  }
+
   async handOver(link) {
     if (!await this.run(() => store.handOver(this.item.id, link))) return;
     toast(t('item.handed_over', { name: link }));
@@ -785,7 +792,7 @@ class Note extends View {
       }
       who.push(f('waiting_on', html`<input type="text" .value=${it.waiting_on || ''} list="people"
         @change=${(e) => this.set('waiting_on', e.target.value.trim())}>
-        <datalist id="people">${(o.people || []).map((p) => html`<option value=${p}></option>`)}</datalist>`));
+        <datalist id="people">${[...(it.give_agents || []), ...(o.people || [])].map((p) => html`<option value=${p}></option>`)}</datalist>`));
       // Whom it is done with or at: the supplier to call, the office to write to.
       who.push(html`<div class="field" title=${t('contact.field_hint')}><label>${t('contact.field')}</label>
         <gtd-contact-pick .value=${it.contact || ''} @pick=${(e) => this.set('contact', e.detail)}></gtd-contact-pick></div>`);
@@ -1014,6 +1021,7 @@ class Note extends View {
               aria-expanded=${this.areaSettings ? 'true' : 'false'} @click=${() => { this.areaSettings = !this.areaSettings; }}>${t('nav.settings')}</button>` : nothing}
             ${it.kind === 'area' && it.default_area ? html`<span class="chip">${t('area.default_chip')}</span>` : nothing}
             ${(it.hand_to || []).map((name) => html`<button @click=${() => this.handOver(name)}>${t('item.hand_over', { name })}</button>`)}
+            ${(it.give_agents || []).map((name) => html`<button title=${t('item.give_agent_hint', { name })} @click=${() => this.giveAgent(name)}>${t('item.give_agent', { name })}</button>`)}
           </div>
         </header>
         ${it.state === 'trashed' ? html`<p class="notice">${t('item.in_trash')}</p>` : nothing}

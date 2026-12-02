@@ -18,7 +18,7 @@ and buttons are the English ones; German is in Settings.
 | add a step that must come first, or a follow-up | **+ Before this** / **+ After this** on the action. See *When an action grows*. |
 | turn an action into a project | **Make it a project** on the action. |
 | connect a program of my own | The Go library in `client`. See *The same from a Go program*. |
-| give an action to a Claude session or agent | Set **Waiting for** to its name; it runs `gtdtool wait` or `gtdtool agent`. See *Agents*. |
+| give an action to a Claude session or agent | **✦ name** on the action, or **Who does it** in Clarify (it sets **Waiting for** to its name); it runs `gtdtool wait` or `gtdtool agent`. See *Agents*. |
 | connect Claude Code to gtd | Settings › Tokens, then `claude mcp add …`. See *Connecting Claude Code*. |
 | make an action out of a note, or attach a note to an action | **New action from this** on the note; **Attach a note…** on the action. |
 | give an action to someone | **Delegate…** on the action. See *Delegating*. |
@@ -789,7 +789,11 @@ gtdtool wait -on nis-agent -server https://<server> -token-file ~/.gtd-mcp-token
 1. Tell the session, or its `CLAUDE.md`: "Run this in the background. When it
    returns, read each action it names with `get_item`, work on it, comment the
    result on the action, and start the wait again."
-2. In gtd, set an action's **Waiting for** to `nis-agent`.
+2. In gtd, give it an action: press **✦ nis-agent** on the action's page, or
+   choose **Agent · nis-agent** under **Who does it** in Clarify. Both set the
+   action's **Waiting for** to that name, which you can also type. The buttons
+   are there for every assistant token you have, by its label; one limited to an
+   area is offered only for what lies in that area.
 3. Within half a minute the command prints the action and ends, and the session
    starts on it. Your later lines in the action's thread wake it again; its own
    comments do not, and the same state of an action wakes nobody twice.

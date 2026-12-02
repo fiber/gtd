@@ -111,11 +111,14 @@ type Env struct {
 	// the space: an action can be given to one (they get a copy, and it
 	// waits for them here).
 	Colleagues []Ref
-	User       string
-	Today      string // YYYY-MM-DD
-	Space      *core.Space
-	Projects   []Ref // open projects, by title
-	Areas      []Ref // active areas, by title
+	// Agents are the names of the user's assistants: an action can be set
+	// to wait for one, which is how it is given work.
+	Agents   []string
+	User     string
+	Today    string // YYYY-MM-DD
+	Space    *core.Space
+	Projects []Ref // open projects, by title
+	Areas    []Ref // active areas, by title
 	// DefaultArea is the area the user named as theirs for what gets no
 	// other place (an id among Areas, or it does not count).
 	DefaultArea string

@@ -1970,6 +1970,7 @@ func (s *Server) wizardEnv(v *store.View, ws *wizardSession) (wizard.Env, error)
 		for _, l := range s.userLinks(ws.user) {
 			env.Links = append(env.Links, l.Name)
 		}
+		env.Agents = s.agentNames(ws.user, nil, nil)
 		// Whoever else has an account here can be given the action.
 		for id, name := range s.names(ws.user) {
 			if u := s.st.User(id); u != nil && !u.Disabled && !slices.ContainsFunc(env.Members, func(m wizard.Ref) bool { return m.ID == id }) {

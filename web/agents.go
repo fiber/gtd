@@ -126,6 +126,28 @@ type assistant struct {
 	Waiting  int       `json:"waiting"` // open actions that wait for it by its name
 }
 
+// agentNames lists the names the user's assistants go by (the labels of
+// their tokens): what "Waiting for" is set to in order to give one an
+// action. With an item, an assistant limited to an area is named only if the
+// item lies in that area: it would not see it otherwise.
+func (s *Server) agentNames(user string, st *core.State, it *core.Item) []string {
+	var out []string
+	tokens, _ := s.st.Tokens(user)
+	for _, t := range tokens {
+		if t.Link != "" || t.Label == "" || !slices.Contains(t.Scopes, store.ScopeMCP) || !core.ValidAgentName(t.Label) {
+			continue
+		}
+		if it != nil && t.Area != "" && !core.UnderArea(st, it, t.Area) {
+			continue
+		}
+		if !slices.ContainsFunc(out, func(n string) bool { return strings.EqualFold(n, t.Label) }) {
+			out = append(out, t.Label)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
 func (s *Server) assistants(v *store.View, user string) []assistant {
 	out := []assistant{}
 	tokens, _ := s.st.Tokens(user)
