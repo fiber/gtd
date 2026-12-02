@@ -10,7 +10,7 @@ and buttons are the English ones; German is in Settings.
 |---|---|
 | get a thought out of my head | **Capture**, or `c`, or Ctrl+N from any page. See *Capture*. |
 | be reminded of my morning routine | A note with **Show this note on my Inbox page**. See *Capture*. |
-| put existing actions or projects into a project | **Add existing…** on the project's page. See *Projects*. |
+| put existing actions or projects into a project | **Add existing…** on the project's page. See *Projects and plans*. |
 | not pick an area every time | **Settings › My default area** on the area's page. See *Areas*. |
 | decide what a capture is | **Inbox › Process inbox**. See *Clarify*. |
 | see what to do now | **Engage**. See *Engage*. |
