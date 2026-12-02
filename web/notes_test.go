@@ -92,7 +92,7 @@ func TestNotesAndIdeas(t *testing.T) {
 		t.Errorf("help does not render the manual: %.200s", help.HTML)
 	}
 	robin.ok("GET", "/api/v1/help?doc=intro", nil, &help)
-	if !strings.Contains(help.HTML, "<h1>Using gtd</h1>") {
+	if !strings.Contains(help.HTML, "<h1>Getting started with gtd</h1>") {
 		t.Errorf("help does not render the introduction: %.200s", help.HTML)
 	}
 	if code, _ := s.anon().do("GET", "/api/v1/help", nil, nil); code != 401 {

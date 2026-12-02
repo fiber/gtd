@@ -1,7 +1,8 @@
 # gtd manual
 
 This is the reference: every page and button, by topic. If you are new, read
-**Getting started** (the other tab) first; it explains the method. Names of pages
+**Getting started** (the other tab) first: it explains the method for people who
+never read the book, and walks through your first half hour. Names of pages
 and buttons are the English ones; German is in Settings.
 
 ## How do I…
@@ -12,6 +13,7 @@ and buttons are the English ones; German is in Settings.
 | be reminded of my morning routine | A note with **Show this note on my Inbox page**. See *Capture*. |
 | put existing actions or projects into a project | **Add existing…** on the project's page. See *Projects and plans*. |
 | not pick an area every time | **Settings › My default area** on the area's page. See *Areas*. |
+| learn the method | **Getting started**, the other tab of Help. See *The method in brief*. |
 | decide what a capture is | **Inbox › Process inbox**. See *Clarify*. |
 | see what to do now | **Engage**. See *Engage*. |
 | see only one area's actions | Open the area, or **Engage › Area**. See *Areas*. |
@@ -34,6 +36,26 @@ and buttons are the English ones; German is in Settings.
 | keep something away from AI | **Restriction** on the item, project or area. See *What may leave*. |
 | find something again | **Search**. See *Search*. |
 | stop the wording hints | **Settings › Learning the method**. |
+
+## The method in brief
+
+gtd follows Getting Things Done, the method David Allen described: get every open
+matter out of your head into a place you trust, decide once what each one means,
+and choose what to do from complete lists. **Getting started** explains it in
+full; this is the map.
+
+| Step | What you do | Page |
+|---|---|---|
+| Capture | Write down what has your attention, without deciding. | **Capture** |
+| Clarify | One at a time: what is it, is there something to do, what is the result, what is the next action? | **Inbox › Process inbox** |
+| Organize | The answers put it on the right list: next actions by context, a project, waiting for, someday, a note. | done by Clarify |
+| Reflect | Look over everything, so the lists stay true. | **Review** weekly; **Engage › Today** daily |
+| Engage | Do, chosen by where you are, your time and your energy. | **Engage** |
+
+In Clarify: nothing to do means trash, a note or Someday. Something to do that
+takes under two minutes is done at once (**Done in 2 minutes**); what someone
+else should do is given to them and waits; the rest becomes a next action with a
+context. More than one step makes it a project, which always needs a next action.
 
 ## The model
 

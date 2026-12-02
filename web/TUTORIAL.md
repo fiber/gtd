@@ -1,21 +1,168 @@
-# Using gtd
+# Getting started with gtd
 
-This describes the tool as it is today (milestones M1 and M4, plus the notes screens).
-In the app it is under the question mark in the top bar. Where something is planned but
-not built yet, it says so. Screen and button names are the English ones; German is in
-Settings.
+This is the introduction: the method first, then your first half hour, then each
+part of the tool in the order you will meet it. If you have never read a book on
+Getting Things Done, start at the top. If you have, skip to **Your first half hour**.
+The **Manual** (the other tab) is the reference for every page and button. Screen
+and button names are the English ones; German is in Settings.
 
-## The idea in one minute
+## The method, for people who never read the book
 
-Your head is for having ideas, not for holding them. gtd gives every thought exactly
-two moments:
+Getting Things Done is a way of working that David Allen described in his book of
+the same name. What follows is a summary in our own words, enough to use this tool
+well. The book is worth reading once the habits have started to form.
 
-1. **Capture**: get it out of your head in five seconds, without deciding anything.
-2. **Clarify**: later, at your desk, decide once what it is and where it belongs.
+### The problem it solves
 
-After that a thought is one of four things: an **action** you can do, a **project**
-(an outcome that needs more than one action), a **note** (something worth keeping),
-or gone. You never look at a raw thought twice.
+You carry more open matters than you can remember: the tap that drips, the report
+due on the 5th, the idea in the shower, the thing you promised a colleague in the
+corridor. Your mind brings them up at random, usually when you can do nothing about
+them, and stays quiet when you could. That costs attention all day and still lets
+things slip.
+
+The method has one promise: **if every open matter is written down in a place you
+trust, and you look at that place regularly, your mind lets go of it.** Then you can
+give your whole attention to the thing in front of you, and choose what to do next
+from a complete list instead of from whatever shouts loudest.
+
+Two conditions make it work, and both are habits, not features:
+
+- **Everything goes in.** A system that holds 80% of your commitments is not
+  trusted, and your mind goes back to keeping its own list.
+- **You look at it.** Daily for what to do, weekly to keep it true.
+
+### The five steps
+
+| Step | What you do | Where in gtd |
+|---|---|---|
+| **Capture** | Write down everything that has your attention, the moment it appears. Do not decide anything yet. | The **Capture** page; the result sits in your **Inbox** |
+| **Clarify** | Take one captured thing at a time and decide what it is and what, if anything, you will do about it. | **Inbox › Process inbox** |
+| **Organize** | Put the result where you will find it at the right moment: a list of next actions, a project, something you wait for, a note. | Clarify does this with the same answers; nothing to file by hand |
+| **Reflect** | Look over everything regularly, so that the lists stay complete and current. | **Review**, once a week; **Engage › Today**, every morning |
+| **Engage** | Do. Choose from the lists by where you are, how much time and energy you have, and what matters most. | **Engage** |
+
+Capturing and clarifying are kept apart on purpose. Capturing takes five seconds
+and can happen anywhere. Deciding takes thought and happens later, at a desk, for
+everything at once. People who try to do both in one go either stop capturing,
+because it has become work, or fill their lists with half-thought entries.
+
+### The questions of Clarify
+
+For each thing in the inbox, in this order:
+
+1. **What is it?** Read it as if someone else had written it.
+2. **Is there something to do about it?**
+   - **No:** throw it away, keep it as a **note** for reference, or park it under
+     **Someday** if you might want to later.
+   - **Yes:** go on.
+3. **What is the finished result?** If reaching it takes more than one step, it is
+   a **project**. Give it a name that says what is true when it is done: "Kitchen
+   renovated".
+4. **What is the very next thing to do?** One visible, physical step: "Call the
+   plumber about the quote", not "Kitchen". This is the **next action**, and finding
+   it is where most of the thinking goes. An entry you keep skipping is nearly
+   always one whose next action was never decided.
+5. **Then one of three:**
+   - **Do it** now if it takes less than two minutes. Writing it down and finding
+     it again would cost more.
+   - **Give it** to someone else if you are not the one to do it, and keep track of
+     it under **Waiting for**.
+   - **Defer it:** it goes on your list of next actions, to be done when you are in
+     the right place for it.
+
+### The lists
+
+After Clarify, everything is on exactly one of these:
+
+| List | What is on it |
+|---|---|
+| **Inbox** | What you captured and have not decided about yet. It is emptied regularly; nothing lives here. |
+| **Next actions** | The single steps you could do now, each marked with its **context**: where or with what it can be done (Calls, Computer, Errands, Home, Office, or a person to talk to). |
+| **Projects** | Every result you are committed to that needs more than one step. Each needs at least one next action, or it stands still. |
+| **Waiting for** | What others owe you, and since when. |
+| **Someday** | What you might do, without commitment. |
+| **Calendar** | Only what happens at a certain time or on a certain day. Not a wish list. |
+| **Notes** | What you want to keep and look up: reference, minutes, ideas. Nothing to do. |
+
+Above the lists are your **areas**: the parts of your life and work you look after
+for as long as you have them, such as Work, Home, Health, Finances. An area is never
+finished. Looking at them from time to time shows what you are neglecting.
+
+### Five ideas that carry most of the weight
+
+- **Think in next actions.** A list of projects tells you what you want. Only a
+  next action tells you what to do at ten past three on a Tuesday.
+- **A project is any result that needs more than one step.** "Get the car
+  inspected" is a project: find the papers, book the slot, drive there. Most people
+  have between thirty and a hundred. That is normal.
+- **Work by context, not by priority.** At the phone, look at Calls. In town, at
+  Errands. Priorities change by the hour; where you are does not lie.
+- **Keep hard dates for hard things.** A date you invented to feel urgent teaches
+  you to ignore dates. Only what really must happen on a day gets one.
+- **Review every week.** Lists go stale within days. An hour a week, emptying the
+  inbox and looking at every project, is what keeps the system worth trusting. If
+  you do only one thing from this page besides capturing, do this.
+
+### Where beginners go wrong
+
+- **Capturing only the important things.** The small ones are what nag. Capture
+  everything, and let Clarify throw most of it away.
+- **Writing topics instead of actions.** "Mum's birthday" is not something you can
+  do. "Order flowers for Mum's birthday" is.
+- **Using the inbox as a to-do list.** Anything you have read and not decided about
+  has to be read again. Decide once.
+- **Putting wishes on the calendar or giving everything a due date.**
+- **Skipping the review when it is busy.** That is the week it matters most.
+- **Building the perfect structure first.** Start with two or three areas and no
+  projects. The structure grows out of what you clarify.
+
+### What gtd does in its own way
+
+The tool follows the method closely. A few things are worth knowing:
+
+| In the method | In gtd |
+|---|---|
+| Lists per context | One list, **Engage**, that you narrow by where you are, how much time and energy you have, and an area |
+| A calendar you keep | gtd shows your existing calendars and does not replace them. A day-bound action gets a date instead |
+| One kind of date | Three: **Not before** (hidden until then), **Target** (when you would like it done), **Due** (a real deadline) |
+| Next actions and "later steps" in project notes | Later steps are **Planned** actions that wait for another one and become next by themselves |
+| Filing by hand | Everything belongs to a project or an area, which Clarify asks for; search and similarity find it again |
+| A tickler file | **Not before** dates, and **Repeat** for what comes round again |
+| Waiting-for as a note to yourself | The same, and for someone with an account here (or an AI agent) the action is actually handed to them |
+| Priorities | None. Dates, contexts and the weekly review do that work |
+
+## Your first half hour
+
+1. **Empty your head (10 minutes).** Open **Capture** and write down everything
+   that has your attention, one thought per line, Enter after each: errands,
+   promises, things that are broken, ideas, worries. Do not sort and do not judge.
+   Thirty to fifty entries is usual for a first go.
+2. **Make your areas (2 minutes).** **Projects › Areas**, add two or three: Work,
+   Home, perhaps Health or Finances. On the page of the one you use most, open
+   **Settings** and tick **My default area**: what you do not place elsewhere goes
+   there.
+3. **Clarify (15 minutes).** **Inbox › Process inbox** shows your captures one at a
+   time and asks the questions above. Fix the title so that it starts with a verb,
+   pick a context, press Enter. Use **Trash** freely and **Done in 2 minutes** for
+   what you just did. Stop when the time is up; the rest waits in order.
+4. **Engage (2 minutes).** Open **Engage**, say where you are, and look at what is
+   offered. Do one thing and press **Done**.
+5. **Set your review day.** **Settings › How you work › Review day**. A banner
+   reminds you on that day.
+
+Then, in the first week:
+
+- **Put gtd on your phone's home screen** (the browser's menu offers it), so that
+  capturing takes five seconds wherever you are. It works without a connection.
+- **Write a morning routine** as a note and tick **Show this note on my Inbox
+  page**. Lines written as `* [ ] check today's calendar` get a box you tick for
+  the day.
+- **Subscribe to your calendar** (**Settings › Calendars**), so that **Today**
+  starts with your appointments.
+- **Do the first weekly review**, even if it feels early. It is where the method
+  starts to pay.
+
+The rest of this page goes through the same loop in more detail.
 
 ## The words
 
@@ -25,13 +172,16 @@ gtd uses a small vocabulary. Each word means one thing.
 |---|---|---|
 | **Capture** | A raw thought you got out of your head. It sits in the inbox until you decide what it is. | "tap in kitchen drips ask landlord" |
 | **Action** | One physical thing you can do in one go. It starts with a verb. | "Call the plumber about the quote" |
-| **Project** | An outcome that needs more than one action. It is phrased as the finished result, and it is done when that result is true. Projects can contain sub-projects, and a project can build on others: while one of those moves, it is not stuck ("moves with …"). An action can also count for further projects, and anything can be in several areas; all of this is set under Details on the item's page. | "Kitchen renovated" |
-| **Area** | A part of your life or work that you look after for as long as you have it. An area is never finished; it is where projects and actions belong. | "Home", "Health", "Finances" |
+| **Project** | A result that needs more than one action. Its title says what is true when it is done. Projects can contain sub-projects, and a project can build on others: while one of those moves, it is not stuck ("moves with …"). | "Kitchen renovated" |
+| **Area** | A part of your life or work that you look after for as long as you have it. An area is never finished; it is where projects, actions and notes belong. Areas can lie in one another (Work › Network). | "Home", "Health", "Finances" |
 | **Note** | Something worth keeping: an idea, call notes, a design, a reference. Written in Markdown, with images and files. | "Call with the plumber, 19 Nov" |
-| **Space** | Who can see it. You have one personal space; a shared space has members (for example a team, or you and your partner). | "Team", "Family" |
 
-The difference between a project and an area: "Kitchen renovated" is a project, because
-one day it is done. "Home" is an area, because it never is.
+The difference between a project and an area: "Kitchen renovated" is a project,
+because one day it is done. "Home" is an area, because it never is.
+
+**Everything has a place.** An action or a note is in a project or in an area; a
+project is in an area or under another project. Clarify does not save without one,
+which is what your default area is for.
 
 **States of an action**
 
@@ -43,25 +193,30 @@ one day it is done. "Home" is an area, because it never is.
 | **Someday** | Maybe, one day. Not a commitment. |
 | **Done**, **Dropped**, **Trashed** | Finished; decided against; a mistake. Nothing is ever deleted for good. |
 
-A project is **Active**, **Someday** or finished. An active project with no next action
-is **stuck**, and gtd flags it. A note is **Unsorted** until you file it into a project
-or area, then **Filed**, later perhaps **Archived**.
+A project is **Active**, **Someday** or finished. An active project with no next
+action is **stuck**, and gtd flags it. A note is **Unsorted** until you file it into
+a project or area, then **Filed**, later perhaps **Archived**.
 
 **The details of an action**
 
-- **Context**: where or with what you can do it: Calls, Computer, Errands, Home, Office,
-  Anywhere, or "Agenda" for things to raise with one person. Engage filters by it.
+- **Context**: where or with what you can do it: Calls, Computer, Errands, Home,
+  Office, Anywhere, or "Agenda" for things to raise with one person. Engage filters
+  by it.
 - **Not before**: hide it until a date. It comes back by itself.
 - **Target**: when you would like it done. The normal kind of date.
-- **Due**: a hard deadline with consequences. Use it rarely, so that it means something.
-- **Energy** and **Time needed**: so Engage can offer what fits your state and your slot.
+- **Due**: a hard deadline with consequences. Use it rarely, so that it means
+  something.
+- **Energy** and **Time needed**: so Engage can offer what fits your state and your
+  slot.
 - **Waits for**: the actions that must be done first.
+- **Waiting for**: the person, agent or outside event it waits for.
 
 **Other words**
 
 - **Thread**: the running commentary on any item, like the back of an index card.
 - **Theme**: a project set to Someday that you use to collect ideas on one subject.
-- **Inbox**: your captures, plus "From others" (for example an action of yours that just became unblocked).
+- **Inbox**: your captures, plus "From others" (for example an action of yours that
+  just became unblocked, or a colleague's answer).
 
 ## The daily loop
 
@@ -73,7 +228,8 @@ is deliberate: no counts, no suggestions, nothing to pull you in.
 - One thought per capture. Half a sentence is enough: "tap in kitchen drips ask landlord".
 - Shift+Enter adds a line. Pasting several lines asks whether that is one item or one per line.
 - The camera and paperclip buttons attach a photo or file, with or without text.
-- `c` jumps to Capture from anywhere on a keyboard.
+- `c` jumps to Capture from anywhere on a keyboard. `Ctrl+N` (or `Alt+N`) opens a
+  quick capture on any page without leaving it.
 - From the terminal: `gtd add "text"`.
 
 **Already there?** While you type, gtd quietly lists up to four existing items that say
@@ -95,10 +251,10 @@ reached again, also if you closed the app in between.
 
 ### 2. Clarify, once or twice a day
 
-**Inbox → Process inbox.** You get one capture at a time, oldest first. The capture is
+**Inbox › Process inbox.** You get one capture at a time, oldest first. The capture is
 on the left; everything you decide about it is in one panel on the right (below it on
 a phone). Nothing has to be touched that is already right: for a plain next action,
-fix the title and press Enter.
+fix the title, pick a context and press Enter.
 
 With an AI model set up, **✦ Suggest for all** on the Inbox page lets it read the
 whole inbox first. Each panel then opens with proposals marked ✦: look at them,
@@ -107,12 +263,14 @@ is decided until you do.
 
 | In the panel | What it decides |
 |---|---|
-| Becomes | **Action** (one step; it is set), **Project** (more than one step; a new one, or added to an existing one), **Reference** or **Someday**. The fields below change with it. |
-| Title | Fix it so that it will make sense in a month. For an action, one sentence starting with a verb: "Call the plumber about the quote", not "Plumber". For a new project, the finished result, and the next action in the field below. |
-| Where does it belong? | Only if you are in a shared space. Set to **Only me**: change it only for what others should see. |
-| Who does it | You, or someone you are waiting for. |
-| Context, time, energy, dates | Where you can do it (Calls, Errands, …), how long, how much energy, not before, target, due. All optional. |
-| Then | For projects: follow-up steps, each waiting for the one before. **Add another step** for more than one. |
+| **Becomes** | **Action** (one step; it is set), **Project** (more than one step; a new one, or a step added to an existing one), **Reference** (a note) or **Someday**. The fields below change with it. |
+| **Title** | Fix it so that it will make sense in a month. For an action, one sentence starting with a verb: "Call the plumber about the quote", not "Plumber". For a new project, the finished result, and the next action in the field below. |
+| **Project** | For an action: the project it is a step of, if any. |
+| **Area** | Where it belongs, unless a project already says so. Left as it is, it reads "Default · Work" (your default area) and goes there. |
+| **Who does it** | You; a colleague with an account here; one of your AI agents; a linked server; or **Someone else**, a name you wait for. |
+| **Context** | Where or with what it can be done: the list you will find it on in Engage. |
+| **More** | Notes, time needed, energy, the three dates, and what may go to an AI model. All optional, and all can be set later on the item's page. |
+| **Then** | For projects: follow-up steps, each waiting for the one before. **Add another step** for more than one. |
 
 **Save and next** (Enter) saves it and shows the next capture. **Done in 2 minutes**
 is for what you just did instead of filing it. **Trash** throws it away. There is no
@@ -122,36 +280,19 @@ it comes up again after those. Alt+1, Alt+2, … press the buttons from the keyb
 Leaving in the middle is fine. Nothing is saved until you press a button, and the
 capture stays at the head of the inbox.
 
-Clarify asks five things: what it becomes, what it is called, which project it
-belongs to, its area (if no project says where it belongs), and who does it. Everything needs a place: it
-does not save an action without an area, or a note without a project or area. Notes,
-place, time, energy, dates and the restriction are under **More**, which
-stays open or closed as you left it and says how many of them are set. Everything
-there can also be said later on the item's page.
-
 ### 3. Engage, when you have time to work
 
 **Engage** asks where you are, how much time you have and how much energy, and shows
-at most seven actions that fit. Selecting a place shows only actions for that place
-plus those marked "Anywhere".
+the seven most pressing actions that fit, grouped by area and project. Selecting a
+place shows only actions for that place plus those marked "Anywhere". The **Area**
+choice narrows the list to one part of your life.
 
 Of each project only one action is listed, its first; "+2" next to it says that two
-more wait in that project. "Show all" under the list brings them all in. An action
+more wait in that project. The button under the list brings them all in. An action
 without a place disappears as soon as you pick where you are, so Engage tells you
 how many have none and offers **Give them a place**: one tap each for place, time
 and energy. With an AI model set up, **✦ Suggest** there marks proposals with a dot
 for you to accept.
-
-On a project's plan, **✦ Propose steps** (with an AI model set up) drafts the next
-few steps in order. Tick the ones you want, reword them, and add them: each waits for
-the one before, so the plan grows without flooding Engage.
-**People** (the button on Engage, or the "Waiting for …" chip of an action) lists
-everyone you have something to talk about with. A person's page shows what you want to
-raise with them, what you are waiting for, what they are waiting for from you, and what
-changed since you last talked. After a conversation, type or paste your notes there,
-tick what is settled and save: the notes become a note of yours, the ticked items are
-done, and the page remembers when you talked. A name counts once, however it is
-capitalised and whichever space it is written in.
 
 Opening an action and pressing **Back** returns you to the list as you left it.
 Changes on an action's page are stored as you make them.
@@ -164,41 +305,36 @@ Changes on an action's page are stored as you make them.
 - When you complete a project's last open action, gtd asks for the next one. A
   project without a next action is stuck, and stuck projects are flagged everywhere.
 
-If you subscribed to a calendar (Settings › Calendars), **Today** starts with the
-day's appointments: what is fixed, before what is due. gtd only shows them; you keep
-your calendar where it is. A meeting held online has a **Join** link.
-
-With your contacts uploaded (Settings › Contacts), **Today** also says whose birthday
-it is, and an action can name a contact: its page then has their number, address and
-website one tap away, and for a colleague a Teams call.
-
-An appointment shows who of your people it is with as initials (`MB`), and everyone
-else as a count (`+13`). On a small call, up to four people with you, the chip also
-says how many things you have to raise with that person. The "…" on an appointment
-lets you say whom it is with and which project it belongs to; a project's plan page
-then lists it, with **Prepare** and **Notes**. To let a calendar know your people,
-open the person and pin their mail address under "How calendars know them".
-
-Some entries are on your calendar only so that you know: a child's training that
-someone else takes them to. Tick **For information only** behind the same "…", for
-this once or for every time it repeats. It stays where it is, set back a little,
-and the time until your next appointment in the title bar looks past it.
-
-**Today** is the short list to look at first in the morning: what is due or has its
-target today (or is overdue), and what came back today because you deferred it or
-because it repeats. It ignores the three questions above.
+**Today** is the short list to look at first in the morning: your appointments, what
+is due or has its target today (or is overdue), and what came back today because you
+deferred it or because it repeats. It ignores the three questions above.
 
 The tabs **Waiting for** and **Due and targets** are for a quick look, not for working.
 **Waiting for** is grouped by whom you wait for, the longest wait on top; a name opens
 that person's page.
 
+**Your calendar.** If you subscribed to a calendar (Settings › Calendars), **Today**
+starts with the day's appointments: what is fixed, before what is due. gtd only shows
+them; you keep your calendar where it is. A meeting held online has a **Join** link.
+An appointment shows who of your people it is with as initials (`MB`), and everyone
+else as a count (`+13`). The "…" on an appointment lets you say whom it is with and
+which project it belongs to; a project's plan page then lists it, with **Prepare**
+and **Notes**. Entries that are on your calendar only so that you know can be marked
+**For information only**.
+
+**People** (the button on Engage, or the "Waiting for …" chip of an action) lists
+everyone you have something to talk about with. A person's page shows what you want to
+raise with them, what you are waiting for, what they are waiting for from you, and what
+changed since you last talked. After a conversation, type or paste your notes there,
+tick what is settled and save: the notes become a note of yours, the ticked items are
+done, and the page remembers when you talked.
+
 **Waiting for something, not someone.** Write `gerrit:5208` as what an action waits
 for: a source, a colon, a number or name, no spaces. That is a *signal*. A small
 watcher outside gtd reports when it is over (the change is merged or abandoned), and
 the action is among your next actions again, marked "back today", with a line in its
-thread that says what happened. For Gerrit the watcher is `gtdtool watch-gerrit`;
-the README says how to set it up. Without a watcher nothing happens by itself, and you
-move the action on by hand as before.
+thread that says what happened. The manual's *Signals and flags* says how to set one
+up. Without a watcher nothing happens by itself, and you move the action on by hand.
 
 Keys: `Ctrl+N` (or `Alt+N`) quick capture from any page without leaving it, `c` capture, `e` Engage, `n` new note, `/` search, `j`/`k` move, `x` done,
 `f` full screen, and number keys to answer a wizard question.
@@ -206,98 +342,80 @@ Keys: `Ctrl+N` (or `Alt+N`) quick capture from any page without leaving it, `c` 
 ## Minutes and call notes
 
 Paste or write the minutes as a note. The things to do in them become actions through
-**task lines**: lines that start with `- [ ]`. **Process note** walks through them
-and makes each one an action in the project you choose.
+**task lines**: lines that start with `- [ ]`. **Process open tasks** walks through
+them and makes each one an action in the project you choose.
 
-If the server has an AI model and the note's space allows it (Settings › AI), the
-note has **✦ Suggest task lines**. It reads the text and proposes a line for every
-commitment it finds, yours and other people's, each with the sentence it comes from.
-Tick the ones that are right and add them; nothing changes before that. Check them
-against the minutes: it can miss things.
+If you have an AI model set up and the note may go to it (Settings › AI and what may
+leave), the note has **✦ Suggest task lines**. It reads the text and proposes a line
+for every commitment it finds, yours and other people's, each with the sentence it
+comes from. Tick the ones that are right and add them; nothing changes before that.
+Check them against the minutes: it can miss things.
 
 ## Working with others
 
-A **shared space** is what you share: everyone in it sees everything in it. Clarify's
-first screen has **Where does it belong?**, set to **Only me**; pick a shared space
-for what the others should see.
+What you give to someone else stays yours and goes on your **Waiting for** list.
+There are four kinds of "someone":
 
-**Moving something later.** Anything but an area can change spaces from its own page:
-**Where does it belong?** in the details. A project (or a theme on the Ideas tab)
-takes everything in it along. gtd says how many items move and who will see them
-before it does it.
+**A colleague with an account on this server.** In Clarify under **Who does it**, or
+later with **Delegate…** on the action's page, pick them. They get a copy in their
+inbox with your notes and files, marked as from you, and organize it their own way.
+Your action stays where it is and waits for them. Neither of you sees anything else
+of the other's. What either of you writes in the thread reaches the other, so
+questions and answers go there. When they finish it or hand it back with a reason,
+your action's thread says so and you find it under "From others"; closing your
+action is then your step. **Take it back…** on your action ends the hand-over, with
+a line to them.
 
-**Giving something to someone.** At "Who does it?" pick a member of the space. It
-becomes their next action and shows up in their inbox under "From others" as
-*Delegated to you*. It stays on your **Waiting for** list until they finish it. They
-can also **hand it back** from the action's page, with a reason that goes into its
-thread; you are told.
+**Anyone else** is a name. Choose **Someone else** and type it: the action stays
+yours, notes and all, and waits under that name. There is no need for a second
+action "ask Kim to…".
 
-Later, from the action's own page, **Delegate…** does the same: type who takes it.
+**Someone who runs their own gtd.** A link to their server (Settings › Linked
+servers) offers **Hand over to** with their name, in Clarify and on an action's
+page. It works like the first case, across servers.
 
-- **Someone with an account here** gets it in their inbox, with your notes and
-  files, marked as coming from you. Your action stays where it is and waits for
-  them. No shared space is needed, and neither of you sees anything else of the
-  other's. What either of you writes in the thread reaches the other, so they can
-  ask and you can answer. When they finish it or hand it back with a reason, your
-  action's thread says so; closing your action is then your step.
-- **Anyone else** is a name: the action stays yours, notes and all, and goes on
-  your Waiting for list under that name.
+**An AI agent.** A program that works for you, such as a coding assistant, connects
+with a token you make for it (Settings › Tokens, the type for an assistant). To give
+it an action, press **✦** with its name on the action's page, or choose it under
+**Who does it** in Clarify. Its answer comes back into the action's thread; answer
+there and it goes on. The action stays yours: an agent can write and ask, and only
+you finish things.
 
-There is no need for a second action "ask Kim to…".
+- The **Agents** page lists all agent work in the order it needs you: questions
+  first, then what failed, what is finished, what still runs.
+- **Decisions.** When an agent's plan has open points, it puts each one to you
+  separately. The task's page shows them under **Decisions**: the question, the
+  options, what the agent would choose. Write in the field below it and press **Ask
+  back** if you need to know more first, or **Decide** to make what you wrote the
+  verdict.
+- **One agent, one area.** An agent that works on one thing should not read the
+  rest. When you make its token, choose an area under **Limited to an area**. It
+  then sees that area's projects, actions and notes and nothing else: not your
+  inbox, not other areas, not your calendar.
+- **What may leave.** Every item, project and area can carry a **Restriction**
+  (Cloud AI allowed, Local AI only, No AI, No sharing). Nothing goes to a model that its restriction forbids,
+  and never without you pressing a button.
 
-For someone who is not a user here, choose **Someone else** and type the name: that
-is simply something you are waiting for.
-
-**Places that only make sense for one group**, such as calls to another time zone:
-in Settings, give the shared space its own contexts (for example "Calls US"). They
-appear next to the usual ones for actions in that space, and under "Where are you?"
-in Engage.
-
-**Two servers.** If you use gtd at home and at work, link the two in Settings. A
-thought for work that you captured at home then has one more way out in Clarify,
-**Send to work**: it goes to your inbox there. (The README says how to set the link
-up.) Quicker still: on the capture page, pick **→ work** before you capture, and the
-thought goes straight to your inbox there. If the two servers cannot talk right now,
-it waits and is delivered later. The chips beside it are your shared spaces: pick
-one, and Clarify will start with that space selected.
-
-**Someone who runs their own gtd.** A link can also lead to another person's server.
-Then "Who does it" in Clarify offers **Hand over to** with their name, and so does
-an action's page. The action stays on your **Waiting for** list; they get it in their
-inbox, marked as from you, and organize it their own way. You share the thread: a
-comment on either side shows up on the other. When they finish it, drop it or hand
-it back with a reason, your action's thread says so and you find it under "From
-others". What you do with your action then is up to you.
-
-**An agent instead of a person.** A link can also lead to a program that works for
-you (the README says how to start one). Hand an action over to it, and its answer
-comes back into the action's thread: **Done** with the result, or **Handed back**
-with a question. Answer in the thread and it goes on. An assistant you connect to
-gtd can report its work the same way. The **Agents** page lists all of it in the
-order it needs you: questions first, then what failed, what is finished, what still
-runs. Each entry is an ordinary item: give it a date or a project if it matters.
-
-**Decisions.** When an agent's plan has open points, it puts each one to you
-separately. The task's page shows them under **Decisions**: the question, the
-options, what the agent would choose. Write in the field below it and press **Ask
-back** if you need to know more first, or **Decide** to make what you wrote the
-verdict. The Agents page says how many are still open.
-
-**One agent, one area.** An agent that works on one thing should not read the rest.
-In **Settings › Tokens**, make a token for an assistant, label it with the agent's
-name and choose an area under **Limited to an area**. That agent sees the area's
-projects with their actions and notes, and nothing else: not your inbox, not other
-areas, not your calendar. What it captures still lands in your inbox, and Clarify
-opens with the area set.
+**Two servers of your own.** If you use gtd at home and at work, link the two in
+Settings. On the capture page, pick **→ work** before you capture and the thought
+goes straight to your inbox there; in Clarify, **Send to work** does the same for
+something you already captured. If the two servers cannot talk right now, it waits
+and is delivered later. The title bar shows how many next actions and unprocessed
+captures wait on the other server.
 
 ## Things you do again and again
 
-For "take out the trash" or "exercise three times a week", open the action and set
+For "take out the trash" or "send the monthly report", open the action and set
 **Repeat** in its details:
 
 - **Every day / 2 days / week / …** counts from the day you did it. Do the bins on
   Wednesday instead of Tuesday and the next one is a week from Wednesday.
+- **Every month / 2 months / 3 months / 6 months / year** comes back on the same
+  day of the month, counted from the day you did it.
 - **On weekdays…** lets you tick days, for example Monday, Wednesday and Friday.
+- **On a day of each month…** is for what recurs by the calendar, such as "every
+  month by the 5th": say the day it should come back and give this one its due
+  date. However late you finish it, the next one keeps both days.
 
 When you mark a repeating action done, gtd makes the next one and hides it until its
 day. There is only ever one of them open: if you skip a week, you find one reminder
@@ -341,8 +459,8 @@ entry.
 
 **What got done**, the button above the review, is the look back: everything
 finished in the last 7, 14, 30 or 90 days, or between two dates, grouped by project,
-with a count per week. Narrow it to an area, a project (its sub-projects included), a
-space or a person, add what was dropped if you want to see that too, and use **Copy
+with a count per week. Narrow it to an area, a project (its sub-projects included)
+or a person, add what was dropped if you want to see that too, and use **Copy
 as text** for a status report. The day shown is the day a thing was finished.
 
 Each answer takes effect at once. You can stop anywhere and continue later, on any
@@ -389,6 +507,12 @@ light up. The list is in the order things can be done: what waits for nothing on
 top, then what waits for that, and so on. To put a new step before another, drag
 that other one onto the new step; the list sorts itself.
 
+**Project details** (top right of the plan) is the project's own page: its text,
+details and thread, and below them its open actions and sub-projects. **Add
+existing…** there puts what you already have into the project: it offers open
+actions that are in no project and other projects, found by the words you type and
+by meaning, and before you type, what is closest to the project.
+
 An action's page shows **From the project** above its own text: what the project
 says and the notes filed in it. "Talk to Megan" is then never without what it is
 about.
@@ -414,7 +538,8 @@ belongs to.
 Someday, Done) and can be narrowed to an area or a project. It is for an overview and
 quick fixes. **Areas** are your areas of focus (Home, Health, Finances); an area
 with no active project is flagged. An area has no goal and no end; that is what
-tells it from a project. Areas can lie in one another (Work › Network): choose
+tells it from a project. One of them can be your **default area** (Settings on the
+area's page): what Clarify is given no place for goes there. Areas can lie in one another (Work › Network): choose
 **Part of** in an area's details, or pick the upper area when you add one. What is
 in a lower area counts for the upper one too. An area can
 also say what may leave: mark it **Local AI only** or **No AI** in its details and
@@ -446,8 +571,14 @@ Archived; the filter box takes words; the project list narrows to one project.
   the new note starts with the text you wrote there, files included. That is how
   what you collected while doing something becomes reference material. The action
   keeps its text.
+- **Attach a note…** on an action or project links a note into its text, the way
+  you attach a file. If you give the action to someone, the note's text goes along.
+- **New action from this** on a note makes an action that carries the note.
 - **Task lines**: any line written as `- [ ] call the plumber` is a candidate action.
-- **Templates**: if the space has templates for notes, choosing one in Details on an
+- **Show this note on my Inbox page** (in a note's details) puts one note at the top
+  of your inbox: a morning routine, a checklist. Its boxes can be ticked there for
+  the day.
+- **Templates**: if you have templates for notes, choosing one in Details on an
   empty note fills in its skeleton (for example "Agenda / Decisions").
 
 The **Ideas** tab on the same screen shows what is parked: your themes (someday
@@ -532,7 +663,7 @@ you never see it again.
    in the project called "Where this stands". Link the idea notes with `[[`, and write
    three things: what you now believe, what you still do not know, and what would have
    to be true for this to be worth doing. This is where separate ideas become one
-   picture, and it is work only you can do today. (From M7 the tool drafts it; see below.)
+   picture, and it is work only you can do.
 
 6. **Promote it when it is ready.** When the summary note ends in "so I should…",
    write those as task lines, press **Process open tasks**, and set the project to
@@ -543,13 +674,15 @@ you never see it again.
    someday actions in one place. Activate, keep or drop. Ideas that survive three
    looks without growing can go. Then open the Unsorted tab and file what is there.
 
-**What is missing today, plainly:**
+**What helps along the way:**
 
-- Unsorted notes are listed under Notes → Unsorted, but nothing groups them for you
-  yet. Filing each one into a project or area is by hand until M5.
-- With embeddings switched on (M4, see "Similarity" below) the tool notices that a new
-  idea resembles older ones. It does not yet group loose notes (M5) or draft the
-  summary (M7).
+- **Sweep** on the Notes page shows unsorted notes in groups that are about the same
+  thing, so that a pile is filed in a few decisions.
+- With similarity switched on (see below), a new idea shows the older ones it
+  resembles, in Clarify and on its page, and a theme's plan lists loose notes that
+  might belong to it.
+- With an AI model set up, **Ask** on the Notes page answers a question from your
+  notes and names the notes it used.
 
 ## Similarity
 
@@ -557,7 +690,7 @@ On the **Notes** list, **≈ Similar** on a note shows the notes most like it, n
 first. A note's own page lists them under "Related notes".
 
 If the server has an embedding model configured, gtd compares items by meaning, in
-German and English alike, and only ever within the spaces you are a member of.
+German and English alike, and only ever among what you can see yourself.
 
 - **Clarify** shows up to three existing items that resemble the capture, with a
   score. If one is the same thought, **Duplicate of…** appends the capture to that
@@ -642,17 +775,24 @@ first.
 
 ## Settings
 
-**Capture tokens** (for a shortcut on your phone or a mail rule) and **Linked servers**
-are set up here too.
+The page is a list of groups; tap one to open it.
 
-If you are an admin of the server, Settings has an **Administration** button: add
-users, set a password for someone, create shared spaces and choose their members. It
-asks for your password and stays open for 15 minutes.
+- **Account and sign-in**: password, and the PIN for confidential notes.
+- **How you work**: language, your review day, the hints of *Learning the method*,
+  your own contexts, and people who have no account here.
+- **This device**: theme (Light, Dark, System) and what the device keeps for use
+  without a connection.
+- **AI and what may leave**: your model, and what may go to it by default.
+- **Calendars** and **Contacts**.
+- **Tokens**: for a phone shortcut or a mail rule that captures, and for an
+  assistant or agent.
+- **Linked servers**: another gtd of yours, or another person's.
+- **Templates**: extra fields for notes, projects or actions, for example a "stage"
+  on job applications that then shows as a badge and can filter the board.
 
-Language, theme (Light, Dark, System), your own contexts (usable in your personal
-space), and templates. A template adds structured fields to notes, projects or
-actions of a space, for example a "stage" on job applications that then shows as a
-badge and can filter the board.
+If you are an admin of the server, **Administration** is at the top right: add
+users and set a password for someone. It asks for your password and stays open for
+15 minutes.
 
 ## Backups
 
