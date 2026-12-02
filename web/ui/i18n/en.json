@@ -562,6 +562,7 @@
  "item.created_on": "created {time}",
  "item.deferred": "not before {date}",
  "item.delegated_by_you": "You gave this to {name}. It is on your Waiting for list.",
+ "item.delegated_closed": "You gave this to {name}. It is closed: it is no longer on your Waiting for list.",
  "item.delegated_to_you": "{name} gave you this.",
  "item.dependents": "Waiting for this",
  "item.derived": "Led to",

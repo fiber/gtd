@@ -562,6 +562,7 @@
  "item.created_on": "erstellt {time}",
  "item.deferred": "nicht vor {date}",
  "item.delegated_by_you": "Du hast das an {name} gegeben. Es steht auf deiner Warten-auf-Liste.",
+ "item.delegated_closed": "Du hast dies {name} gegeben. Es ist abgeschlossen und steht nicht mehr auf deiner Warten-auf-Liste.",
  "item.delegated_to_you": "{name} hat dir das gegeben.",
  "item.dependents": "Warten hierauf",
  "item.derived": "Daraus entstanden",

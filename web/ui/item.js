@@ -1104,12 +1104,13 @@ class Note extends View {
           <button @click=${async () => { await this.run(async () => { for (const x of it.notices) await store.dismiss(x.seq); }); back('/inbox'); }}>${t('action.dismiss')}</button></p>`)}
         ${it.back ? html`<p class="notice came-back back-${it.back}">
           <span><b>${t('back.' + it.back)}</b> · ${fmtTime(it.back_at)} · ${t('back_note.' + it.back)}</span></p>` : nothing}
-        ${it.handed_to && !this.taking ? html`<p class="notice from-others">
+        ${it.handed_to && ['done', 'dropped', 'trashed'].includes(it.state) ? html`<p class="notice">${t('item.delegated_closed', { name: who(it.handed_to) })}</p>` : nothing}
+        ${it.handed_to && !this.taking && !['done', 'dropped', 'trashed'].includes(it.state) ? html`<p class="notice from-others">
           <span>${t('item.delegated_by_you', { name: who(it.handed_to) })} ${t('item.handover_thread')}</span>
           <button @click=${async () => { this.taking = true; await this.updateComplete; this.querySelector('form.takeback input')?.focus(); }}>${t('item.take_back')}…</button>
           <label class="check" title=${t('join.close_with_hint')}><input type="checkbox" .checked=${!!it.close_with}
             @change=${async (e) => { await this.run(() => store.closeWith(it.id, e.target.checked)); this.reload(); }}><span>${t('join.close_with')}</span></label></p>` : nothing}
-        ${it.handed_to && this.taking ? html`
+        ${it.handed_to && this.taking && !['done', 'dropped', 'trashed'].includes(it.state) ? html`
           <form class="notice handback takeback" @submit=${async (e) => {
             e.preventDefault();
             if (await this.run(() => store.takeBack(it.id, e.target.note.value.trim()))) { this.taking = false; toast(t('item.taken_back', { name: who(it.handed_to) })); this.reload(); }

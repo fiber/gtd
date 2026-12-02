@@ -511,7 +511,8 @@ two things:
 - **Done**, for when they are through with it. They are not told: it usually
   follows their own "done".
 - **Close this when they are done**, a tick beside Take it back. With it, your
-  action is finished the moment they finish theirs, and you are told. Without it
+  action is finished the moment they finish theirs, and you are told; if they
+  are done already, it is finished as you tick. Without it
   nothing closes by itself: their "done" puts it under **Back with you** in
   Waiting for.
 

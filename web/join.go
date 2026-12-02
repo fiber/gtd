@@ -325,14 +325,25 @@ func (s *Server) setCloseWith(w http.ResponseWriter, r *http.Request, a actor) e
 		return fmt.Errorf("%w: item %s is not given to anyone", core.ErrConflict, it.ID)
 	}
 	s.linkMu.Lock()
-	defer s.linkMu.Unlock()
 	m := map[string]bool{}
 	s.st.GetUserState(a.user, "close-with", &m)
 	if delete(m, it.ID); in.On {
 		m[it.ID] = true
 	}
-	if err := s.st.PutUserState(a.user, "close-with", m); err != nil {
+	err = s.st.PutUserState(a.user, "close-with", m)
+	s.linkMu.Unlock()
+	if err != nil {
 		return err
+	}
+	// They are done already: the rule holds from the moment it is set.
+	if v, err := s.st.View(a.user); err == nil && in.On {
+		if thread, err := v.Comments(it.Space, it.ID); err == nil {
+			if what, _ := core.CameBack(thread); what == core.AgentDone {
+				if err := s.closeWith(v, a.user, it.ID); err != nil {
+					return err
+				}
+			}
+		}
 	}
 	return reply(w, map[string]bool{"close_with": in.On})
 }

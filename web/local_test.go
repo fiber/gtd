@@ -852,6 +852,22 @@ func TestJoinWithOwn(t *testing.T) {
 		t.Errorf("robin's action is %s, want done", iv.State)
 	}
 
+	// Set after the other is done, the rule closes it at once.
+	late := robin.create("robin", map[string]any{"kind": "action", "title": "Bleed the radiator"})
+	robin.ok("POST", "/api/v1/items/"+late+"/delegate", map[string]string{"to": "jo"}, nil)
+	lc := inbox(jo)[0].ID
+	jo.ok("POST", "/api/v1/ops", map[string]any{"space": "jo", "ops": []map[string]any{{"type": "transition", "item": lc, "base_rev": get(jo, lc).Rev,
+		"changes": []map[string]any{{"field": "kind", "new": "action"}, {"field": "state", "new": "next"}}}}}, nil)
+	jo.ok("POST", "/api/v1/ops", map[string]any{"space": "jo", "ops": []map[string]any{{"type": "transition", "item": lc, "base_rev": get(jo, lc).Rev,
+		"changes": []map[string]any{{"field": "state", "new": "done"}}}}}, nil)
+	if iv := get(robin, late); iv.State != core.StWaiting {
+		t.Fatalf("without the rule: %s", iv.State)
+	}
+	robin.ok("POST", "/api/v1/items/"+late+"/close-with", map[string]bool{"on": true}, nil)
+	if iv := get(robin, late); iv.State != core.StDone {
+		t.Errorf("the rule set after their done: %s", iv.State)
+	}
+
 	// Without the rule nothing closes; and jo can stop sharing: it comes back.
 	b := robin.create("robin", map[string]any{"kind": "action", "title": "Check the valve"})
 	robin.ok("POST", "/api/v1/items/"+b+"/delegate", map[string]string{"to": "jo"}, nil)
