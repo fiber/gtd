@@ -9,6 +9,7 @@ and buttons are the English ones; German is in Settings.
 | I want to | Where |
 |---|---|
 | get a thought out of my head | **Capture**, or `c`, or Ctrl+N from any page. See *Capture*. |
+| be reminded of my morning routine | A note with **Show this note on my Inbox page**. See *Capture*. |
 | not pick an area every time | **Settings › My default area** on the area's page. See *Areas*. |
 | decide what a capture is | **Inbox › Process inbox**. See *Clarify*. |
 | see what to do now | **Engage**. See *Engage*. |
@@ -92,6 +93,24 @@ Open gtd, type, press Enter. Nothing else happens, on purpose.
 - **Privacy** (the eye in the title bar) hides everything from the past on the
   capture screen, for when you share your screen.
 - Without a connection it says "Kept on this device" and is sent later.
+
+### A routine on the Inbox page
+
+A note can be shown at the top of your **Inbox** page, for a morning routine or
+any checklist you want to see every day. Write the note, then tick **Show this
+note on my Inbox page** in its details. One note at a time; ticking another
+replaces it.
+
+```
+* check today's calendar
+* [ ] clear your inbox
+* engage
+```
+
+A line with `[ ]` gets a check box. On the Inbox page you can tick it for the
+day: that is remembered in this browser only, starts empty the next day, and
+changes nothing in the note. The title leads to the note, to edit it. A note
+marked confidential is not shown there.
 
 ## Clarify
 

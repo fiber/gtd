@@ -479,6 +479,11 @@ class Note extends View {
   }
 
   // Two areas that are one: this one goes into the other, with everything in it.
+  async setOnInbox(on) {
+    await this.run(() => store.onInbox(this.item.id, on));
+    this.reload();
+  }
+
   async setDefault(on) {
     await this.run(() => store.defaultArea(this.item.id, on));
     this.reload();
@@ -746,6 +751,9 @@ class Note extends View {
       belongs.push(html`<div class="field" title=${t('note.confidential_hint')}><label>${t('note.confidential')}</label>
         <div class="tick"><label class="check"><input type="checkbox" .checked=${!!it.confidential} @change=${(e) => this.setConfidential(e.target.checked)}>
           <span>${t('note.confidential_short')}</span></label></div></div>`);
+      belongs.push(html`<div class="field" title=${t('note.on_inbox_hint')}><label>${t('note.on_inbox')}</label>
+        <div class="tick"><label class="check"><input type="checkbox" .checked=${!!it.on_inbox} @change=${(e) => this.setOnInbox(e.target.checked)}>
+          <span>${t('note.on_inbox_short')}</span></label></div></div>`);
     }
     if (it.kind === 'action') {
       doing.push(f('context', chips(o.contexts, it.context, (v) => this.set('context', v === it.context ? '' : v))));

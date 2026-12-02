@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/fiber/gtd/core"
+	"github.com/fiber/gtd/store"
 )
 
 // What grows out of an action on its page (core/grow.go): a step before or
@@ -126,6 +127,57 @@ func (s *Server) delegate(w http.ResponseWriter, r *http.Request, a actor) error
 //
 //	POST /items/{id}/merge {into} → {into, moved}
 //
+// inboxNote is the note the user keeps on their Inbox page: a routine, a
+// checklist. Its id is the user's own setting ("inbox_note").
+//
+//	POST /items/{id}/on-inbox {on}
+func (s *Server) setInboxNote(w http.ResponseWriter, r *http.Request, a actor) error {
+	var in struct {
+		On bool `json:"on"`
+	}
+	if err := body(r, &in); err != nil {
+		return err
+	}
+	_, it, _, err := s.growing(r, a)
+	if err != nil {
+		return err
+	}
+	if it.Kind != core.KindNote || it.State == core.StTrashed {
+		return fmt.Errorf("%w: item %s (%s, %s) is not a note", core.ErrInvalid, it.ID, it.Kind, it.State)
+	}
+	s.linkMu.Lock()
+	defer s.linkMu.Unlock()
+	id := ""
+	s.st.GetUserState(a.user, "inbox_note", &id)
+	if in.On {
+		id = it.ID
+	} else if id == it.ID {
+		id = ""
+	}
+	if err := s.st.PutUserState(a.user, "inbox_note", id); err != nil {
+		return err
+	}
+	return reply(w, map[string]bool{"on_inbox": in.On})
+}
+
+// inboxNote returns the note for the user's Inbox page, rendered, or nil:
+// none chosen, in the trash, or its text is behind a lock.
+func (s *Server) inboxNote(v *store.View, user, lang string) map[string]string {
+	id := ""
+	if s.st.GetUserState(user, "inbox_note", &id); id == "" {
+		return nil
+	}
+	it, err := v.Find(id)
+	if err != nil || it.Kind != core.KindNote || it.State == core.StTrashed {
+		return nil
+	}
+	st, err := v.State(it.Space)
+	if err != nil || core.Locked(st, it) {
+		return nil
+	}
+	return map[string]string{"id": it.ID, "title": it.Title, "body_html": renderMarkdown(it.Body, s.tokensFor(v, it, lang))}
+}
+
 // defaultAreas reads which area of each space the user named as theirs for
 // what is given no other place (space → area).
 func (s *Server) defaultAreas(user string) map[string]string {

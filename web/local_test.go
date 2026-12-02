@@ -594,3 +594,57 @@ func TestDefaultArea(t *testing.T) {
 		t.Error("an action became the default area")
 	}
 }
+
+// TestInboxNote: a note the user puts on their Inbox page is rendered there,
+// check boxes included; one note at a time, each user's own; a trashed or
+// locked note is not shown, and only a note can be put there.
+func TestInboxNote(t *testing.T) {
+	s := newSite(t)
+	robin, jo := s.login("robin"), s.login("jo")
+	note := robin.create("robin", map[string]any{"kind": "note", "title": "Morning routine", "body": "* check today's calendar\n* [ ] clear your inbox\n* engage"})
+	other := robin.create("robin", map[string]any{"kind": "note", "title": "Evening", "body": "sleep"})
+	inbox := func(c *client) map[string]string {
+		t.Helper()
+		var in struct {
+			Note  map[string]string
+			Today string
+		}
+		c.ok("GET", "/api/v1/inbox", nil, &in)
+		if in.Note != nil && in.Today == "" {
+			t.Error("a note without the day")
+		}
+		return in.Note
+	}
+	if n := inbox(robin); n != nil {
+		t.Fatalf("a note nobody chose: %v", n)
+	}
+	robin.ok("POST", "/api/v1/items/"+note+"/on-inbox", map[string]bool{"on": true}, nil)
+	n := inbox(robin)
+	if n["id"] != note || n["title"] != "Morning routine" || !strings.Contains(n["body_html"], `type="checkbox"`) || !strings.Contains(n["body_html"], "engage") {
+		t.Fatalf("the note on the inbox: %v", n)
+	}
+	var iv ItemView
+	robin.ok("GET", "/api/v1/items/"+note, nil, &iv)
+	if !iv.OnInbox {
+		t.Error("the note does not say it is on the inbox")
+	}
+	if n := inbox(jo); n != nil {
+		t.Errorf("jo sees robin's note: %v", n)
+	}
+	robin.ok("POST", "/api/v1/items/"+other+"/on-inbox", map[string]bool{"on": true}, nil)
+	if n := inbox(robin); n["id"] != other {
+		t.Errorf("the second note took its place: %v", n)
+	}
+	robin.ok("POST", "/api/v1/items/"+note+"/on-inbox", map[string]bool{"on": false}, nil) // not the one shown: nothing changes
+	if n := inbox(robin); n["id"] != other {
+		t.Errorf("taking another note off: %v", n)
+	}
+	robin.ok("POST", "/api/v1/items/"+other+"/on-inbox", map[string]bool{"on": false}, nil)
+	if n := inbox(robin); n != nil {
+		t.Errorf("taken off: %v", n)
+	}
+	a := robin.create("robin", map[string]any{"kind": "action", "title": "Call Kim"})
+	if code, _ := robin.do("POST", "/api/v1/items/"+a+"/on-inbox", map[string]bool{"on": true}, nil); code == 200 {
+		t.Error("an action was put on the inbox page")
+	}
+}

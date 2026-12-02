@@ -309,6 +309,8 @@ type ItemView struct {
 	// For an area: it is where the user's new things go when they name no
 	// place in Clarify.
 	DefaultArea bool `json:"default_area,omitempty"`
+	// For a note: it is shown on the user's Inbox page.
+	OnInbox bool `json:"on_inbox,omitempty"`
 	// Notices are the user's undismissed "From others" lines about this item:
 	// its page can dismiss them too.
 	Notices []core.Notification `json:"notices,omitempty"`
@@ -576,6 +578,11 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 		if about.BodyHTML != "" || len(about.Notes) > 0 {
 			iv.About = about
 		}
+	}
+	if it.Kind == core.KindNote {
+		id := ""
+		s.st.GetUserState(v.User(), "inbox_note", &id)
+		iv.OnInbox = id == it.ID
 	}
 	if it.Kind == core.KindArea {
 		iv.DefaultArea = s.defaultAreas(v.User())[it.Space] == it.ID

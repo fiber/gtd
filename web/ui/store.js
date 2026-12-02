@@ -559,6 +559,7 @@ export const store = {
   stepBeside: (id, where, title, link) => post(`/items/${encodeURIComponent(id)}/step`, { where, title, link: !!link }),
   carryIn: (file) => { const form = new FormData(); form.append('file', file, file.name); return request('POST', '/carry', form, true); },
   carriedAway: (id, receipt, to) => post(`/items/${encodeURIComponent(id)}/carried`, { receipt, to }),
+  onInbox: (id, on) => post(`/items/${encodeURIComponent(id)}/on-inbox`, { on }),
   defaultArea: (id, on) => post(`/items/${encodeURIComponent(id)}/default-area`, { on }),
   mergeArea: (id, into) => post(`/items/${encodeURIComponent(id)}/merge`, { into }),
   projectAround: (id) => post(`/items/${encodeURIComponent(id)}/project`, {}),

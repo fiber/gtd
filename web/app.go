@@ -216,6 +216,7 @@ func (s *Server) initApp() {
 	m.HandleFunc("POST /api/v1/items/{id}/wording", s.user(s.wording))
 	m.HandleFunc("POST /api/v1/items/{id}/merge", s.user(s.mergeArea))
 	m.HandleFunc("POST /api/v1/items/{id}/default-area", s.user(s.setDefaultArea))
+	m.HandleFunc("POST /api/v1/items/{id}/on-inbox", s.user(s.setInboxNote))
 	m.HandleFunc("GET /api/v1/items/{id}/carry", s.user(s.carryOut))
 	m.HandleFunc("POST /api/v1/items/{id}/carried", s.user(s.carriedAway))
 	m.HandleFunc("POST /api/v1/carry", s.user(s.carryIn))
@@ -1057,7 +1058,11 @@ func (s *Server) inbox(w http.ResponseWriter, r *http.Request, a actor) error {
 	}
 	// Which captures have the model's proposals waiting (the fast lane, ai_inbox.go).
 	ready, unasked := s.inboxReady(v, a.user, caps)
-	return reply(w, map[string]any{"captures": briefs(st, caps, s.today(), nil), "notifications": notes, "proposed": ready, "unasked": unasked, "reading": s.reading(a.user)})
+	out := map[string]any{"captures": briefs(st, caps, s.today(), nil), "notifications": notes, "proposed": ready, "unasked": unasked, "reading": s.reading(a.user)}
+	if n := s.inboxNote(v, a.user, s.lang(r, a.user)); n != nil {
+		out["note"], out["today"] = n, s.today()
+	}
+	return reply(w, out)
 }
 
 func (s *Server) dismiss(w http.ResponseWriter, r *http.Request, a actor) error {

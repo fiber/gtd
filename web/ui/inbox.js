@@ -24,6 +24,27 @@ class Inbox extends View {
     clearTimeout(this._poll);
   }
 
+  // The note the user keeps on this page (a routine). Its check boxes can be
+  // ticked for the day: that is remembered in this browser only and starts
+  // empty the next day. Nothing about the note changes.
+  updated() {
+    const box = this.querySelector('.inbox-note .body');
+    const note = this.data?.note;
+    if (!box || !note) return;
+    const key = 'gtd.inbox.ticks';
+    let ticks = {};
+    try { ticks = JSON.parse(localStorage.getItem(key) || '{}'); } catch { /* private browsing */ }
+    if (ticks.day !== this.data.today || ticks.note !== note.id) ticks = { day: this.data.today, note: note.id, on: [] };
+    box.querySelectorAll('input[type=checkbox]').forEach((el, i) => {
+      el.disabled = false;
+      el.checked = ticks.on.includes(i);
+      el.onchange = () => {
+        ticks.on = ticks.on.filter((x) => x !== i).concat(el.checked ? [i] : []);
+        try { localStorage.setItem(key, JSON.stringify(ticks)); } catch { /* private browsing */ }
+      };
+    });
+  }
+
   // AI, on request: the model reads the captures that have no proposals
   // yet. The page stays usable meanwhile. Nothing is clarified: each panel
   // in Clarify then opens with proposals.
@@ -57,6 +78,10 @@ class Inbox extends View {
           ${d.captures.length ? html`<a class="button primary" href="clarify">${t('inbox.process', { n: d.captures.length })}</a>` : nothing}
         </span>
       </header>
+      ${d.note ? html`<section class="inbox-note">
+        <a class="title" href=${'i/' + d.note.id}>${d.note.title}</a>
+        <div class="body" .innerHTML=${d.note.body_html}></div>
+      </section>` : nothing}
       <h2>${t('inbox.captures')}</h2>
       ${d.captures.length ? d.captures.map((c) => row(c, { actions: ready.includes(c.id) ? spark : null })) : html`<p class="empty">${t('inbox.zero')}</p>`}
       <h2>${t('inbox.from_others')}</h2>
