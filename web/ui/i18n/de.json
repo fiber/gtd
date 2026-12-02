@@ -700,6 +700,7 @@
  "net.not_kept": "Nicht auf diesem Gerät gespeichert. Mit Verbindung ist es wieder da.",
  "net.not_offline": "Dieser Teil braucht eine Verbindung.",
  "net.offline": "Das braucht eine Verbindung. Es wurde nichts geändert: Versuch es wieder, wenn du verbunden bist.",
+ "net.too_large": "Zu groß für den Webserver vor gtd, der es abgelehnt hat (HTTP 413). gtd selbst nimmt Dateien bis 25 MB: Die Grenze dort muss der Administrator des Servers anheben (nginx: client_max_body_size).",
  "next.free": "{time} frei",
  "next.hint": "Was laut Kalender als Nächstes kommt. Öffnet den Kalender.",
  "next.hm": "{h} h {m} min",

@@ -700,6 +700,7 @@
  "net.not_kept": "Not kept on this device. It is there again when you are connected.",
  "net.not_offline": "This part needs a connection.",
  "net.offline": "This needs a connection. Nothing was changed: try again when you are connected.",
+ "net.too_large": "Too large for the web server in front of gtd, which refused it (HTTP 413). gtd itself takes files up to 25 MB: the server's administrator has to raise the limit there (nginx: client_max_body_size).",
  "next.free": "{time} free",
  "next.hint": "What your calendar says comes next. Opens the calendar.",
  "next.hm": "{h} h {m} min",

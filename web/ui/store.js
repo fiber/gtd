@@ -114,6 +114,9 @@ async function request(method, path, body, raw, opts = {}) {
     await offline.clearKept();
     window.dispatchEvent(new CustomEvent('gtd-auth'));
   }
+  // 413 without a message of gtd's own is the web server in front refusing
+  // the size of the request: gtd itself never answers that.
+  if (res.status === 413 && !data.error) throw new ApiError(413, { error: 'net.too_large' });
   if (!res.ok) throw new ApiError(res.status, data);
   if (method === 'GET') {
     const key = keepKey(path);
