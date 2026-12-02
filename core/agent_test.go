@@ -36,6 +36,8 @@ func TestCameBack(t *testing.T) {
 		{"done over there, and thanked", []*Comment{link(4, OutcomeDone), me(6)}, AgentDone, 4},
 		{"dropped over there", []*Comment{link(4, OutcomeDropped)}, AgentFailed, 4},
 		{"handed back", []*Comment{link(4, OutcomeHandedBack)}, AgentNeedsYou, 4},
+		{"handed back with a question, and answered", []*Comment{link(4, OutcomeHandedBack), me(6)}, "", -1},
+		{"dropped over there, and written to", []*Comment{link(4, OutcomeDropped), me(6)}, AgentFailed, 4},
 		{"open again over there", []*Comment{link(4, OutcomeDone), link(9, OutcomeReopened)}, "", -1},
 	} {
 		got, when := CameBack(c.thread)

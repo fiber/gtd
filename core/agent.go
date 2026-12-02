@@ -147,16 +147,17 @@ func SameAgent(a, b string) bool {
 // item's thread (oldest first) tells it: AgentDone when the other side is
 // through with it, AgentFailed when it dropped it or failed, AgentNeedsYou
 // when it handed it back or asks, and "" while it is still with them. The
-// other side is a linked server (the outcome of the copy there, which holds
-// until that copy is open again) or an agent (its report, which holds until
-// it reports work again or the user writes back).
+// other side is a linked server (the outcome of the copy there) or an agent
+// (its report). That the copy there is closed holds until it is open again.
+// Anything else, a hand-back or an agent's report, holds until the user
+// writes back or the agent reports work again: then it is with them again.
 func CameBack(thread []*Comment) (what string, at time.Time) {
-	link := false
+	closed := false // the copy on a linked server is closed: no answer reopens it
 	set := func(w string, c *Comment, l bool) {
 		if what != w {
 			at = c.TS
 		}
-		what, link = w, l
+		what, closed = w, l && (w == AgentDone || w == AgentFailed)
 	}
 	for _, c := range thread {
 		switch {
@@ -164,8 +165,8 @@ func CameBack(thread []*Comment) (what string, at time.Time) {
 		case c.Outcome != "":
 			set(map[string]string{OutcomeDone: AgentDone, OutcomeDropped: AgentFailed, OutcomeHandedBack: AgentNeedsYou}[c.Outcome], c, true)
 		case c.From == "":
-			if !link {
-				set("", c, false) // the user answered the agent
+			if !closed {
+				set("", c, false) // the user answered
 			}
 		case c.Status == AgentDone, c.Status == AgentFailed, c.Status == AgentNeedsYou:
 			set(c.Status, c, false)

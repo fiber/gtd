@@ -217,8 +217,9 @@ The tabs:
   (**Done on their side**, **Dropped on their side**, **Back with a question**)
   and has a **Done** button; the tab shows how many there are. The action's page
   says the same in a line on top. Nothing closes by itself: look at the result,
-  then **Done**, or **Make it next** if something is left for you. When you write
-  back to an agent, the action is with the agent again.
+  then **Done**, or **Make it next** if something is left for you. When you
+  answer a question in the thread, the action is with them again and leaves the
+  group; what is closed on their side stays until you close yours.
 - **Due and targets**: what has a date in the next two weeks.
 
 A line starting with ⚑ above the list is a **flag**: see *Signals and flags*.
