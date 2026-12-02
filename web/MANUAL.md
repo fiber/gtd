@@ -446,7 +446,9 @@ which contact they are sit there too.
   as **Hand over to …**; it works like the first case across servers.
 
 The same from the **Waiting for** field: write `@` and their user ID or name
-(`@jo`, `@Jo Example`) and the action is given to that account. A name without
+(`@jo`, `@Jo Example`) and the action is given to that account. The field's
+suggestions list everyone with an account here that way, beside your assistants
+and the people you named before. A name without
 `@` stays a name and sends nobody anything; an `@` that names no account is
 refused.
 

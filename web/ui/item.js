@@ -792,7 +792,7 @@ class Note extends View {
       }
       who.push(f('waiting_on', html`<input type="text" .value=${it.waiting_on || ''} list="people"
         @change=${(e) => this.set('waiting_on', e.target.value.trim())}>
-        <datalist id="people">${[...(it.give_agents || []), ...(o.people || [])].map((p) => html`<option value=${p}></option>`)}</datalist>`));
+        <datalist id="people">${[...(it.give_agents || []), ...(it.handed_to ? [] : (store.me.users || []).map((n) => '@' + n)), ...(o.people || [])].map((p) => html`<option value=${p}></option>`)}</datalist>`));
       // Whom it is done with or at: the supplier to call, the office to write to.
       who.push(html`<div class="field" title=${t('contact.field_hint')}><label>${t('contact.field')}</label>
         <gtd-contact-pick .value=${it.contact || ''} @pick=${(e) => this.set('contact', e.detail)}></gtd-contact-pick></div>`);
