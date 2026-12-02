@@ -924,3 +924,22 @@ func TestCaptureHeadline(t *testing.T) {
 		}
 	}
 }
+
+// TestNotesFilterPrefersTitle: filtering the notes by words lists a note
+// with the words in its title before a newer one that has them in its text.
+func TestNotesFilterPrefersTitle(t *testing.T) {
+	s := newSite(t)
+	robin := s.login("robin")
+	robin.create("robin", map[string]any{"kind": "note", "title": "Fence repair plan", "body": "Posts first."})
+	robin.create("robin", map[string]any{"kind": "note", "title": "Shopping", "body": "Nails for the fence repair."})
+	robin.create("robin", map[string]any{"kind": "note", "title": "Repair log", "body": "The fence again."})
+	var res struct{ Notes []Brief }
+	robin.ok("GET", "/api/v1/notes?q=fence+repair", nil, &res)
+	var titles []string
+	for _, n := range res.Notes {
+		titles = append(titles, n.Title)
+	}
+	if got := strings.Join(titles, "|"); got != "Fence repair plan|Repair log|Shopping" {
+		t.Errorf("order: %s", got)
+	}
+}

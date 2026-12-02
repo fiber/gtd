@@ -342,7 +342,8 @@ project is flagged.
 
 **Notes** lists every note, most recently changed first. Tabs: Unsorted, Filed,
 Archived. The box at the top filters by words; Enter also finds notes that say the
-same in other words.
+same in other words. Notes with your words in their title come first, then those
+that have them in the text, each most recently changed first.
 
 With an AI model, **✦ Ask your notes…** among the buttons below the tabs opens a
 second box (Esc or × closes it). It is not a search: it takes the passages closest in meaning to your

@@ -1522,7 +1522,22 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request, a actor) error {
 			out = append(out, found{st, it, 0})
 		})
 	}
+	// With words to filter by, a note that has them all in its title comes
+	// before one that has them only in its text; within each, the most
+	// recently changed first, as without a filter.
+	inTitle := func(it *core.Item) bool {
+		title := strings.ToLower(it.Title)
+		for _, w := range words {
+			if !strings.Contains(title, w) {
+				return false
+			}
+		}
+		return len(words) > 0
+	}
 	sort.Slice(out, func(i, j int) bool {
+		if a, b := inTitle(out[i].it), inTitle(out[j].it); a != b {
+			return a
+		}
 		if !out[i].it.Updated.Equal(out[j].it.Updated) {
 			return out[i].it.Updated.After(out[j].it.Updated)
 		}
