@@ -67,6 +67,8 @@ func TestCatalogs(t *testing.T) {
 		"board.":               {"inbox", "next", "planned", "waiting", "deferred", "someday", "done"},
 		"context.":             {"errands", "calls", "computer", "home", "office", "anywhere", "agenda"},
 		"energy.":              {"low", "med", "high"},
+		"back.":                {"done", "failed", "needs_you"},
+		"back_note.":           {"done", "failed", "needs_you"},
 		"time.":                {"5m", "15m", "30m", "1h", "2h+"},
 		"notification.":        {"unblocked", "blocker_dropped", "delegated", "handed_back", "link_comment", "link_done", "link_dropped", "link_reopened", "agent_needs_you", "agent_done", "agent_failed"},
 		"agents.status.":       {"working", "needs_you", "done", "failed", "question", "decided"},

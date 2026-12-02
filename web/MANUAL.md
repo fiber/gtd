@@ -211,6 +211,14 @@ The tabs:
   opens that person's page. One of your agents has one heading, marked ✦, however
   its name was spelt, and it leads to the Agents page. What waits for signals
   stands under their source: every `gerrit:…` under **gerrit**.
+  On top, under **Back with you**, stands what the other side is through with:
+  an agent reported it done or failed or asks you something, or the person on a
+  linked server closed, dropped or handed back their copy. Each is marked
+  (**Done on their side**, **Dropped on their side**, **Back with a question**)
+  and has a **Done** button; the tab shows how many there are. The action's page
+  says the same in a line on top. Nothing closes by itself: look at the result,
+  then **Done**, or **Make it next** if something is left for you. When you write
+  back to an agent, the action is with the agent again.
 - **Due and targets**: what has a date in the next two weeks.
 
 A line starting with ⚑ above the list is a **flag**: see *Signals and flags*.

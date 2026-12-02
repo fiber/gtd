@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/fiber/gtd/core"
+	"github.com/fiber/gtd/store"
 	"github.com/fiber/gtd/wizard"
 )
 
@@ -712,6 +713,59 @@ func TestAddExistingToProject(t *testing.T) {
 // under Who and on an open action's page, so that nobody types the name. One
 // limited to an area is offered only for what lies in it; choosing one makes
 // the action wait for that name.
+// What the user waits for and the other side reports done comes first in
+// Waiting for, marked, and the page of the action says so; when the user
+// writes back it is with the agent again.
+func TestWaitingCameBack(t *testing.T) {
+	s := newSite(t)
+	robin := s.login("robin")
+	agent := s.mcp("robin", store.ScopeMCP)
+	task := agent.ok("report", map[string]any{"agent": "builder", "session": "run-1", "status": "working", "message": "Started.", "title": "Paint the fence"})["item_id"].(string)
+	var iv ItemView
+	robin.ok("GET", "/api/v1/items/"+task, nil, &iv)
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{
+		{"type": "transition", "item": task, "base_rev": iv.Rev, "changes": []map[string]any{{"field": "kind", "new": "action"}, {"field": "state", "new": "next"}}}}}, nil)
+	var nv ItemView
+	robin.ok("GET", "/api/v1/items/"+task, nil, &nv)
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{
+		{"type": "patch", "item": task, "base_rev": nv.Rev, "changes": []map[string]any{{"field": "waiting_on", "new": "builder"}}}}}, nil)
+	other := robin.create("robin", map[string]any{"kind": "action", "state": "next", "title": "Order paint"})
+	var ov ItemView
+	robin.ok("GET", "/api/v1/items/"+other, nil, &ov)
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{
+		{"type": "patch", "item": other, "base_rev": ov.Rev, "changes": []map[string]any{{"field": "waiting_on", "new": "Jo"}}}}}, nil)
+	type list struct {
+		Items []Brief
+		Back  int
+	}
+	waiting := func() (l list) {
+		robin.ok("GET", "/api/v1/engage?tab=waiting", nil, &l)
+		return l
+	}
+	if l := waiting(); l.Back != 0 || len(l.Items) != 2 || l.Items[0].Back != "" || l.Items[1].Back != "" {
+		t.Fatalf("while it is worked on: %+v", l)
+	}
+	agent.ok("report", map[string]any{"agent": "builder", "session": "run-1", "status": "done", "message": "Painted."})
+	if l := waiting(); l.Back != 1 || l.Items[0].ID != task || l.Items[0].Back != core.AgentDone || l.Items[1].Back != "" {
+		t.Errorf("after the report: back %d, %+v", l.Back, l.Items)
+	}
+	var first list
+	robin.ok("GET", "/api/v1/engage?group=1&limit=7", nil, &first)
+	if first.Back != 1 {
+		t.Errorf("the first tab counts %d back", first.Back)
+	}
+	var dv ItemView
+	robin.ok("GET", "/api/v1/items/"+task, nil, &dv)
+	if dv.Back != core.AgentDone || dv.BackAt.IsZero() {
+		t.Errorf("the page: %q at %v", dv.Back, dv.BackAt)
+	}
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{
+		{"type": "comment", "item": task, "payload": map[string]string{"body": "One more coat, please."}}}}, nil)
+	if l := waiting(); l.Back != 0 {
+		t.Errorf("after writing back: %+v", l.Items)
+	}
+}
+
 func TestGiveToAssistant(t *testing.T) {
 	s := newSite(t)
 	robin := s.login("robin")

@@ -193,12 +193,14 @@ export function meta(b, opts = {}) {
     // With Privacy on: its state and dates, and nothing that names anyone.
     return html`
       ${opts.state ? stateChip(b.state) : nothing}
+      ${b.back ? html`<span class="chip back back-${b.back}">${t('back.' + b.back)}</span>` : nothing}
       ${b.due ? html`<span class="chip due">${t('item.due', { date: fmtDate(b.due) })}</span>` : nothing}
       ${b.target ? html`<span class="chip ${b.slipping ? 'slipping' : 'target'}">${t('item.target', { date: fmtDate(b.target) })}</span>` : nothing}
       ${b.deferred ? html`<span class="chip deferred">${t('item.deferred', { date: fmtDate(b.defer_until) })}</span>` : nothing}`;
   }
   return html`
     ${opts.state ? stateChip(b.state) : nothing}
+    ${b.back ? html`<span class="chip back back-${b.back}">${t('back.' + b.back)}</span>` : nothing}
     ${tierChip(b)}
     ${b.project_title && !opts.noProject ? html`<span class="chip project">${b.project_title}</span>` : nothing}
     ${opts.noAlso ? nothing : (b.also_for_list || []).map((p) => html`<span class="chip project also" title=${t('item.also_for_hint', { title: p.title })}>+ ${p.title}</span>`)}

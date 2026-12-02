@@ -1112,6 +1112,7 @@ func (s *Server) engage(w http.ResponseWriter, r *http.Request, a actor) error {
 	seen := map[string]bool{}
 	active := core.Active{Contexts: []string{}, Time: []string{}, Energy: []string{}}
 	unplaced, places := 0, map[string][]wizard.Option{}
+	back := 0 // of what the user waits for: how much has come back to them
 	for _, sp := range v.Spaces() {
 		st, err := v.State(sp.ID)
 		if err != nil {
@@ -1146,6 +1147,18 @@ func (s *Server) engage(w http.ResponseWriter, r *http.Request, a actor) error {
 			list = core.Dated(st, until)
 		default:
 			list = core.Engage(st, a.user, today, f)
+		}
+		if q.Get("tab") == "" {
+			// The page's first tab says how much of Waiting for is back.
+			for _, it := range core.WaitingFor(st, a.user) {
+				what, err := cameBack(v, it)
+				if err != nil {
+					return err
+				}
+				if what != "" {
+					back++
+				}
+			}
 		}
 		for _, it := range list {
 			all = append(all, entry{it, st})
@@ -1234,17 +1247,37 @@ func (s *Server) engage(w http.ResponseWriter, r *http.Request, a actor) error {
 					b.Group, b.GroupAgent = name, true
 				}
 			}
+			var err error
+			if b.Back, err = cameBack(v, e.it); err != nil {
+				return err
+			}
+			if b.Back != "" {
+				back++
+			}
 		}
 		out = append(out, b)
 	}
 	if q.Get("tab") == "waiting" {
 		out = byWhom(out)
+		// What has come back is the user's turn: first, whoever it was with.
+		sort.SliceStable(out, func(i, j int) bool { return out[i].Back != "" && out[j].Back == "" })
 	}
 	slices.Sort(active.Contexts)
 	slices.Sort(active.Time)
 	slices.Sort(active.Energy)
 	slices.SortFunc(areas, func(x, y Named) int { return strings.Compare(strings.ToLower(x.Title), strings.ToLower(y.Title)) })
-	return reply(w, map[string]any{"items": out, "contexts": contexts, "active": active, "unplaced": unplaced, "places": places, "areas": areas, "flags": s.flags(a.user), "rest": rest})
+	return reply(w, map[string]any{"items": out, "contexts": contexts, "active": active, "unplaced": unplaced, "places": places, "areas": areas, "flags": s.flags(a.user), "rest": rest, "back": back})
+}
+
+// cameBack reads from an action's thread whether what the user waits for
+// has come back to them (core.CameBack).
+func cameBack(v *store.View, it *core.Item) (string, error) {
+	thread, err := v.Comments(it.Space, it.ID)
+	if err != nil {
+		return "", err
+	}
+	what, _ := core.CameBack(thread)
+	return what, nil
 }
 
 // byWhom orders the Waiting for list by who is waited for: one group per

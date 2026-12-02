@@ -143,6 +143,44 @@ func SameAgent(a, b string) bool {
 	return a != "" && b != "" && key(a) == key(b)
 }
 
+// CameBack says whether what the user waits for has come back to them, as the
+// item's thread (oldest first) tells it: AgentDone when the other side is
+// through with it, AgentFailed when it dropped it or failed, AgentNeedsYou
+// when it handed it back or asks, and "" while it is still with them. The
+// other side is a linked server (the outcome of the copy there, which holds
+// until that copy is open again) or an agent (its report, which holds until
+// it reports work again or the user writes back).
+func CameBack(thread []*Comment) (what string, at time.Time) {
+	link := false
+	set := func(w string, c *Comment, l bool) {
+		if what != w {
+			at = c.TS
+		}
+		what, link = w, l
+	}
+	for _, c := range thread {
+		switch {
+		case c.Deleted:
+		case c.Outcome != "":
+			set(map[string]string{OutcomeDone: AgentDone, OutcomeDropped: AgentFailed, OutcomeHandedBack: AgentNeedsYou}[c.Outcome], c, true)
+		case c.From == "":
+			if !link {
+				set("", c, false) // the user answered the agent
+			}
+		case c.Status == AgentDone, c.Status == AgentFailed, c.Status == AgentNeedsYou:
+			set(c.Status, c, false)
+		case c.Status == AgentAsks:
+			set(AgentNeedsYou, c, false)
+		case c.Status == AgentWorking:
+			set("", c, false)
+		}
+	}
+	if what == "" {
+		at = time.Time{}
+	}
+	return what, at
+}
+
 // agentComment checks a comment that came through MCP: it may name the
 // agent that wrote it, and with that carry one of the known statuses.
 func agentComment(c *Comment) bool {

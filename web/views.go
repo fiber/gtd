@@ -60,9 +60,12 @@ type Brief struct {
 	Signal       bool   `json:"signal,omitempty"` // … and that is a signal's source, not a person
 	// The Waiting for list's heading for this row: the person, the agent by
 	// its own name however it was spelt, or a signal's source ("gerrit").
-	Group        string `json:"whom_group,omitempty"`
-	GroupAgent   bool   `json:"whom_agent,omitempty"` // … and that heading is one of the user's agents
-	FromLink     string `json:"from_link,omitempty"`  // the linked server that handed it over
+	Group      string `json:"whom_group,omitempty"`
+	GroupAgent bool   `json:"whom_agent,omitempty"` // … and that heading is one of the user's agents
+	// Back: what the user waits for has come back to them (core.CameBack):
+	// "done", "failed" or "needs_you". The Waiting for list puts these first.
+	Back         string `json:"back,omitempty"`
+	FromLink     string `json:"from_link,omitempty"` // the linked server that handed it over
 	Confidential bool   `json:"confidential,omitempty"`
 	// What may leave (core/restrict.go): the tier that holds for the item
 	// and where it comes from; whether lists show it as a chip (not when it
@@ -350,6 +353,10 @@ type ItemView struct {
 	// The user's assistants this open action could be given to by setting
 	// Waiting for to their name (agentNames).
 	GiveAgents []string `json:"give_agents,omitempty"`
+	// Back and BackAt: the action waits, and the other side has given it
+	// back (core.CameBack), since when.
+	Back   string    `json:"back,omitempty"`
+	BackAt time.Time `json:"back_at,omitzero"`
 	// CanNudge: the user waits for someone on this; a follow-up can be drafted.
 	CanNudge bool `json:"can_nudge,omitempty"`
 	// ContactCard: what the viewer's own contacts know about whom this
@@ -544,6 +551,13 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 		iv.Foundations, iv.Supports = named(core.Foundations(st, it)), named(core.Supports(st, it.ID))
 	}
 	iv.CanNudge = canNudge(it, v.User())
+	if it.Kind == core.KindAction && it.State == core.StWaiting && !locked {
+		thread, err := v.Comments(it.Space, it.ID)
+		if err != nil {
+			return nil, err
+		}
+		iv.Back, iv.BackAt = core.CameBack(thread)
+	}
 	iv.ContactCard = s.itemContact(v.User(), it)
 	for _, l := range s.userLinks(v.User()) {
 		if l.Agent && !slices.Contains(iv.Options.People, l.Name) {

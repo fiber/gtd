@@ -7,6 +7,48 @@ import (
 	"time"
 )
 
+func TestCameBack(t *testing.T) {
+	at := func(min int) time.Time { return time.Date(2026, 12, 2, 9, min, 0, 0, time.UTC) }
+	agent := func(min int, status string) *Comment {
+		return &Comment{TS: at(min), From: "builder", Status: status, Body: "x"}
+	}
+	link := func(min int, outcome string) *Comment {
+		return &Comment{TS: at(min), From: "helper", Outcome: outcome, Body: "x"}
+	}
+	me := func(min int) *Comment { return &Comment{TS: at(min), Author: "robin", Body: "x"} }
+	for _, c := range []struct {
+		name   string
+		thread []*Comment
+		want   string
+		min    int
+	}{
+		{"nothing said", nil, "", -1},
+		{"working", []*Comment{agent(1, AgentWorking)}, "", -1},
+		{"done", []*Comment{agent(1, AgentWorking), agent(5, AgentDone)}, AgentDone, 5},
+		{"done twice: since the first", []*Comment{agent(5, AgentDone), agent(9, AgentDone)}, AgentDone, 5},
+		{"a remark after done leaves it done", []*Comment{agent(5, AgentDone), agent(8, "")}, AgentDone, 5},
+		{"the user wrote back: with the agent again", []*Comment{agent(5, AgentDone), me(7)}, "", -1},
+		{"at work again", []*Comment{agent(5, AgentDone), agent(8, AgentWorking)}, "", -1},
+		{"failed", []*Comment{agent(3, AgentFailed)}, AgentFailed, 3},
+		{"a question", []*Comment{agent(3, AgentAsks)}, AgentNeedsYou, 3},
+		{"a deleted report", []*Comment{{TS: at(3), From: "builder", Status: AgentDone, Deleted: true}}, "", -1},
+		{"done over there", []*Comment{link(2, ""), link(4, OutcomeDone)}, AgentDone, 4},
+		{"done over there, and thanked", []*Comment{link(4, OutcomeDone), me(6)}, AgentDone, 4},
+		{"dropped over there", []*Comment{link(4, OutcomeDropped)}, AgentFailed, 4},
+		{"handed back", []*Comment{link(4, OutcomeHandedBack)}, AgentNeedsYou, 4},
+		{"open again over there", []*Comment{link(4, OutcomeDone), link(9, OutcomeReopened)}, "", -1},
+	} {
+		got, when := CameBack(c.thread)
+		want := time.Time{}
+		if c.min >= 0 {
+			want = at(c.min)
+		}
+		if got != c.want || !when.Equal(want) {
+			t.Errorf("%s: %q at %v, want %q at %v", c.name, got, when, c.want, want)
+		}
+	}
+}
+
 func TestAgentState(t *testing.T) {
 	at := func(min int) time.Time { return time.Date(2026, 11, 23, 9, min, 0, 0, time.UTC) }
 	mcp := &Item{ID: "s", Kind: KindCapture, State: StInbox, Created: at(0), Source: Source{Via: ViaMCP, Ref: AgentRef("builder", "run-7"), By: "robin"}}

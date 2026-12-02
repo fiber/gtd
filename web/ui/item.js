@@ -1055,6 +1055,8 @@ class Note extends View {
           <span><b>${t('notification.' + n.type)}</b>${n.from ? ' · ' + who(n.from) : ''} · ${fmtTime(n.ts)}${
             it.notices.length > 1 ? ' · ' + t('inbox.notices', { n: it.notices.length }) : ''}</span>
           <button @click=${async () => { await this.run(async () => { for (const x of it.notices) await store.dismiss(x.seq); }); back('/inbox'); }}>${t('action.dismiss')}</button></p>`)}
+        ${it.back ? html`<p class="notice came-back back-${it.back}">
+          <span><b>${t('back.' + it.back)}</b> · ${fmtTime(it.back_at)} · ${t('back_note.' + it.back)}</span></p>` : nothing}
         ${it.handed_to && !this.taking ? html`<p class="notice from-others">
           <span>${t('item.delegated_by_you', { name: who(it.handed_to) })} ${t('item.handover_thread')}</span>
           <button @click=${async () => { this.taking = true; await this.updateComplete; this.querySelector('form.takeback input')?.focus(); }}>${t('item.take_back')}…</button></p>` : nothing}

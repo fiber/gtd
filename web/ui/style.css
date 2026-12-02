@@ -190,7 +190,13 @@ button.chip:hover { background: color-mix(in srgb, var(--c) 26%, transparent); }
 .chip.badge { --c: var(--pink); }
 .chip.due, .chip.slipping, .chip.stuck { --c: var(--bad); }
 .chip.target, .chip.deferred, .chip.waits, .chip.waiting, .chip.s-planned, .chip.s-waiting { --c: var(--warn); }
-.chip.unblocked, .chip.s-done { --c: var(--ok); }
+.chip.unblocked, .chip.s-done, .chip.back-done { --c: var(--ok); }
+.chip.back-failed { --c: var(--bad); }
+.chip.back-needs_you { --c: var(--warn); }
+.chip.back { font-weight: 700; }
+.notice.came-back { border-left-color: var(--ok); color: var(--text, inherit); }
+.notice.came-back.back-failed { border-left-color: var(--bad); }
+.notice.came-back.back-needs_you { border-left-color: var(--warn); }
 .chip.s-next { background: var(--accent); color: var(--on-accent); }
 /* Notes: unsorted asks for a decision, filed is in its place, archived is put away. */
 .chip.s-unsorted { --c: var(--warn); }
