@@ -306,6 +306,9 @@ type ItemView struct {
 	// For an area the user downloaded to carry to another server and has not
 	// removed here yet: when that was.
 	CarriedAt *time.Time `json:"carried_at,omitempty"`
+	// For an area: it is where the user's new things go when they name no
+	// place in Clarify.
+	DefaultArea bool `json:"default_area,omitempty"`
 	// Notices are the user's undismissed "From others" lines about this item:
 	// its page can dismiss them too.
 	Notices []core.Notification `json:"notices,omitempty"`
@@ -575,6 +578,7 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 		}
 	}
 	if it.Kind == core.KindArea {
+		iv.DefaultArea = s.defaultAreas(v.User())[it.Space] == it.ID
 		if out, ok := s.carriedState(v.User())[it.ID]; ok {
 			iv.CarriedAt = &out.At
 		}

@@ -116,8 +116,11 @@ type Env struct {
 	Space      *core.Space
 	Projects   []Ref // open projects, by title
 	Areas      []Ref // active areas, by title
-	Contexts   []string
-	Templates  []core.Template
+	// DefaultArea is the area the user named as theirs for what gets no
+	// other place (an id among Areas, or it does not count).
+	DefaultArea string
+	Contexts    []string
+	Templates   []core.Template
 
 	// Similar and SuggestProjects come from the embedding index, if there is
 	// one. The wizard works the same without them.
@@ -162,6 +165,22 @@ func NewEnv(st *core.State, user, today string) Env {
 		})
 	}
 	return env
+}
+
+// defaultArea returns the user's default area if it is one of the areas
+// to choose from, with its title.
+func (e Env) defaultArea() (Ref, bool) {
+	i := slices.IndexFunc(e.Areas, func(r Ref) bool { return e.DefaultArea != "" && r.ID == e.DefaultArea })
+	if i < 0 {
+		return Ref{}, false
+	}
+	return e.Areas[i], true
+}
+
+// DefaultAreaID is the default area's id, or "".
+func (e Env) DefaultAreaID() string {
+	d, _ := e.defaultArea()
+	return d.ID
 }
 
 func (e Env) project(id string) (Ref, bool) {

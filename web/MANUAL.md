@@ -9,6 +9,7 @@ and buttons are the English ones; German is in Settings.
 | I want to | Where |
 |---|---|
 | get a thought out of my head | **Capture**, or `c`, or Ctrl+N from any page. See *Capture*. |
+| not pick an area every time | **Settings › My default area** on the area's page. See *Areas*. |
 | decide what a capture is | **Inbox › Process inbox**. See *Clarify*. |
 | see what to do now | **Engage**. See *Engage*. |
 | see only one area's actions | Open the area, or **Engage › Area**. See *Areas*. |
@@ -97,17 +98,18 @@ Open gtd, type, press Enter. Nothing else happens, on purpose.
 **Inbox › Process inbox** shows one capture at a time, oldest first. The capture is
 on the left, your decisions on the right.
 
-It asks five things:
+It asks six things:
 
 | Field | What you decide |
 |---|---|
 | **Becomes** | Action, Project, Reference (a note) or Someday. |
 | **Title** | For an action, what you will do, starting with a verb. For a project, the finished result. |
 | **Project** | For an action: the project it is a step of, if any. When it becomes a project: a new one (which also asks for its next action), or an existing one to add a step to. |
-| **Area** | Where it belongs, unless a project already says so. Everything needs a place: an action or a note is in a project or an area, a new project in an area or under another project. Clarify does not save without one (once you have any areas). |
+| **Area** | Where it belongs, unless a project already says so. Everything needs a place: an action or a note is in a project or an area, a new project in an area or under another project. Clarify does not save without one (once you have any areas), unless you have a **default area**: then the empty choice reads "Default · Work" and what you give no place goes there. |
 | **Who does it** | You; a colleague with an account here (they get it in their inbox and yours waits for them, as with **Delegate…**); a linked server; or **Someone else**: then name them, and it only waits under that name. |
+| **Context** | Where or with what it can be done: the list you will find it on in Engage. |
 
-Everything else is under **More**: notes, context, time, energy, the three dates,
+Everything else is under **More**: notes, time, energy, the three dates,
 restriction. More stays open or closed as you left it and says how many
 fields are set. All of it can be set later on the item's page.
 
@@ -256,6 +258,9 @@ project is flagged.
   Engage's Area choice, Board, Done, and an agent's token.
 - An area can carry a **Restriction** (Local AI only, No AI): everything below it
   follows.
+- **My default area** (under **Settings** on an area's page): what you give
+  neither an area nor a project in Clarify is put into this area. One per space
+  and per person; the area's page shows a chip. A project you choose still wins.
 - **Merge this area into…** (under **Settings** on an area's page) makes one area of two: everything in
   it, sub-areas included, moves into the other, and the emptied one goes to the
   trash. If the other area lies inside this one, it takes this one's place. Use it

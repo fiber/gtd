@@ -125,6 +125,46 @@ func (s *Server) delegate(w http.ResponseWriter, r *http.Request, a actor) error
 // to it are bound to the other, so an agent keeps its scope.
 //
 //	POST /items/{id}/merge {into} → {into, moved}
+//
+// defaultAreas reads which area of each space the user named as theirs for
+// what is given no other place (space → area).
+func (s *Server) defaultAreas(user string) map[string]string {
+	m := map[string]string{}
+	s.st.GetUserState(user, "default_area", &m)
+	return m
+}
+
+// setDefaultArea makes an area the user's default for its space, or ends that.
+//
+//	POST /items/{id}/default-area {on}
+func (s *Server) setDefaultArea(w http.ResponseWriter, r *http.Request, a actor) error {
+	var in struct {
+		On bool `json:"on"`
+	}
+	if err := body(r, &in); err != nil {
+		return err
+	}
+	_, it, _, err := s.growing(r, a)
+	if err != nil {
+		return err
+	}
+	if it.Kind != core.KindArea || it.State != core.StActive {
+		return fmt.Errorf("%w: item %s (%s, %s) is not an active area", core.ErrInvalid, it.ID, it.Kind, it.State)
+	}
+	s.linkMu.Lock()
+	defer s.linkMu.Unlock()
+	m := s.defaultAreas(a.user)
+	if in.On {
+		m[it.Space] = it.ID
+	} else if m[it.Space] == it.ID {
+		delete(m, it.Space)
+	}
+	if err := s.st.PutUserState(a.user, "default_area", m); err != nil {
+		return err
+	}
+	return reply(w, map[string]bool{"default_area": in.On})
+}
+
 func (s *Server) mergeArea(w http.ResponseWriter, r *http.Request, a actor) error {
 	var in struct {
 		Into string `json:"into"`

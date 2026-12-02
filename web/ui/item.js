@@ -479,6 +479,11 @@ class Note extends View {
   }
 
   // Two areas that are one: this one goes into the other, with everything in it.
+  async setDefault(on) {
+    await this.run(() => store.defaultArea(this.item.id, on));
+    this.reload();
+  }
+
   async mergeInto(e) {
     e.preventDefault();
     const into = e.target.into.value;
@@ -978,6 +983,7 @@ class Note extends View {
             ${it.kind === 'note' && it.state !== 'trashed' ? html`<button title=${t('note.new_action_hint')} @click=${() => this.actionFrom()}>${t('note.new_action')}</button>` : nothing}
             ${it.kind === 'area' && it.state !== 'trashed' ? html`<button class=${this.areaSettings ? 'on' : ''} title=${t('area.settings_hint')}
               aria-expanded=${this.areaSettings ? 'true' : 'false'} @click=${() => { this.areaSettings = !this.areaSettings; }}>${t('nav.settings')}</button>` : nothing}
+            ${it.kind === 'area' && it.default_area ? html`<span class="chip">${t('area.default_chip')}</span>` : nothing}
             ${(it.hand_to || []).map((name) => html`<button @click=${() => this.handOver(name)}>${t('item.hand_over', { name })}</button>`)}
           </div>
         </header>
@@ -1046,6 +1052,11 @@ class Note extends View {
               ${it.about.more ? html`<a class="chip" href=${'p/' + it.about.id}>${t('prep.more', { n: it.about.more })}</a>` : nothing}</div>` : nothing}
           </details>` : nothing}
         ${editable && !this.editing ? this.growing(it) : nothing}
+        ${it.kind === 'area' && this.areaSettings && it.state === 'active' ? html`
+          <div class="notice default-area">
+            <label class="check"><input type="checkbox" .checked=${!!it.default_area} @change=${(e) => this.setDefault(e.target.checked)}>
+              <span>${t('area.default')}<br><small>${t('area.default_hint')}</small></span></label>
+          </div>` : nothing}
         ${it.kind === 'area' && this.areaSettings && it.state !== 'trashed' && it.options.areas.some((x) => x.id !== it.id) ? html`
           <form class="notice handback merge-area" @submit=${(e) => this.mergeInto(e)}>
             <span>${t('area.merge')}</span>

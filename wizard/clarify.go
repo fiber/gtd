@@ -213,6 +213,10 @@ func (c Clarify) Step(env Env) Step {
 	s := Step{Type: TypePanel, Key: StepClarify, Question: "clarify.what", Subject: c.OldTitle,
 		Data: map[string]any{"original": c.Original, "attachments": c.Attachments}}
 	areas := refOptions("option.none", env.Areas)
+	if d, ok := env.defaultArea(); ok {
+		// Nothing chosen means the user's default area, and says so.
+		areas[0] = Option{Value: "", Label: "option.default_area", Text: d.Title}
+	}
 	add := func(f ...Field) { s.Fields = append(s.Fields, f...) }
 
 	add(Field{Key: "kind", Type: "chips", Label: "field.kind", Value: kind, Options: kinds, Live: true})
@@ -310,7 +314,8 @@ func (c Clarify) Step(env Env) Step {
 	// Everything has a place in the tree (owner, 2026-11-30): an action or
 	// note is in a project or an area, a new project in an area or under a
 	// project. So the area is asked too, wherever the space has areas.
-	asked := []string{"kind", "title", "action", "project", "new_project", "area", "space", "who", "waiting_on", "duplicate", "send_to"}
+	// The context too (owner, 2026-12-02): an action is looked for by it.
+	asked := []string{"kind", "title", "action", "project", "new_project", "area", "space", "who", "waiting_on", "context", "duplicate", "send_to"}
 	for i := range s.Fields {
 		s.Fields[i].More = !slices.Contains(asked, s.Fields[i].Key)
 	}
@@ -531,6 +536,9 @@ func (c Clarify) Next(env Env, in Input, newID func() string) (next Clarify, ops
 		if c.Template, err = pick("template"); err != nil {
 			return fail(err)
 		}
+		if c.Project == "" && c.Area == "" {
+			c.Area = env.DefaultAreaID() // nowhere else: the user's default area
+		}
 		if t := val("new_project"); t != "" {
 			// "New project" for a reference note: the note is filed into it.
 			c.Project, c.NewProject = "", &NewProject{Title: t, Area: c.Area}
@@ -564,6 +572,10 @@ func (c Clarify) Next(env Env, in Input, newID func() string) (next Clarify, ops
 			if np.Target, err = date(in, "project_target"); err != nil {
 				return fail(err)
 			}
+			if np.Area == "" && np.Parent == "" {
+				np.Area = env.DefaultAreaID()
+				c.Area = np.Area
+			}
 			if np.Area == "" && np.Parent == "" && len(env.Areas) > 0 {
 				return fail(placeless())
 			}
@@ -572,6 +584,9 @@ func (c Clarify) Next(env Env, in Input, newID func() string) (next Clarify, ops
 	} else {
 		if c.Project, err = pick("project"); err != nil {
 			return fail(err)
+		}
+		if c.Area == "" && c.Project == "" {
+			c.Area = env.DefaultAreaID()
 		}
 		if c.Area == "" && c.Project == "" && len(env.Areas) > 0 {
 			return fail(placeless())

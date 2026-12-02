@@ -752,12 +752,69 @@ func TestClarifyNeedsAPlace(t *testing.T) {
 			t.Errorf("%s: saved, or refused for another reason: %v", c.name, err)
 		}
 	}
-	// The area is among what the panel asks, not folded away.
+	// The area and the context are among what the panel asks, not folded away.
 	w := newWorld(t)
 	for _, f := range StartClarify(w.st.Items["c"]).Step(NewEnv(w.st, "robin", today)).Fields {
-		if f.Key == "area" && f.More {
-			t.Error("the area is under More")
+		if (f.Key == "area" || f.Key == "context") && f.More {
+			t.Errorf("%s is under More", f.Key)
 		}
+	}
+}
+
+// TestClarifyDefaultArea: with a default area, what is given no place goes
+// there, and the panel says so; a project or another area chosen stays as
+// chosen; a default that is no area of the space counts for nothing.
+func TestClarifyDefaultArea(t *testing.T) {
+	for _, c := range []struct {
+		name          string
+		in            Input
+		area, project string // of what was made
+	}{
+		{"an action nowhere", panel("title", "Call Kim"), "area", ""},
+		{"a note nowhere", panel("kind", "reference", "title", "Reset semantics"), "area", ""},
+		{"a step of a project", panel("title", "Call Kim", "project", "p1"), "", "p1"},
+		{"a note in a project", panel("kind", "reference", "title", "Reset semantics", "project", "p1"), "", "p1"},
+	} {
+		w := newWorld(t)
+		env := NewEnv(w.st, "robin", today)
+		env.DefaultArea = "area"
+		_, ops, done, err := StartClarify(w.st.Items["c"]).Next(env, c.in, w.newID)
+		if err != nil || !done {
+			t.Errorf("%s: %v", c.name, err)
+			continue
+		}
+		w.apply(ops)
+		got := w.st.Items["c"]
+		if got.Area != c.area || got.Project != c.project {
+			t.Errorf("%s: area %q project %q", c.name, got.Area, got.Project)
+		}
+	}
+	w := newWorld(t)
+	env := NewEnv(w.st, "robin", today)
+	env.DefaultArea = "area"
+	// A new project nowhere is put into the default area.
+	_, ops, done, err := StartClarify(w.st.Items["c"]).Next(env, panel("kind", "project", "title", "Engine rebuilt", "action", "Order parts"), w.newID)
+	if err != nil || !done {
+		t.Fatalf("a new project: %v", err)
+	}
+	w.apply(ops)
+	found := false
+	for _, it := range w.st.Items {
+		if it.Kind == core.KindProject && it.Title == "Engine rebuilt" {
+			found = it.Area == "area"
+		}
+	}
+	if !found {
+		t.Error("the new project is not in the default area")
+	}
+	for _, f := range StartClarify(w.st.Items["c"]).Step(env).Fields {
+		if f.Key == "area" && (f.Options[0].Value != "" || f.Options[0].Label != "option.default_area" || f.Options[0].Text == "") {
+			t.Errorf("the panel does not name the default: %+v", f.Options[0])
+		}
+	}
+	env.DefaultArea = "gone"
+	if _, _, _, err := StartClarify(w.st.Items["c"]).Next(env, panel("title", "Call Kim"), w.newID); err == nil {
+		t.Error("a default that is no area was taken")
 	}
 }
 

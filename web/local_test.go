@@ -541,3 +541,56 @@ func TestAttachedNoteGoesAlong(t *testing.T) {
 		t.Errorf("jo's copy holds what it should not:\n%s", text)
 	}
 }
+
+// TestDefaultArea: an area the user made their default takes what Clarify is
+// given no place for; without one that is refused; the default is each
+// user's own, and only an area can be one.
+func TestDefaultArea(t *testing.T) {
+	s := newSite(t)
+	robin := s.login("robin")
+	area := robin.create("robin", map[string]any{"kind": "area", "title": "Yard"})
+	other := robin.create("robin", map[string]any{"kind": "area", "title": "House"})
+	clarify := func(title string) (int, string) {
+		t.Helper()
+		var cap struct{ ID string }
+		robin.ok("POST", "/api/v1/capture", map[string]any{"text": title}, &cap)
+		var w struct{ Session string }
+		robin.ok("POST", "/api/v1/wizard/clarify/start", map[string]string{}, &w)
+		code, _ := robin.do("POST", "/api/v1/wizard/clarify/"+w.Session+"/step", map[string]any{"choice": "apply", "values": map[string]string{"title": title}}, nil)
+		return code, cap.ID
+	}
+	code, first := clarify("Oil the hinges")
+	if code == 200 {
+		t.Fatal("saved without a place and without a default area")
+	}
+	robin.ok("POST", "/api/v1/items/"+area+"/default-area", map[string]bool{"on": true}, nil)
+	var iv ItemView
+	robin.ok("GET", "/api/v1/items/"+area, nil, &iv)
+	if !iv.DefaultArea {
+		t.Error("the area does not say it is the default")
+	}
+	// The capture refused above is still first in the inbox.
+	var w struct{ Session string }
+	robin.ok("POST", "/api/v1/wizard/clarify/start", map[string]string{}, &w)
+	if code, body := robin.do("POST", "/api/v1/wizard/clarify/"+w.Session+"/step", map[string]any{"choice": "apply", "values": map[string]string{"title": "Oil the hinges"}}, nil); code != 200 {
+		t.Fatalf("with a default area: %d %s", code, body)
+	}
+	robin.ok("GET", "/api/v1/items/"+first, nil, &iv)
+	if iv.Area != area || iv.State != core.StNext {
+		t.Errorf("the action: area %q state %s", iv.Area, iv.State)
+	}
+	// Another area becomes the default: one per space.
+	robin.ok("POST", "/api/v1/items/"+other+"/default-area", map[string]bool{"on": true}, nil)
+	var was ItemView
+	robin.ok("GET", "/api/v1/items/"+area, nil, &was)
+	if was.DefaultArea {
+		t.Error("two default areas in one space")
+	}
+	robin.ok("POST", "/api/v1/items/"+other+"/default-area", map[string]bool{"on": false}, nil)
+	if code, _ := clarify("Sweep the path"); code == 200 {
+		t.Error("saved without a place after the default was taken away")
+	}
+	if code, _ := robin.do("POST", "/api/v1/items/"+first+"/default-area", map[string]bool{"on": true}, nil); code == 200 {
+		t.Error("an action became the default area")
+	}
+}

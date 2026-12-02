@@ -215,6 +215,7 @@ func (s *Server) initApp() {
 	m.HandleFunc("POST /api/v1/items/{id}/step", s.user(s.stepBeside))
 	m.HandleFunc("POST /api/v1/items/{id}/wording", s.user(s.wording))
 	m.HandleFunc("POST /api/v1/items/{id}/merge", s.user(s.mergeArea))
+	m.HandleFunc("POST /api/v1/items/{id}/default-area", s.user(s.setDefaultArea))
 	m.HandleFunc("GET /api/v1/items/{id}/carry", s.user(s.carryOut))
 	m.HandleFunc("POST /api/v1/items/{id}/carried", s.user(s.carriedAway))
 	m.HandleFunc("POST /api/v1/carry", s.user(s.carryIn))
@@ -1938,6 +1939,7 @@ func (s *Server) wizardEnv(v *store.View, ws *wizardSession) (wizard.Env, error)
 		return wizard.Env{}, err
 	}
 	env := wizard.NewEnv(st, ws.user, s.today())
+	env.DefaultArea = s.defaultAreas(ws.user)[ws.space]
 	env.Similar, env.SuggestProjects = ws.similar, ws.projects
 	if st.Space.Kind == core.SpaceShared {
 		for _, m := range st.Space.Members {
