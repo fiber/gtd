@@ -483,7 +483,8 @@ before.
 - **Someone with an account on this server** gets a copy in their inbox with your
   notes and files, marked as from you. Your action stays and waits for them. Neither
   of you sees anything else of the other's. What either writes in the thread
-  reaches the other, so questions and answers go there. When they finish it or hand
+  reaches the other, so questions and answers go there. A line one of their agents
+  wrote is shown under the agent's name, marked "agent of" them. When they finish it or hand
   it back with a reason, your thread says so. Closing your action is your step.
 - **Anyone else** is a name: the action stays yours and goes on Waiting for under
   that name.

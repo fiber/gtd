@@ -232,6 +232,7 @@ type Comment struct {
 	Attachments []Attachment      `json:"attachments,omitempty"`
 	AI          bool              `json:"ai,omitempty"`
 	From        string            `json:"from,omitempty"`    // the linked server it came from (link.go)
+	Agent       string            `json:"agent,omitempty"`   // … and the agent that wrote it there, if it was not the person
 	Outcome     string            `json:"outcome,omitempty"` // what became of the handed-over copy there
 	Status      string            `json:"status,omitempty"`  // an agent's report: where its work stands (agent.go)
 	Topic       string            `json:"topic,omitempty"`   // the decision it belongs to, by its key (agent.go, Decisions)

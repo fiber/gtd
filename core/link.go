@@ -70,6 +70,9 @@ func HandoverOutcome(reported, state string) string {
 // an op from a linked server may say where a comment came from and carry an
 // outcome; from anyone else both are removed. An outcome needs no text.
 func linkComment(c *Comment, via string) bool {
+	if via != ViaLink {
+		c.Agent = "" // only a linked server says who wrote a line over there
+	}
 	if via == ViaMCP {
 		c.Outcome = ""
 		return agentComment(c) // From names the agent (agent.go)
@@ -83,6 +86,9 @@ func linkComment(c *Comment, via string) bool {
 		return c.Topic == "" || ValidTopic(c.Topic)
 	}
 	c.Status, c.Topic = "", ""
+	if c.Agent != "" && !ValidAgentName(c.Agent) {
+		return false
+	}
 	switch c.Outcome {
 	case "", OutcomeDone, OutcomeDropped, OutcomeHandedBack, OutcomeReopened:
 		return c.From != ""

@@ -829,13 +829,20 @@ func TestJoinWithOwn(t *testing.T) {
 	if iv := get(robin, a); iv.State != core.StWaiting || iv.HandedTo != "@jo" {
 		t.Errorf("robin's action: %s, handed to %q", iv.State, iv.HandedTo)
 	}
+	// A line jo's agent writes on jo's item arrives as the agent's, not as jo's.
+	s.mcp("jo", store.ScopeMCP).ok("comment", map[string]any{"item_id": own, "text": "Tracking number is 77.", "agent": "jo-bot"})
+	var lines []core.Comment
+	robin.ok("GET", "/api/v1/items/"+a+"/comments", nil, &lines)
+	if last := lines[len(lines)-1]; last.From != "@jo" || last.Agent != "jo-bot" || last.Body != "Tracking number is 77." {
+		t.Errorf("the agent's line at robin's: from %q agent %q %q", last.From, last.Agent, last.Body)
+	}
 	// The thread is shared from now on, both ways; what jo wrote before is not.
 	say(jo, "jo", own, "Delivery is set for Friday.")
 	say(robin, "robin", a, "Good, thanks.")
-	if got := thread(robin, a); len(got) != 4 || got[2] != "@jo||Delivery is set for Friday." {
+	if got := thread(robin, a); len(got) != 5 || got[3] != "@jo||Delivery is set for Friday." {
 		t.Errorf("robin's thread: %q", got)
 	}
-	if got := thread(jo, own); len(got) != 4 || got[0] != "||Ordered on Monday." || !strings.Contains(got[1], "Replace the pump") || got[3] != "@robin||Good, thanks." {
+	if got := thread(jo, own); len(got) != 5 || got[0] != "||Ordered on Monday." || !strings.Contains(got[1], "Replace the pump") || got[4] != "@robin||Good, thanks." {
 		t.Errorf("jo's thread: %q", got)
 	}
 	// Robin wants theirs closed when jo is done.
@@ -845,7 +852,7 @@ func TestJoinWithOwn(t *testing.T) {
 	}
 	jo.ok("POST", "/api/v1/ops", map[string]any{"space": "jo", "ops": []map[string]any{{"type": "transition", "item": own, "base_rev": get(jo, own).Rev,
 		"changes": []map[string]any{{"field": "state", "new": "done"}}}}}, nil)
-	if got := thread(robin, a); len(got) != 5 || got[4] != "@jo|done|" {
+	if got := thread(robin, a); len(got) != 6 || got[5] != "@jo|done|" {
 		t.Errorf("after jo is done: %q", got)
 	}
 	if iv := get(robin, a); iv.State != core.StDone {

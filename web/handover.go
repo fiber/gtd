@@ -41,7 +41,10 @@ type linkNote struct {
 	Text    string `json:"text,omitempty"`
 	// Taken: with this line the origin takes back what it handed over, or
 	// no longer wants it. (A version that does not know it reads a line.)
-	Taken  bool      `json:"taken,omitempty"`
+	Taken bool `json:"taken,omitempty"`
+	// By: the line was written by this agent of the sender's, not by the
+	// person. (A version that does not know it shows the person.)
+	By     string    `json:"by,omitempty"`
 	Queued time.Time `json:"queued,omitzero"` // when it was queued here (not sent)
 }
 
@@ -333,7 +336,7 @@ func (s *Server) onOps(_ string, ops []core.Op, items map[string]*core.Item) {
 			if json.Unmarshal(op.Payload, &c) != nil || strings.TrimSpace(c.Body) == "" {
 				continue
 			}
-			n := linkNote{ID: "c-" + c.ID, Kind: noteComment, Text: c.Body}
+			n := linkNote{ID: "c-" + c.ID, Kind: noteComment, Text: c.Body, By: writtenBy(op, c)}
 			if link != "" && op.Actor == it.Source.By {
 				n.Origin, n.To = origin, noteToOrigin
 				s.queueNote(op.Actor, link, n)
@@ -350,6 +353,15 @@ func (s *Server) onOps(_ string, ops []core.Op, items map[string]*core.Item) {
 			s.queueNote(it.Source.By, link, linkNote{ID: "o-" + op.ID, Origin: origin, To: noteToOrigin, Kind: noteOutcome, Outcome: out})
 		}
 	}
+}
+
+// writtenBy names the agent that wrote a comment with a token of the
+// user's, or "" for the user's own line.
+func writtenBy(op core.Op, c core.Comment) string {
+	if op.Via == core.ViaMCP {
+		return c.From
+	}
+	return ""
 }
 
 // report records what the origin of a copy is told now that the copy is in
@@ -645,6 +657,9 @@ func (s *Server) applyNote(v *store.View, user, link string, n linkNote) (handle
 		return true, nil
 	}
 	c := core.Comment{Body: n.Text, From: link}
+	if core.ValidAgentName(n.By) {
+		c.Agent = n.By
+	}
 	if n.Kind == noteOutcome {
 		c.Outcome = n.Outcome
 	}

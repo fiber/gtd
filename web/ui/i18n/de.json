@@ -293,6 +293,7 @@
  "coach.same_as_project": "Diese Aktion heißt wie ihr Projekt. Ein Projekt ist das Ergebnis; die Aktion ist das Nächste, was du dafür tust.",
  "coach.two_steps": "Das liest sich wie zwei Schritte. Zwei Aktionen lassen sich leichter beginnen und abschließen; „+ Danach“ legt die zweite an.",
  "coach.use": "Diesen Titel übernehmen",
+ "comment.agent_of": "Agent von {name}",
  "contact.birthday": "Geburtstag: {day}",
  "contact.call": "Anrufen",
  "contact.changed": "zuletzt geändert {when}",

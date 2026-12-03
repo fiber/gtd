@@ -287,7 +287,7 @@ func (s *Server) joinedOps(op core.Op, it *core.Item) {
 			if op.Type == core.OpComment {
 				var c core.Comment
 				if op.Actor == user && json.Unmarshal(op.Payload, &c) == nil && strings.TrimSpace(c.Body) != "" {
-					s.queueNote(user, j.Link, linkNote{ID: "c-" + c.ID + "-" + j.Origin, Origin: j.Origin, To: noteToOrigin, Kind: noteComment, Text: c.Body})
+					s.queueNote(user, j.Link, linkNote{ID: "c-" + c.ID + "-" + j.Origin, Origin: j.Origin, To: noteToOrigin, Kind: noteComment, Text: c.Body, By: writtenBy(op, c)})
 				}
 				continue
 			}

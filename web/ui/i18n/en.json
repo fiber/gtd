@@ -293,6 +293,7 @@
  "coach.same_as_project": "This action is called like its project. A project is the result; the action is the next thing you do for it.",
  "coach.two_steps": "This reads like two steps. Two actions are easier to start and to finish; \"+ After this\" adds the second.",
  "coach.use": "Use this title",
+ "comment.agent_of": "agent of {name}",
  "contact.birthday": "Birthday: {day}",
  "contact.call": "Call",
  "contact.changed": "last changed {when}",
