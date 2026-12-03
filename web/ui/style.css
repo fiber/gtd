@@ -1125,3 +1125,7 @@ form.inline.linking { position: relative; }
 .menu-list button { border: 0; border-radius: var(--r-s); justify-content: flex-start; text-align: left; white-space: nowrap; font-weight: 600; }
 .menu-list button:hover, .menu-list button:focus-visible { background: var(--accent-soft); }
 label.check.watch { margin-top: 6px; font-size: .82rem; color: var(--faint); }
+.row.recent .meta .when { color: var(--faint); margin-right: 6px; }
+.row.recent .meta .to { color: var(--faint); }
+.row.recent .title a { color: inherit; text-decoration: none; }
+.row.recent .title a:hover { text-decoration: underline; }

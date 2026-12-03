@@ -43,6 +43,7 @@ and buttons are the English ones; German is in Settings.
 | move an area with everything in it to another server | **Settings** on the area's page, then **Move this area to another server**. See *Two servers: work and home*. |
 | keep something away from AI | **Restriction** on the item, project or area. See *What may leave*. |
 | find something again | **Search**. See *Search*. |
+| see what I just clicked, and take it back | **Recent changes** in the title bar, or `u`. See *Recent changes and Undo*. |
 | stop the wording hints | **Settings › Learning the method**. |
 
 ## The method in brief
@@ -236,7 +237,8 @@ The tabs:
 
 A line starting with ⚑ above the list is a **flag**: see *Signals and flags*.
 
-Keys: `e` Engage, `j`/`k` move, `x` done, `f` full screen, `/` search, `n` new note.
+Keys: `e` Engage, `j`/`k` move, `x` done, `f` full screen, `/` search, `n` new note,
+`u` recent changes.
 
 ## The action page
 
@@ -714,6 +716,29 @@ older than two days. **✦ Propose decisions** adds a proposal to each.
   finished it, and optionally what was dropped.
 - The day shown is the day it was finished, even if it was edited later.
 - **Copy as text** gives a status report.
+
+### Recent changes and Undo
+
+"What did I just click?" The arrow that turns back, in the title bar (or the `u`
+key), opens **Recent changes**: your last 50 changes, newest first, with the item,
+what changed (from what to what) and how long ago. After the weekly review and
+after Clarify a button leads there too.
+
+- **Undo** takes that one change back: a state goes back to what it was, a field
+  gets its old value, a line you wrote in a thread is deleted, something you
+  created goes to the trash. The text of a note counts as one change for as long
+  as you kept writing, and Undo restores the text from before.
+- Taking back is itself a change: it stands at the top of the list, and its own
+  Undo puts things back as they were.
+- **No Undo button** means there is no way back from here: something changed the
+  same thing again since (take that later change back first), or the change has
+  none. A capture you clarified does not become a capture again, a move to
+  another space is moved back by hand, and so are files.
+- Listed is what you did in these pages. What an agent, a linked server or a
+  rule did in your name is in the item's thread and history, not here.
+- What followed from a change by a rule is not taken back with it: an action that
+  became next because you finished the one before it, or the next round of a
+  repeating action. Look at those after undoing a Done.
 
 ## Search
 

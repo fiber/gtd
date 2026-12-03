@@ -15,6 +15,7 @@ import './item.js';
 import './board.js';
 import './admin.js';
 import './done.js';
+import './recent.js';
 import './more.js';
 import './people.js';
 import './ask.js';
@@ -215,6 +216,7 @@ class App extends LitElement {
       case 'e': go('/engage'); break;
       case 'n': newNote().catch((err) => toast(t(err.message), true)); break;
       case 'f': this.toggleZen(); break;
+      case 'u': go('/recent'); break;
       case 'j': rows[Math.min(at + 1, rows.length - 1)]?.focus(); break;
       case 'k': rows[Math.max(at - 1, 0)]?.focus(); break;
       case 'x': rows[at]?.querySelector('[data-done]')?.click(); break;
@@ -384,6 +386,7 @@ class App extends LitElement {
     if (p === '/notes/thin') return html`<gtd-notes-thin></gtd-notes-thin>`;
     if (p === '/review') return html`<gtd-review></gtd-review>`;
     if (p === '/done') return html`<gtd-done></gtd-done>`;
+    if (p === '/recent') return html`<gtd-recent></gtd-recent>`;
     if (p === '/sweep') return html`<gtd-sweep></gtd-sweep>`;
     if (p === '/help') return html`<gtd-help></gtd-help>`;
     if (p === '/board') return html`<gtd-board></gtd-board>`;
@@ -436,6 +439,7 @@ class App extends LitElement {
           ${NAV.slice(BAR, -1).map(item)}
           <span class="nav-gap"></span>
           ${this.nextChip()}
+          <a class="nav-item tool ${active('/recent') ? 'on' : ''}" href="recent" title=${t('recent.hint')}>${icon.undo}<span class="text">${t('recent.title')}</span></a>
           <a class="nav-item tool ${active('/help') ? 'on' : ''}" href="help" title=${t('nav.help')}>${icon.help}<span class="text">${t('nav.help')}</span></a>
           <button class="nav-item tool privacy ${this.private ? 'on' : ''}" title=${t('capture.private_hint')} aria-pressed=${this.private}
             @click=${() => { this.private = !this.private; privacy.set(this.private); }}>

@@ -310,7 +310,8 @@ class Clarify extends View {
     if (this.empty) {
       return html`<section class="done"><h1>${t('clarify.inbox_zero')}</h1>
         <div class="buttons center"><a class="button primary" href="engage">${t('nav.engage')}</a>
-          <a class="button" href="done">${t('done.link')}</a></div></section>`;
+          <a class="button" href="done">${t('done.link')}</a>
+          <a class="button" href="recent">${t('recent.title')}</a></div></section>`;
     }
     return html`<gtd-wizard kind="clarify" cancel="inbox" .item=${this.item} @finished=${(e) => this.next(e)}></gtd-wizard>`;
   }
@@ -362,9 +363,11 @@ class Review extends View {
       return html`<section class="done"><h1>${t('review.done')}</h1>
         <p class="subject">${t('review.decisions', { n })}</p>
         <div class="buttons center"><a class="button primary" href="engage">${t('nav.engage')}</a>
-          <a class="button" href="done">${t('done.link')}</a></div></section>`;
+          <a class="button" href="done">${t('done.link')}</a>
+          <a class="button" href="recent">${t('recent.title')}</a></div></section>`;
     }
-    return html`<p class="review-links"><a class="button" href="done">${t('done.link')}</a></p>
+    return html`<p class="review-links"><a class="button" href="done">${t('done.link')}</a>
+          <a class="button" href="recent">${t('recent.title')}</a></p>
       <gtd-review-prep></gtd-review-prep>
       <gtd-wizard kind="review" @finished=${(e) => this.finished(e)}></gtd-wizard>
       <p class="leave-review"><button class="quiet" @click=${() => this.stop()}>${t('review.stop')}</button></p>`;
