@@ -398,7 +398,9 @@ answer says how many of each. It needs the similarity index.
   it by its title; or paste its address. The same works in a thread: **[[ Link**
   beside the box, or `[[` while you write. The line shows the title, and readers
   get a link.
-- **Images and files**: paste, drop, or use the paperclip.
+- **Images and files**: paste, drop, or use the paperclip. An attached image is
+  shown on the item's page, below the text, unless the text already shows it; a
+  click opens it full size.
 - **New note from this**: on a note, an empty note that links back. On an action or
   project, a note that starts with the text and files written there; the action
   keeps its own.

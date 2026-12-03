@@ -1338,6 +1338,8 @@ class Note extends View {
             </div>` : nothing}
           </section>` : nothing}
 
+        ${this.editing ? nothing : (it.attachments || []).filter((a) => (a.mime || '').startsWith('image/') && !(it.body || '').includes('att:' + a.sha256)).map((a) => html`
+          <a class="att-shown" href=${'api/v1/att/' + a.sha256} target="_blank" rel="noopener" title=${a.name}><img class="att" src=${'api/v1/att/' + a.sha256} alt=${a.name} loading="lazy"></a>`)}
         ${(it.attachments || []).length ? html`<div class="related"><label>${t('item.attachments')}</label>
           ${it.attachments.map((a) => html`<span class="chip file"><a href=${'api/v1/att/' + a.sha256} target="_blank" rel="noopener">${a.name}</a>
             ${editable && !this.editing && it.state !== 'trashed' ? html`<button class="x" title=${t('item.detach')} aria-label=${t('item.detach')} @click=${() => this.detach(a)}>×</button>` : nothing}</span>`)}</div>` : nothing}
