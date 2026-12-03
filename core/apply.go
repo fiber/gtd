@@ -175,6 +175,9 @@ func Apply(st *State, op Op, newID func() string) (*Result, error) {
 	if err := validate(ws, &check); err != nil {
 		return nil, err
 	}
+	if err := documentsOnly(ws, before, after); err != nil {
+		return nil, err
+	}
 	if err := newRefs(ws, before, after); err != nil {
 		return nil, err
 	}
@@ -345,8 +348,8 @@ var patchable = map[string]bool{
 	"blocked_by": true, "defer_until": true, "target": true, "due": true,
 	"energy": true, "time": true, "repeat": true, "template": true, "fields": true,
 	"derived_from": true, "generated": true, "conflict": true, "imported": true,
-	"confidential": true,
-	"more_areas":   true, "also_for": true, "builds_on": true,
+	"confidential": true, "inbox_all": true,
+	"more_areas": true, "also_for": true, "builds_on": true,
 	"restrict": true,
 	"tracked":  true, // by a sync only (followsOnly)
 }
@@ -759,12 +762,24 @@ func validContext(ws *State, key string) bool {
 }
 
 // validate checks every invariant of one item against the space.
+// documentsOnly is the rule of a collection of documents: only notes come
+// into being there, by creating, by a change of kind or by a move.
+func documentsOnly(ws *State, before, after *Item) error {
+	if !ws.Space.Docs || after.Kind == KindNote || before != nil && before.Kind == after.Kind {
+		return nil
+	}
+	return fmt.Errorf("%w: item %s: space %q is a collection of documents and holds notes only, not a %s", ErrInvalid, after.ID, ws.Space.ID, after.Kind)
+}
+
 func validate(ws *State, it *Item) error {
 	bad := func(format string, a ...any) error {
 		return fmt.Errorf("%w: item %s: %s", ErrInvalid, it.ID, fmt.Sprintf(format, a...))
 	}
 	if !validState(it.Kind, it.State) {
 		return bad("a %s has no state %q", it.Kind, it.State)
+	}
+	if it.InboxAll && (it.Kind != KindNote || ws.Space.Kind != SpaceShared) {
+		return bad("inbox_all is for a note of a shared space")
 	}
 	if it.Confidential && it.Kind != KindNote {
 		return bad("only a note can be confidential, not a %s", it.Kind)

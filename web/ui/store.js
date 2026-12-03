@@ -564,6 +564,10 @@ export const store = {
   carriedAway: (id, receipt, to) => post(`/items/${encodeURIComponent(id)}/carried`, { receipt, to }),
   fits: (id, q) => get(`/items/${encodeURIComponent(id)}/fits` + query({ q })),
   take: (id, item) => post(`/items/${encodeURIComponent(id)}/take`, { item }),
+  hold: (id) => post(`/items/${encodeURIComponent(id)}/hold`, {}),
+  release: (id) => request('DELETE', `/items/${encodeURIComponent(id)}/hold`),
+  // The page is going away (tab or browser closed): the request outlives it.
+  releaseLeaving: (id) => { fetch(BASE + `/api/v1/items/${encodeURIComponent(id)}/hold`, { method: 'DELETE', credentials: 'same-origin', keepalive: true }).catch(() => {}); },
   onInbox: (id, on) => post(`/items/${encodeURIComponent(id)}/on-inbox`, { on }),
   defaultArea: (id, on) => post(`/items/${encodeURIComponent(id)}/default-area`, { on }),
   mergeArea: (id, into) => post(`/items/${encodeURIComponent(id)}/merge`, { into }),

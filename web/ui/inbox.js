@@ -28,20 +28,22 @@ class Inbox extends View {
   // ticked for the day: that is remembered in this browser only and starts
   // empty the next day. Nothing about the note changes.
   updated() {
-    const box = this.querySelector('.inbox-note .body');
-    const note = this.data?.note;
-    if (!box || !note) return;
-    const key = 'gtd.inbox.ticks';
-    let ticks = {};
-    try { ticks = JSON.parse(localStorage.getItem(key) || '{}'); } catch { /* private browsing */ }
-    if (ticks.day !== this.data.today || ticks.note !== note.id) ticks = { day: this.data.today, note: note.id, on: [] };
-    box.querySelectorAll('input[type=checkbox]').forEach((el, i) => {
-      el.disabled = false;
-      el.checked = ticks.on.includes(i);
-      el.onchange = () => {
-        ticks.on = ticks.on.filter((x) => x !== i).concat(el.checked ? [i] : []);
-        try { localStorage.setItem(key, JSON.stringify(ticks)); } catch { /* private browsing */ }
-      };
+    this.querySelectorAll('.inbox-note').forEach((sec) => {
+      const box = sec.querySelector('.body');
+      const id = sec.dataset.note;
+      // The user's own note keeps the key it always had; a shared one has its own.
+      const key = sec.dataset.shared ? ['gtd.inbox.ticks', id].join('.') : 'gtd.inbox.ticks';
+      let ticks = {};
+      try { ticks = JSON.parse(localStorage.getItem(key) || '{}'); } catch { /* private browsing */ }
+      if (ticks.day !== this.data.today || ticks.note !== id) ticks = { day: this.data.today, note: id, on: [] };
+      box.querySelectorAll('input[type=checkbox]').forEach((el, i) => {
+        el.disabled = false;
+        el.checked = ticks.on.includes(i);
+        el.onchange = () => {
+          ticks.on = ticks.on.filter((x) => x !== i).concat(el.checked ? [i] : []);
+          try { localStorage.setItem(key, JSON.stringify(ticks)); } catch { /* private browsing */ }
+        };
+      });
     });
   }
 
@@ -78,10 +80,14 @@ class Inbox extends View {
           ${d.captures.length ? html`<a class="button primary" href="clarify">${t('inbox.process', { n: d.captures.length })}</a>` : nothing}
         </span>
       </header>
-      ${d.note ? html`<section class="inbox-note">
+      ${d.note ? html`<section class="inbox-note" data-note=${d.note.id}>
         <a class="title" href=${'i/' + d.note.id}>${d.note.title}</a>
         <div class="body" .innerHTML=${d.note.body_html}></div>
       </section>` : nothing}
+      ${(d.shared_notes || []).map((n) => html`<section class="inbox-note" data-note=${n.id} data-shared="1">
+        <a class="title" href=${'i/' + n.id}>${n.title}</a> <small>${t('inbox.note_from', { space: n.space_name })}</small>
+        <div class="body" .innerHTML=${n.body_html}></div>
+      </section>`)}
       <h2>${t('inbox.captures')}</h2>
       ${d.captures.length ? d.captures.map((c) => row(c, { actions: ready.includes(c.id) ? spark : null })) : html`<p class="empty">${t('inbox.zero')}</p>`}
       <h2>${t('inbox.from_others')}</h2>

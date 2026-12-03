@@ -9,7 +9,7 @@ import { View, html, nothing, row, select, go, ages, shown } from './widgets.js'
 // filed there; otherwise it starts unsorted in the personal space.
 export async function newNote(space, project) {
   const res = await store.create(space || store.me.user.id, {
-    kind: 'note', state: project ? 'filed' : 'unsorted', project: project || '',
+    kind: 'note', state: project || (space && space !== store.me.user.id) ? 'filed' : 'unsorted', project: project || '',
     title: t('note.new_title', { date: fmtTime(new Date().toISOString()) }),
   });
   go('/i/' + res.ops[0].item + '?edit=1');
@@ -176,6 +176,8 @@ class Notes extends View {
         <h1>${t('nav.notes')}</h1>
         <div class="tabs">${tab('notes')}${tab('ideas')}</div>
         <button class="primary" @click=${() => this.run(() => newNote('', this.project))}>${t('note.new')}</button>
+        ${store.me.spaces.some((sp) => sp.docs) ? select(store.me.spaces.filter((sp) => sp.docs).map((sp) => ({ id: sp.id, title: sp.name })), '',
+          (v) => v && this.run(() => newNote(v)), t('note.new_in')) : nothing}
       </header>
       ${this.tab === 'ideas' ? this.ideasTab() : this.notesTab()}`;
   }

@@ -134,6 +134,9 @@ type Item struct {
 	// unlocked it, and never to a machine (search, similarity, AI, MCP see
 	// its title only). It is discretion, not encryption.
 	Confidential bool `json:"confidential,omitempty"`
+	// InboxAll: a note of a shared space that is shown on the Inbox page of
+	// every member, set by any of them.
+	InboxAll bool `json:"inbox_all,omitempty"`
 	// Restrict is the item's own mark of what may leave (restrict.go):
 	// "" (cloud AI allowed), "local", "no_ai" or "private". What holds for
 	// the item is the strictest of this and what it inherits (Effective).
@@ -192,6 +195,10 @@ type Space struct {
 	Members  []string `json:"members" yaml:"members"`
 	People   []string `json:"people,omitempty" yaml:"people,omitempty"`
 	Contexts []string `json:"contexts,omitempty" yaml:"contexts,omitempty"` // a shared space\'s own contexts, besides the canonical ones
+	// Docs: a shared space that is a collection of documents. Only notes
+	// come into being there (DECISIONS 2026-12-03). A shared space without
+	// it is of the kind from before, which held actions and projects too.
+	Docs bool `json:"docs,omitempty" yaml:"docs,omitempty"`
 	// AI says which generation backends may read this space's text: "off"
 	// (none), "local" (only one that runs on the operator's machines; the
 	// default, also when empty) or "any" (also a cloud model).

@@ -481,11 +481,12 @@ func (s *Server) adminSpaces(w http.ResponseWriter, r *http.Request, a actor) er
 		ID      string   `json:"id"`
 		Name    string   `json:"name"`
 		Members []string `json:"members"`
+		Docs    bool     `json:"docs"`
 	}
 	out := []view{}
 	s.st.EachSpace(func(sp *core.Space) {
 		if sp.Kind == core.SpaceShared {
-			out = append(out, view{sp.ID, sp.Name, sp.Members})
+			out = append(out, view{sp.ID, sp.Name, sp.Members, sp.Docs})
 		}
 	})
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
@@ -497,7 +498,7 @@ func (s *Server) adminSpaces(w http.ResponseWriter, r *http.Request, a actor) er
 func internal(err error) bool {
 	var ke *keyError
 	var te *textError
-	if errors.As(err, &ke) || errors.As(err, &te) {
+	if errors.As(err, &ke) || errors.As(err, &te) || errors.Is(err, store.ErrHeld) {
 		return false
 	}
 	for _, kind := range []error{core.ErrNotFound, core.ErrConflict, core.ErrInvalid, errDenied, auth.ErrDenied, errForbidden, errScope} {
@@ -521,6 +522,12 @@ func fail(w http.ResponseWriter, err error) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(te.status)
 		json.NewEncoder(w).Encode(map[string]string{"error": te.text})
+		return
+	}
+	if errors.Is(err, store.ErrHeld) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusLocked)
+		json.NewEncoder(w).Encode(map[string]string{"error": "note.held_by_other", "detail": err.Error()})
 		return
 	}
 	code := http.StatusInternalServerError
@@ -955,7 +962,7 @@ func (s *Server) createSpace(w http.ResponseWriter, r *http.Request, a actor) er
 	if err := body(r, &in); err != nil {
 		return err
 	}
-	if err := s.st.CreateSpace(in.ID, in.Name, in.Members); err != nil {
+	if err := s.st.CreateDocs(in.ID, in.Name, in.Members); err != nil {
 		return err
 	}
 	return reply(w, map[string]string{"id": in.ID})

@@ -10,6 +10,8 @@ and buttons are the English ones; German is in Settings.
 | I want to | Where |
 |---|---|
 | get a thought out of my head | **Capture**, or `c`, or Ctrl+N from any page. See *Capture*. |
+| write a document with others | A shared space. See *Shared documents*. |
+| show everyone in the family or team a notice | **Show this note on the Inbox page of everyone in this space**. See *Shared documents*. |
 | be reminded of my morning routine | A note with **Show this note on my Inbox page**. See *Capture*. |
 | put existing actions or projects into a project | **Add existing…** on the project's page. See *Projects and plans*. |
 | put something into a colleague's inbox | The chip **→ their name** on the Capture page. See *Capture*. |
@@ -156,6 +158,9 @@ A line with `[ ]` gets a check box. On the Inbox page you can tick it for the
 day: that is remembered in this browser only, starts empty the next day, and
 changes nothing in the note. The title leads to the note, to edit it. A note
 marked confidential is not shown there.
+
+A note of a shared space can be shown on the Inbox page of everyone in the space
+instead: see *Shared documents*.
 
 ## Clarify
 
@@ -376,7 +381,10 @@ answer says how many of each. It needs the similarity index.
   **Reference** in Clarify.
 - **The editor**: text on the left, preview on the right (a Preview button on a
   phone). It saves by itself; Cmd+S saves at once. **Done** closes it.
-- **Link** another item: type `[[` and pick it, or paste its address.
+- **Link** another item: press **[[ Link** below the editor or type `[[`, then pick
+  it by its title; or paste its address. The same works in a thread: **[[ Link**
+  beside the box, or `[[` while you write. The line shows the title, and readers
+  get a link.
 - **Images and files**: paste, drop, or use the paperclip.
 - **New note from this**: on a note, an empty note that links back. On an action or
   project, a note that starts with the text and files written there; the action
@@ -390,6 +398,35 @@ answer says how many of each. It needs the similarity index.
   details of an empty note.
 - **Confidential**: tick it in the details and the text is shown only after your
   PIN, and never to a machine.
+
+### Shared documents
+
+A **shared space** is a collection of documents for a team or a family: notes and
+their files, nothing else. Everyone in the space reads and edits all of them.
+Actions, projects and areas stay your own; to get something done by someone,
+delegate it (see *Delegating*) and link the document.
+
+- **Who is in it**: an admin creates the space and chooses its members
+  (**Administration**).
+- **Put a document there**: **New note in…** on the Notes page, **Space** in a
+  note's details to move one you have, or **Reference** in Clarify, which then asks
+  where it belongs. Moving shows who will be able to read it and asks once.
+- **One person edits at a time.** **Edit** takes the document for you; the others
+  see "… is editing this" and their Edit button waits. **Done** gives it back, and
+  so does closing the tab or the browser. If you close the lid or lose the
+  connection instead, it is free again a minute later. Meanwhile the others can still read it and write in its thread. Without a
+  connection a shared document cannot be edited.
+- **New action from this** on a shared document makes an action of your own,
+  with the document linked. Task lines in a shared document are not processed
+  into actions: a collection has none.
+- **Refer to it** from any note or thread with **[[ Link**. A link to a document
+  works for those who are in its space; for everyone else it reads "not available".
+  A shared document cannot link to something in your own space, because the others
+  could not follow.
+- **Show this note on the Inbox page of everyone in this space** (in the details)
+  puts it at the top of every member's Inbox page: house rules, the on-call plan,
+  this week's notice. Any member can set and clear it. It stands beside your own
+  routine note; check boxes are ticked per person and per day, as there.
 
 ### Order among many notes
 
@@ -1104,7 +1141,10 @@ and stays open for 15 minutes.
   configuration translates the site's sign-in names into gtd user IDs. Someone the
   site has signed in who has no account here sees "you have no account in gtd" and
   nothing else. The README has the setup.
-- **Shared spaces** are being retired: delegation no longer needs them. To end one,
+- **Shared spaces** are collections of documents (see *Shared documents*): give
+  one an ID and a name, then click the people who are in it. A space made before
+  3 December 2026 is marked **earlier kind**: it still holds actions and projects,
+  and is to be dissolved. For that,
   press **Into …'s own…** on it, read the preview, then **Dissolve now**.
   Everything moves into that member's space with its areas, projects, threads and
   history, under an area named after the space. Open actions of other members become

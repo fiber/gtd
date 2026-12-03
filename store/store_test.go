@@ -458,8 +458,9 @@ func TestIsolation(t *testing.T) {
 	// Methods that take no space: they must only ever return the user's own data.
 	unscoped := []string{"User", "Spaces", "Grep", "Notifications", "Capture", "CaptureOnce", "Find", "Blob", "Dismiss",
 		"DocSources", "DocEntries", "RemoveDocs", // a user's own sources, found through the spaces they are a member of
-		"ExportArea", // an area found like Find finds it: in the user's spaces only
-		"ImportArea"} // always into the user's own personal space
+		"ExportArea",      // an area found like Find finds it: in the user's spaces only
+		"ImportArea",      // always into the user's own personal space
+		"Hold", "Release"} // an item found like Find finds it; only the user's own hold is given back
 	typ := reflect.TypeOf(&View{})
 	for i := 0; i < typ.NumMethod(); i++ {
 		name := typ.Method(i).Name
@@ -498,6 +499,17 @@ func TestIsolation(t *testing.T) {
 	if _, err := jo.Find(item.ID); !errors.Is(err, core.ErrNotFound) {
 		t.Errorf("jo finds an item of net by id: %v", err)
 	}
+	if _, _, err := jo.Hold(item.ID); !errors.Is(err, core.ErrNotFound) {
+		t.Errorf("jo holds an item of net: %v", err)
+	}
+	if by, _, err := dana.Hold(item.ID); err != nil || by != "dana" {
+		t.Errorf("dana's hold: %q, %v", by, err)
+	}
+	jo.Release(item.ID) // not jo's to give back
+	if by, _ := s.HeldBy(item.ID); by != "dana" {
+		t.Errorf("after a stranger's release it is held by %q", by)
+	}
+	dana.Release(item.ID)
 	if _, err := dana.Find(item.ID); err != nil {
 		t.Errorf("dana cannot find an item of net: %v", err)
 	}

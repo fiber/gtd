@@ -61,7 +61,7 @@ class Projects extends View {
       </header>
       <form class="inline" @submit=${(e) => this.add(e)}>
         <input type="text" placeholder=${t('projects.new')}>
-        ${store.me.spaces.length > 1 ? select(store.me.spaces.map((s) => ({ id: s.id, title: s.name })), this.space, (v) => { this.space = v; }) : nothing}
+        ${store.me.spaces.filter((s) => !s.docs).length > 1 ? select(store.me.spaces.filter((s) => !s.docs).map((s) => ({ id: s.id, title: s.name })), this.space, (v) => { this.space = v; }) : nothing}
         <button>${t('action.add')}</button>
       </form>
       ${store.me.spaces.map((sp) => {

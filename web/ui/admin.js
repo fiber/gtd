@@ -153,7 +153,7 @@ class Admin extends View {
         <h2>${t('admin.spaces')}</h2>
         ${(this.spaces || []).map((sp) => html`
           <div class="row"><span class="row-main"><span class="title">${sp.name}</span>
-            <span class="meta"><span class="chip">${sp.id}</span></span></span></div>
+            <span class="meta"><span class="chip">${sp.id}</span>${sp.docs ? nothing : html`<span class="chip waiting" title=${t('admin.docs_legacy')}>${t('admin.legacy')}</span>`}</span></span></div>
           <div class="chips members">${users.filter((u) => !u.service).map((u) => {
             const on = (sp.members || []).includes(u.id);
             return html`<button type="button" class="chip pick ${on ? 'on' : ''}" title=${t(on ? 'admin.remove_member' : 'admin.add_member')}

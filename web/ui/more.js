@@ -42,7 +42,7 @@ class Areas extends View {
       <header class="bar"><h1>${t('nav.areas')}</h1></header>
       <form class="inline" @submit=${(e) => this.add(e)}>
         <input type="text" placeholder=${t('areas.new')}>
-        ${store.me.spaces.length > 1 ? select(store.me.spaces.map((s) => ({ id: s.id, title: s.name })), this.space, (v) => { this.space = v; this.parent = ''; this.requestUpdate(); }) : nothing}
+        ${store.me.spaces.filter((s) => !s.docs).length > 1 ? select(store.me.spaces.filter((s) => !s.docs).map((s) => ({ id: s.id, title: s.name })), this.space, (v) => { this.space = v; this.parent = ''; this.requestUpdate(); }) : nothing}
         ${this.list.some((a) => a.space === this.space && a.state === 'active') ? select(this.list.filter((a) => a.space === this.space && a.state === 'active').map((a) => ({ id: a.id, title: '\u00a0\u00a0'.repeat(a.depth) + a.title })),
           this.parent || '', (v) => { this.parent = v; this.requestUpdate(); }, t('areas.top')) : nothing}
         <button>${t('action.add')}</button>
@@ -496,11 +496,11 @@ class Settings extends View {
             await this.run(async () => { await store.setMe({ aliases: list }); toast(t('settings.saved')); });
           }}>
           <small>${t('settings.aliases_hint')}</small></div>
-        ${me.spaces.filter((sp) => sp.kind === 'shared').map((sp) => html`
+        ${me.spaces.filter((sp) => sp.kind === 'shared' && !sp.docs).map((sp) => html`
           <div class="field"><label>${t('settings.space_contexts', { name: sp.name })}</label>
             <input type="text" .value=${(sp.contexts || []).join(', ')} @change=${(e) => this.setSpaceContexts(sp, e)}>
             <small>${t('settings.space_contexts_hint')}</small></div>`)}
-        ${me.spaces.map((sp) => html`
+        ${me.spaces.filter((sp) => !sp.docs).map((sp) => html`
           <div class="field"><label>${t('settings.people', { name: sp.id === me.user.id ? t('clarify.opt.personal') : sp.name })}</label>
             <input type="text" .value=${(sp.people || []).join(', ')} @change=${async (e) => {
               const list = e.target.value.split(',').map((x) => x.trim()).filter(Boolean);

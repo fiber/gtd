@@ -60,6 +60,9 @@ type Store struct {
 	// lock: it must not apply ops to that space.
 	OnOps func(space string, ops []core.Op, items map[string]*core.Item)
 
+	holdMu sync.Mutex
+	holds  map[string]hold // who edits which item (hold.go)
+
 	pdfMu sync.RWMutex
 	pdf   map[string]string // extracted PDF text by blob hash, for search
 
@@ -389,8 +392,19 @@ func (s *Store) UpdateUser(id string, f func(*core.User) error) error {
 	return nil
 }
 
-// CreateSpace creates a shared space.
+// CreateSpace creates a shared space of the kind from before: one that
+// holds actions and projects too. Nothing offers it any more; it is what
+// the spaces made before 2026-12-03 are.
 func (s *Store) CreateSpace(id, name string, members []string) error {
+	return s.createSpace(id, name, members, false)
+}
+
+// CreateDocs creates a shared space that is a collection of documents.
+func (s *Store) CreateDocs(id, name string, members []string) error {
+	return s.createSpace(id, name, members, true)
+}
+
+func (s *Store) createSpace(id, name string, members []string, docs bool) error {
 	s.admin.Lock()
 	defer s.admin.Unlock()
 	if !core.ValidID(id) || core.Reserved(id) {
@@ -416,7 +430,7 @@ func (s *Store) CreateSpace(id, name string, members []string) error {
 		name = id
 	}
 	members = slices.Compact(slices.Sorted(slices.Values(members)))
-	rec := &core.Space{V: core.Version, ID: id, Name: name, Kind: core.SpaceShared, Members: members, Created: s.Now()}
+	rec := &core.Space{V: core.Version, ID: id, Name: name, Kind: core.SpaceShared, Docs: docs, Members: members, Created: s.Now()}
 	if err := s.db.Set(spaceKey(id), mustJSON(rec), pebble.Sync); err != nil {
 		return err
 	}

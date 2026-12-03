@@ -485,6 +485,15 @@ func TestClarifySpace(t *testing.T) {
 	if f := fieldOf(t, StartClarify(w.st.Items["c"]).Step(hinted), "space"); f.Value != "robin" {
 		t.Errorf("with a hint that is no choice the panel opens with %q", f.Value)
 	}
+	// A collection of documents is a place for a note and for nothing else.
+	docs := env
+	docs.Spaces = []Ref{{ID: "robin"}, {ID: "handbook", Title: "Handbook", Notes: true}}
+	if s := StartClarify(w.st.Items["c"]).Step(docs); strings.Contains(keys(s), "space") {
+		t.Errorf("an action is offered the collection of documents: %s", keys(s))
+	}
+	if cl, _, _, _ := StartClarify(w.st.Items["c"]).Next(docs, in(ChoiceChange, "kind", "reference"), w.newID); len(fieldOf(t, cl.Step(docs), "space").Options) != 2 {
+		t.Errorf("a note is not offered the collection of documents: %s", keys(cl.Step(docs)))
+	}
 	withFile := *w.st.Items["c"]
 	withFile.Attachments = []core.Attachment{{Name: "plan.pdf"}}
 	if f := fieldOf(t, StartClarify(&withFile).Step(env), "space"); f.Hint != "hint.space_attachments" {

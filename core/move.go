@@ -355,6 +355,9 @@ func Relocate(it *Item, target *State, moving func(id string) bool) *Item {
 		n.State = StNext // nothing it waited for comes along
 	}
 	sp := target.Space
+	if sp.Kind != SpaceShared {
+		n.InboxAll = false // a mark of the shared space it leaves
+	}
 	switch {
 	case sp.Kind == SpacePersonal && n.Kind == KindAction:
 		n.Owner, n.DelegatedBy = sp.Members[0], ""
@@ -421,6 +424,9 @@ func applyMove(ws *State, op Op, res *Result) (*Result, error) {
 	it := arrive(m.Item, op)
 	ws.Pending[it.ID] = it
 	if err := validate(ws, it); err != nil {
+		return nil, err
+	}
+	if err := documentsOnly(ws, nil, it); err != nil {
 		return nil, err
 	}
 	res.Ops, res.Items, res.Comments = []Op{op}, []*Item{it}, m.Comments

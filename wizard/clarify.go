@@ -253,6 +253,9 @@ func (c Clarify) Step(env Env) Step {
 	if len(env.Spaces) > 1 {
 		f := Field{Key: "space", Type: "chips", Label: "field.space", Live: true}
 		for i, sp := range env.Spaces {
+			if sp.Notes && kind != "reference" {
+				continue // a collection of documents takes notes only
+			}
 			o := Option{Value: sp.ID, Text: sp.Title}
 			if i == 0 {
 				o.Label = "clarify.opt.personal"
@@ -265,7 +268,9 @@ func (c Clarify) Step(env Env) Step {
 		if len(c.Attachments) > 0 {
 			f.Hint = "hint.space_attachments"
 		}
-		add(f)
+		if len(f.Options) > 1 {
+			add(f)
+		}
 	}
 	switch kind {
 	case "someday":

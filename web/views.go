@@ -320,8 +320,17 @@ type ItemView struct {
 	// For an area: it is where the user's new things go when they name no
 	// place in Clarify.
 	DefaultArea bool `json:"default_area,omitempty"`
-	// For a note: it is shown on the user's Inbox page.
+	// For a note: it is shown on the user's Inbox page; for a note of a
+	// shared space, on every member's.
 	OnInbox bool `json:"on_inbox,omitempty"`
+	// Shared: others can change this too (it is in a shared space). To edit
+	// its text, the editor takes a hold first (hold.go).
+	Shared bool `json:"shared,omitempty"`
+	// Docs: it is in a collection of documents, which has no projects,
+	// areas or actions: what comes out of it goes to the user's own space.
+	Docs bool `json:"docs,omitempty"`
+	// HeldBy is who edits it right now, when that is somebody else.
+	HeldBy *Holder `json:"held_by,omitempty"`
 	// Notices are the user's undismissed "From others" lines about this item:
 	// its page can dismiss them too.
 	Notices []core.Notification `json:"notices,omitempty"`
@@ -681,7 +690,14 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 	if it.Kind == core.KindNote {
 		id := ""
 		s.st.GetUserState(v.User(), "inbox_note", &id)
-		iv.OnInbox = id == it.ID
+		iv.OnInbox = id == it.ID || it.InboxAll
+	}
+	iv.Shared, iv.Docs = st.Space.Kind == core.SpaceShared, st.Space.Docs
+	if iv.Docs {
+		iv.Tasks = 0 // task lines become actions in the note's space, and there are none here
+	}
+	if by, since := s.st.HeldBy(it.ID); by != "" && by != v.User() {
+		iv.HeldBy = &Holder{by, s.nameOf(by), since}
 	}
 	if it.Kind == core.KindArea {
 		iv.DefaultArea = s.defaultAreas(v.User())[it.Space] == it.ID

@@ -87,6 +87,7 @@ type Ref struct {
 	Title string
 	Area  string
 	Rev   uint64
+	Notes bool // of a space: it holds notes only
 }
 
 // Env is what a machine knows about the space it works in. NewEnv builds it.
@@ -154,7 +155,7 @@ func NewEnv(st *core.State, user, today string) Env {
 	st.Each(func(it *core.Item) {
 		switch {
 		case it.Kind == core.KindProject && (it.State == core.StActive || it.State == core.StSomeday):
-			env.Projects = append(env.Projects, Ref{it.ID, it.Title, it.Area, it.Rev})
+			env.Projects = append(env.Projects, Ref{ID: it.ID, Title: it.Title, Area: it.Area, Rev: it.Rev})
 		case it.Kind == core.KindArea && it.State == core.StActive:
 			env.Areas = append(env.Areas, Ref{ID: it.ID, Title: core.AreaPath(st, it.ID)})
 		}

@@ -217,6 +217,8 @@ func (s *Server) initApp() {
 	m.HandleFunc("POST /api/v1/items/{id}/merge", s.user(s.mergeArea))
 	m.HandleFunc("POST /api/v1/items/{id}/default-area", s.user(s.setDefaultArea))
 	m.HandleFunc("POST /api/v1/items/{id}/on-inbox", s.user(s.setInboxNote))
+	m.HandleFunc("POST /api/v1/items/{id}/hold", s.user(s.hold))
+	m.HandleFunc("DELETE /api/v1/items/{id}/hold", s.user(s.release))
 	m.HandleFunc("GET /api/v1/items/{id}/fits", s.user(s.fits))
 	m.HandleFunc("POST /api/v1/items/{id}/take", s.user(s.take))
 	m.HandleFunc("GET /api/v1/items/{id}/carry", s.user(s.carryOut))
@@ -1076,8 +1078,9 @@ func (s *Server) inbox(w http.ResponseWriter, r *http.Request, a actor) error {
 	ready, unasked := s.inboxReady(v, a.user, caps)
 	out := map[string]any{"captures": briefs(st, caps, s.today(), nil), "notifications": notes, "proposed": ready, "unasked": unasked, "reading": s.reading(a.user)}
 	if n := s.inboxNote(v, a.user, s.lang(r, a.user)); n != nil {
-		out["note"], out["today"] = n, s.today()
+		out["note"] = n
 	}
+	out["shared_notes"], out["today"] = s.sharedInboxNotes(v, s.lang(r, a.user)), s.today()
 	return reply(w, out)
 }
 
@@ -2096,7 +2099,7 @@ func (s *Server) wizardEnv(v *store.View, ws *wizardSession) (wizard.Env, error)
 					names = append(names, m)
 				}
 			}
-			ref := wizard.Ref{ID: sp.ID, Title: sp.Name + " · " + strings.Join(names, ", ")}
+			ref := wizard.Ref{ID: sp.ID, Title: sp.Name + " · " + strings.Join(names, ", "), Notes: sp.Docs}
 			if sp.ID == ws.user {
 				env.Spaces = append([]wizard.Ref{{ID: sp.ID}}, env.Spaces...) // the personal space first
 			} else {

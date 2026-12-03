@@ -250,3 +250,24 @@ Built (2026-11-23), `mcp/` and `web/mcp.go`:
   page list this work, together with actions handed to a link that `gtdtool agent`
   collects from, ordered by what it asks of the user (`core.AgentState`,
   `core.SortAgentRuns`).
+
+## Built (2026-12-03): shared spaces are collections of documents
+
+- A shared space created from now on has `docs: true` on its record
+  (`store.CreateDocs`; the admin page and `POST /admin/spaces` make nothing else).
+  `core.Apply` lets only notes come into being there: by create, by a change of
+  kind, by an arriving move (`documentsOnly`). Members, isolation, threads,
+  attachments, moves and AI policy are those of any shared space. A shared space
+  without the mark is of the earlier kind and behaves as before until dissolved.
+- **No shared editing.** `POST /items/{id}/hold` takes a note of a shared space
+  for the user or renews their hold; `DELETE` gives it back
+  (`store/hold.go`). While somebody else holds it, `View.Apply` and `View.Move`
+  refuse every op on the item except comments (`store.ErrHeld`, HTTP 423). A hold
+  is the state of an open editor, not an op: kept in memory, renewed by the editor
+  every 20 seconds, given back when the page is closed (`pagehide`, a request
+  that outlives the page), and over after a minute without renewal or at a
+  restart.
+- **On every member's Inbox page:** `inbox_all` on a note of a shared space, a
+  patchable field. `POST /items/{id}/on-inbox` sets it there and the user's own
+  `inbox_note` elsewhere; `GET /inbox` returns `shared_notes` beside `note`.
+- Clarify offers such a space for "Reference" only (`wizard.Ref.Notes`).

@@ -16,7 +16,7 @@ class Note extends View {
   static properties = {
     itemId: {}, item: { state: true }, comments: { state: true }, editing: { state: true },
     preview: { state: true }, picks: { state: true }, showOriginal: { state: true }, more: { state: true },
-    showPreview: { state: true }, saveState: { state: true }, saved: { state: true }, moving: { state: true }, proposals: { state: true }, asking: { state: true }, grow: { state: true }, wording: { state: true }, taking: { state: true }, aiWait: { state: true }, areaSettings: { state: true }, noteFind: { state: true }, adding: { state: true }, joining: { state: true },
+    showPreview: { state: true }, saveState: { state: true }, saved: { state: true }, moving: { state: true }, proposals: { state: true }, asking: { state: true }, grow: { state: true }, wording: { state: true }, taking: { state: true }, aiWait: { state: true }, areaSettings: { state: true }, noteFind: { state: true }, adding: { state: true }, joining: { state: true }, cpicks: { state: true },
   };
 
   willUpdate(changed) {
@@ -25,7 +25,9 @@ class Note extends View {
       this.areaSettings = false;
       this.noteFind = null;
       this.adding = null;
+      this.endHold();
       this.editing = false;
+      this.cpicks = null;
       this.grow = null;
       this.wording = null;
       this.item = null;
@@ -161,7 +163,34 @@ class Note extends View {
   get area() { return this.querySelector('.editor'); }
   get wide() { return window.matchMedia('(min-width: 1000px)').matches; }
 
-  startEdit() {
+  // What others can change too is held while it is edited: the server says
+  // whether it is ours, and who has it if not. The hold is renewed while the
+  // editor is open.
+  async startEdit() {
+    if (this.item.shared) {
+      const id = this.item.id;
+      const h = await this.run(() => store.hold(id));
+      if (!h) return;
+      if (!h.mine) {
+        toast(t('note.held', { name: h.held_by.name }), true);
+        return this.reload();
+      }
+      this.endHold();
+      this._held = id;
+      // Closing the tab or the browser gives it back at once. A page that
+      // comes back from the browser's cache takes it again with the next
+      // renewal.
+      this._leaving = () => store.releaseLeaving(id);
+      window.addEventListener('pagehide', this._leaving);
+      this._holdTimer = setInterval(async () => {
+        try {
+          const again = await store.hold(id);
+          if (!again.mine) toast(t('note.held', { name: again.held_by.name }), true);
+        } catch { /* no connection right now: the next round asks again */ }
+      }, h.renew * 1000);
+      await this.reload(); // what the last editor left
+      if (!this.item || this.item.id !== id) return this.endHold();
+    }
     this.refs = new Map(this.item.refs.map((r) => [r.label, r.token]));
     this.editText = this.item.body_edit;
     this.editing = true;
@@ -170,8 +199,17 @@ class Note extends View {
     this.saveState = 'saved';
   }
 
+  endHold() {
+    if (!this._held) return;
+    clearInterval(this._holdTimer);
+    window.removeEventListener('pagehide', this._leaving);
+    store.release(this._held).catch(() => { /* it ends by itself */ });
+    this._held = null;
+  }
+
   disconnectedCallback() {
-    if (this.editing) this.saveNow(); // leaving the page: do not lose the text
+    if (this.editing) this.saveNow().finally(() => this.endHold()); // leaving the page: do not lose the text
+    else this.endHold();
     super.disconnectedCallback();
   }
 
@@ -257,6 +295,7 @@ class Note extends View {
   async done() {
     if (await this.saveNow()) {
       this.editing = false;
+      this.endHold();
       this.reload();
     }
   }
@@ -313,6 +352,42 @@ class Note extends View {
   pick(x) {
     this.insert(this.addRef(`[[${x.title}]]`, `[[${x.id}]]`), this.picks.from);
     this.picks = null;
+  }
+
+  // The Link button does what typing "[[" does.
+  linkHere() {
+    this.insert('[[');
+    this.onInput();
+  }
+
+  // The same in the thread: "[[" or the button opens the picker, the line
+  // shows the title, and what is sent names the item.
+  async onCommentInput(a) {
+    const before = a.value.slice(0, a.selectionStart);
+    const m = before.match(/\[\[([^[\]\n]{0,60})$/);
+    if (!m) {
+      this.cpicks = null;
+      return;
+    }
+    const at = a.selectionStart;
+    const found = await this.run(() => store.pick(m[1]));
+    if (found && a.selectionStart === at) this.cpicks = { from: before.length - m[0].length, list: found.filter((x) => x.id !== this.item.id) };
+  }
+
+  commentPick(a, x) {
+    this.crefs ||= new Map();
+    let lbl = `[[${x.title}]]`;
+    for (let n = 2; this.crefs.has(lbl) && this.crefs.get(lbl) !== `[[${x.id}]]`; n += 1) lbl = `[[${x.title} (${n})]]`;
+    this.crefs.set(lbl, `[[${x.id}]]`);
+    a.setRangeText(lbl + ' ', this.cpicks.from, a.selectionStart, 'end');
+    a.focus();
+    this.cpicks = null;
+  }
+
+  commentText(input) {
+    let text = input.value.trim();
+    for (const l of [...(this.crefs || new Map()).keys()].sort((x, y) => y.length - x.length)) text = text.replaceAll(l, this.crefs.get(l));
+    return text;
   }
 
   // Pasting an image attaches it. Pasting an item's URL inserts a link to it.
@@ -408,8 +483,9 @@ class Note extends View {
   // An action that comes out of a note: linked to it, in the same place.
   async actionFrom() {
     const it = this.item;
-    const res = await this.run(() => store.create(it.space, {
-      kind: 'action', state: 'next', title: it.title, derived_from: [it.id],
+    // Out of a shared document it is the user's own action, linked to it.
+    const res = await this.run(() => store.create(it.docs ? store.me.user.id : it.space, {
+      kind: 'action', state: 'next', title: it.title, ...(it.docs ? {} : { derived_from: [it.id] }),
       project: it.project || '', area: it.project ? '' : it.area || '', body: `[[${it.id}]]\n`,
     }));
     if (res) go('/i/' + res.ops[0].item);
@@ -707,8 +783,9 @@ class Note extends View {
     if (!input.value.trim()) return;
     if (/^@ai\b/i.test(input.value.trim()) && store.me.ai?.on) return this.askAI(input);
     await this.run(async () => {
-      await store.comment(this.item, input.value.trim());
+      await store.comment(this.item, this.commentText(input));
       input.value = '';
+      this.crefs = null;
     });
   }
 
@@ -755,7 +832,7 @@ class Note extends View {
     // and with how much energy it is done; who; when.
     const groups = [[], [], [], [], []];
     const [belongs, doing, who, when, extra] = groups;
-    if (it.kind === 'action' || it.kind === 'note') {
+    if ((it.kind === 'action' || it.kind === 'note') && !it.docs) {
       belongs.push(f('project', select(o.projects, it.project, (v) => this.set('project', v), t('option.no_project'))));
     }
     if ((it.kind === 'action' || it.kind === 'note') && it.project) {
@@ -775,12 +852,12 @@ class Note extends View {
       belongs.push(html`<div class="field"><label>${t('field.parent_area')}</label>
         ${select(o.areas.filter((x) => x.id !== it.id && !x.title.startsWith(o.areas.find((y) => y.id === it.id)?.title + ' › ')), it.parent, (v) => this.set('parent', v), t('option.none'))}</div>`);
     }
-    if (['action', 'project', 'note'].includes(it.kind)) {
+    if (['action', 'project', 'note'].includes(it.kind) && !it.docs) {
       // Every area it is in; the first is the one lists show it under.
       belongs.push(this.multi(t('field.area'), it.areas, o.areas, 'i/',
         (ids) => this.setAreas(ids), t('option.add_area')));
     }
-    const elsewhere = store.me.spaces.filter((sp) => sp.id !== it.space);
+    const elsewhere = store.me.spaces.filter((sp) => sp.id !== it.space && (!sp.docs || it.kind === 'note'));
     if (it.kind !== 'area' && elsewhere.length) {
       belongs.push(html`<div class="field"><label>${t('item.space')}</label>${select(elsewhere.map((sp) => ({ id: sp.id, title: sp.id === store.me.user.id ? t('clarify.opt.personal') : sp.name })), '',
         (v) => this.moveTo(v, false), it.space === store.me.user.id ? t('clarify.opt.personal') : it.space_name)}</div>`);
@@ -798,9 +875,9 @@ class Note extends View {
       belongs.push(html`<div class="field" title=${t('note.confidential_hint')}><label>${t('note.confidential')}</label>
         <div class="tick"><label class="check"><input type="checkbox" .checked=${!!it.confidential} @change=${(e) => this.setConfidential(e.target.checked)}>
           <span>${t('note.confidential_short')}</span></label></div></div>`);
-      belongs.push(html`<div class="field" title=${t('note.on_inbox_hint')}><label>${t('note.on_inbox')}</label>
+      belongs.push(html`<div class="field" title=${t(it.shared ? 'note.on_inbox_all_hint' : 'note.on_inbox_hint')}><label>${t('note.on_inbox')}</label>
         <div class="tick"><label class="check"><input type="checkbox" .checked=${!!it.on_inbox} @change=${(e) => this.setOnInbox(e.target.checked)}>
-          <span>${t('note.on_inbox_short')}</span></label></div></div>`);
+          <span>${t(it.shared ? 'note.on_inbox_all' : 'note.on_inbox_short')}</span></label></div></div>`);
     }
     if (it.kind === 'action') {
       doing.push(f('context', chips(o.contexts, it.context, (v) => this.set('context', v === it.context ? '' : v))));
@@ -885,8 +962,9 @@ class Note extends View {
           ${follows ? t('docs.follows', { source: tr.source, path: tr.path }) : t('docs.followed', { source: tr.source, path: tr.path, date: fmtDate(tr.gone) })}
           <small>${[tr.commit ? t('docs.commit', { commit: tr.commit.slice(0, 8) }) : '', tr.remote || '',
             follows && tr.synced ? t('docs.synced', { when: fmtAgo(tr.synced) }) : ''].filter(Boolean).join(' · ')}</small></p>` : nothing}
+        ${it.held_by ? html`<p class="notice held">✎ ${t('note.held_since', { name: it.held_by.name, time: fmtTime(it.held_by.since) })}</p>` : nothing}
         <div class="buttons">
-          ${follows ? nothing : html`<button @click=${() => this.startEdit()}>${t(it.body ? 'action.edit' : 'note.write')}</button>`}
+          ${follows ? nothing : html`<button ?disabled=${!!it.held_by} @click=${() => this.startEdit()}>${t(it.body ? 'action.edit' : 'note.write')}</button>`}
           ${it.body && this.aiAllowed() && !it.confidential ? html`<button ?disabled=${this.asking} @click=${() => this.suggest()}
             title=${t('tasklines.hint', { model: store.me.ai.name })}>${this.asking ? t('tasklines.asking') : '✦ ' + t('tasklines.suggest')}</button>` : nothing}
           ${it.tasks ? html`<a class="button primary" href=${'process/' + it.id}>${t('note.process', { n: it.tasks })}</a>` : nothing}
@@ -923,6 +1001,7 @@ class Note extends View {
           ${t(this.showPreview ? 'action.edit' : 'note.preview')}</button>`}
         <label class="button" title=${t('capture.camera')}>${icon.camera}<input type="file" accept="image/*" capture hidden @change=${(e) => this.attach(e)}></label>
         <label class="button" title=${t('capture.file')}>${icon.clip}<input type="file" multiple hidden @change=${(e) => this.attach(e)}></label>
+        <button type="button" title=${t('note.link_hint')} @click=${() => this.linkHere()}>[[ ${t('note.link')}</button>
         <span class="save-state s-${this.saveState}">${t('note.' + this.saveState)}</span>
       </div>`;
   }
@@ -1223,10 +1302,22 @@ class Note extends View {
         <section class="thread">
           <h2>${t('thread.title')}</h2>
           ${(this.comments || []).filter((c) => !c.in_decision).map((c) => this.comment(c))}
-          <form class="inline" @submit=${(e) => this.addComment(e)}>
-            <textarea rows="1" placeholder=${t('thread.add')}
-              @keydown=${(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.target.form.requestSubmit(); } }}></textarea>
+          <form class="inline linking" @submit=${(e) => this.addComment(e)}>
+            <textarea rows="1" placeholder=${t('thread.add')} @input=${(e) => this.onCommentInput(e.target)}
+              @keydown=${(e) => {
+                if (e.key === 'Escape' && this.cpicks) { e.stopPropagation(); this.cpicks = null; } else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.target.form.requestSubmit(); }
+              }}></textarea>
             <button>${t('action.add')}</button>
+            <button type="button" title=${t('note.link_hint')} @click=${(e) => {
+              const a = e.target.form.querySelector('textarea');
+              a.setRangeText('[[', a.selectionStart, a.selectionEnd, 'end');
+              a.focus();
+              this.onCommentInput(a);
+            }}>[[ ${t('note.link')}</button>
+            ${this.cpicks ? html`<div class="picker">
+              ${this.cpicks.list.length ? this.cpicks.list.map((x) => html`
+                <button type="button" @click=${(e) => this.commentPick(e.target.closest('form').querySelector('textarea'), x)}>${x.title} <small>${t('kind.' + x.kind)}</small></button>`)
+                : html`<span class="empty">${t('picker.empty')}</span>`}</div>` : nothing}
             ${store.me.ai?.on ? html`<button type="button" ?disabled=${!!this.aiWait} title=${t('thread.ask_ai_hint', { model: store.me.ai.name })}
               @click=${(e) => this.askAI(e.target.form.querySelector('textarea'))}>✦ ${t('thread.ask_ai')}</button>` : nothing}
           </form>

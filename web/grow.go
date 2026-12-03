@@ -3,6 +3,7 @@ package web
 import (
 	"fmt"
 	"net/http"
+	"sort"
 	"strings"
 
 	"github.com/fiber/gtd/core"
@@ -138,12 +139,23 @@ func (s *Server) setInboxNote(w http.ResponseWriter, r *http.Request, a actor) e
 	if err := body(r, &in); err != nil {
 		return err
 	}
-	_, it, _, err := s.growing(r, a)
+	st, it, apply, err := s.growing(r, a)
 	if err != nil {
 		return err
 	}
 	if it.Kind != core.KindNote || it.State == core.StTrashed {
 		return fmt.Errorf("%w: item %s (%s, %s) is not a note", core.ErrInvalid, it.ID, it.Kind, it.State)
+	}
+	if st.Space.Kind == core.SpaceShared {
+		// A note of a shared space is on every member's Inbox page or on
+		// nobody's: that is a field of the note, set by any of them.
+		if it.InboxAll != in.On {
+			if err := apply(core.Op{Via: "web", Type: core.OpPatch, Item: it.ID, BaseRev: it.Rev,
+				Changes: []core.FieldChange{{Field: "inbox_all", Old: mustJSON(it.InboxAll), New: mustJSON(in.On)}}}); err != nil {
+				return err
+			}
+		}
+		return reply(w, map[string]bool{"on_inbox": in.On})
 	}
 	s.linkMu.Lock()
 	defer s.linkMu.Unlock()
@@ -176,6 +188,30 @@ func (s *Server) inboxNote(v *store.View, user, lang string) map[string]string {
 		return nil
 	}
 	return map[string]string{"id": it.ID, "title": it.Title, "body_html": renderMarkdown(it.Body, s.tokensFor(v, it, lang))}
+}
+
+// sharedInboxNotes are the notes of the user's shared spaces that are marked
+// for every member's Inbox page, oldest first.
+func (s *Server) sharedInboxNotes(v *store.View, lang string) []map[string]string {
+	out := []map[string]string{}
+	for _, sp := range v.Spaces() {
+		if sp.Kind != core.SpaceShared {
+			continue
+		}
+		st, err := v.State(sp.ID)
+		if err != nil {
+			continue
+		}
+		notes, _ := v.Items(sp.ID, func(it *core.Item) bool {
+			return it.InboxAll && it.Kind == core.KindNote && it.State != core.StTrashed && it.State != core.StArchived && !core.Locked(st, it)
+		})
+		sort.SliceStable(notes, func(i, j int) bool { return notes[i].ID < notes[j].ID })
+		for _, it := range notes {
+			out = append(out, map[string]string{"id": it.ID, "title": it.Title, "space_name": sp.Name,
+				"body_html": renderMarkdown(it.Body, s.tokensFor(v, it, lang))})
+		}
+	}
+	return out
 }
 
 // defaultAreas reads which area of each space the user named as theirs for

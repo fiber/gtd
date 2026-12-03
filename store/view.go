@@ -344,6 +344,9 @@ func (v *View) Apply(spaceID string, ops ...core.Op) ([]core.Op, error) {
 			return nil, fmt.Errorf("%w: a move is not an op to submit: it changes two spaces (use the move endpoint)", core.ErrInvalid)
 		}
 	}
+	if err := v.s.heldByOther(v.user, ops); err != nil {
+		return nil, err
+	}
 	return v.s.apply(sp, spaceID, v.user, ops)
 }
 
@@ -556,6 +559,9 @@ func (v *View) Move(from, to, item string, then ...core.Op) ([]core.Op, error) {
 	}
 	if from == to {
 		return nil, fmt.Errorf("%w: item %s is already in space %q", core.ErrInvalid, item, to)
+	}
+	if err := v.s.heldByOther(v.user, []core.Op{{Type: core.OpMove, Item: item}}); err != nil {
+		return nil, err
 	}
 	// Two spaces are locked in the order of their IDs.
 	first, second := src, dst
