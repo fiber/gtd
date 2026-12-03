@@ -167,6 +167,13 @@ class Wizard extends View {
       case 'chips':
         // What is suggested is marked in the row itself (a spark on the chip).
         input = chips(f.options, v, (x) => this.set(f.key, x === v ? '' : x), (f.suggest || []).map((o) => o.value));
+        if (f.key === 'context' && f.options.some((o) => o.value.startsWith('agenda:'))) {
+          // Places first; the agendas, which grow with the people, on a line of their own.
+          const pick = (x) => this.set(f.key, x === v ? '' : x);
+          const marked = (f.suggest || []).map((o) => o.value);
+          input = html`<div class="chip-rows">${chips(f.options.filter((o) => !o.value.startsWith('agenda:')), v, pick, marked)}
+            ${chips(f.options.filter((o) => o.value.startsWith('agenda:')), v, pick, marked)}</div>`;
+        }
         break;
       case 'checks': { // a list to tick; the value is the ticked ones, comma-separated
         const on = v ? v.split(',') : [];
