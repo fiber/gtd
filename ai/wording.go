@@ -29,7 +29,9 @@ func CheckWording(ctx context.Context, p Provider, project bool, title, inProjec
 	if inProject != "" {
 		msg += "It belongs to the project: " + squash(inProject) + "\n"
 	}
-	msg += "Title: " + squash(title)
+	// Said once more at the end: a small model otherwise answers in the
+	// language of the project, or of whatever it read last.
+	msg += "Title: " + squash(title) + "\nAnswer in the language this title is written in."
 	answer, err := p.Ask(ctx, wordingPrompt, msg)
 	if err != nil {
 		return Wording{}, err
