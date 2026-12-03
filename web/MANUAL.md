@@ -35,6 +35,7 @@ and buttons are the English ones; German is in Settings.
 | have an agent answer the code review of its change | `gtdtool wait -gerrit …`; the agent names the change in the thread. See *Code review with an agent*. |
 | wait for a code change to merge | Set **Waiting for** to `gerrit:1234`. See *Signals and flags*. |
 | see what I finished lately | **Review › What got done**. See *Done*. |
+| ask my agent something and get told when it answers | Write the question in the action's thread, press the agent's button, tick **Tell me when an answer comes**. See *The action page*. |
 | let an AI agent work for me | A token for it, limited to an area. See *Agents*. |
 | open the file an agent names in a thread | Its path is a link once the file is synced. See *Documents that live elsewhere*. |
 | have an agent's Markdown files as notes | `gtdtool docs sync`. See *Documents that live elsewhere*. |
@@ -257,7 +258,13 @@ Open any action to see and change everything about it.
   open your notes; a note marked No sharing or confidential stays behind, and their
   copy says that one did. Projects have the same button.
 - **Details** on the right holds every field. Changes are stored as you make them.
-- **Thread**: lines you add over time. With an AI model, **✦ Ask AI** beside Add (or
+- **Thread**: lines you add over time. A line somebody else or an agent writes
+  shows by itself within a few seconds while the page is open. **Tell me when an
+  answer comes** below the box is for when you do not want to wait there: at the
+  next line from somebody else your browser shows a notification (it asks once
+  whether it may) and gtd shows a line with **Open**, on whatever page of gtd
+  you are by then. It tells you once and is then off again. It works while gtd is
+  open in that browser tab; with the tab closed nothing is sent anywhere. With an AI model, **✦ Ask AI** beside Add (or
   a line that begins with `@ai`) puts your question to the model. It is given this
   item, its project's text, the thread and up to five related notes, each only if
   its restriction allows that model; an item that may not go to the model is

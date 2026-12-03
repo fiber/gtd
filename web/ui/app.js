@@ -19,6 +19,7 @@ import './more.js';
 import './people.js';
 import './ask.js';
 import './notestruct.js';
+import './watch.js';
 import './agents.js';
 import './calendar.js';
 import './offlineui.js';

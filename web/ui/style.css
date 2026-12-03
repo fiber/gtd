@@ -1124,3 +1124,4 @@ form.inline.linking { position: relative; }
 .menu-list { position: absolute; z-index: 20; right: 0; top: calc(100% + 4px); min-width: 230px; background: var(--surface); border: 2px solid var(--text); border-radius: var(--r-m); box-shadow: var(--shadow); padding: 4px; display: flex; flex-direction: column; }
 .menu-list button { border: 0; border-radius: var(--r-s); justify-content: flex-start; text-align: left; white-space: nowrap; font-weight: 600; }
 .menu-list button:hover, .menu-list button:focus-visible { background: var(--accent-soft); }
+label.check.watch { margin-top: 6px; font-size: .82rem; color: var(--faint); }

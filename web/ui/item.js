@@ -3,7 +3,8 @@
 // thread. Every change is sent as an op. The body is shown as the HTML the
 // server rendered; the editor shows tokens as readable labels ([[Title]],
 // ![[name.png]]) and maps them back to tokens on save.
-import { store } from './store.js';
+import { store, net } from './store.js';
+import { watch, unwatch, watching } from './watch.js';
 import { t, fmtTime, fmtDate, fmtAgo } from './i18n.js';
 import { View, html, nothing, stateChip, chips, dateField, select, go, back, toast, icon, rests, veiled, shown, row, who } from './widgets.js';
 import { whenOf } from './appoint.js';
@@ -200,6 +201,32 @@ class Note extends View {
     this.saveState = 'saved';
   }
 
+  // The thread is looked at again every few seconds while the page is in
+  // front, so that an answer shows without a reload; with it the page, since
+  // an answer can change what the item says (back with you, done there).
+  connectedCallback() {
+    super.connectedCallback();
+    this._live = setInterval(() => this.liveThread(), 10000);
+    this._onWatch = () => this.requestUpdate();
+    window.addEventListener('gtd-watch', this._onWatch);
+  }
+
+  async liveThread() {
+    const id = this.itemId;
+    if (!this.item || this.item.id !== id || document.hidden || net.offline) return;
+    let list;
+    try { list = await store.comments(id); } catch { return; }
+    const sig = (l) => (l || []).map((c) => c.id + (c.deleted ? 'x' : '')).join();
+    if (id !== this.itemId || sig(list) === sig(this.comments)) return;
+    if (this.editing) this.comments = list;
+    else this.reload();
+  }
+
+  async setWatch(on) {
+    if (!on) return unwatch(this.item.id);
+    if (!(await watch(this.item, this.comments))) toast(t('watch.in_page'));
+  }
+
   endHold() {
     if (!this._held) return;
     clearInterval(this._holdTimer);
@@ -211,6 +238,8 @@ class Note extends View {
   disconnectedCallback() {
     if (this.editing) this.saveNow().finally(() => this.endHold()); // leaving the page: do not lose the text
     else this.endHold();
+    clearInterval(this._live);
+    window.removeEventListener('gtd-watch', this._onWatch);
     super.disconnectedCallback();
   }
 
@@ -1351,6 +1380,8 @@ class Note extends View {
               @click=${(e) => this.askAI(e.target.form.querySelector('textarea'))}>✦ ${t('thread.ask_ai')}</button>` : nothing}
           </form>
           ${this.aiWait ? html`<p class="ai-wait"><small>✦ ${t('thread.ai_wait', { model: this.aiWait })}</small></p>` : nothing}
+          <label class="check watch" title=${t('watch.hint')}><input type="checkbox" .checked=${watching(it.id)} @change=${(e) => this.setWatch(e.target.checked)}>
+            <span>${t('watch.me')}</span></label>
         </section>
         </div>
         <aside class="item-side">
