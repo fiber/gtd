@@ -149,6 +149,7 @@
  "ask.same": "{n} ausgelassen: derselbe Text wie eine schon verwendete Notiz.",
  "ask.skipped": "{n} der nächstliegenden Notizen wurden ausgelassen: Ihre Einschränkung erlaubt dieses Modell nicht. Meist ist das die Vorgabe „Nur ein Modell auf unseren eigenen Rechnern“ bei einem Cloud-Modell: siehe Einstellungen › KI und was hinaus darf.",
  "ask.sources": "Quellen",
+ "back.decisions": "{n} Entscheidungen warten auf dein Wort",
  "back.done": "Dort erledigt",
  "back.failed": "Dort verworfen",
  "back.needs_you": "Zurück mit einer Frage",

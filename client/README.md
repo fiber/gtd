@@ -142,7 +142,8 @@ st, err = c.Report(ctx, task, client.Done, "Brief is ready: 14 trades, 2 rule br
 Statuses: `Working` (progress; sparingly, it is not a log), `NeedsYou` (you
 cannot go on; the message is the question), `Done` (with a short summary),
 `Failed` (with the reason). The first line of the message is what the user sees
-in their list.
+in their list and at the top of the task's page: with `NeedsYou`, make it the
+one thing they are to do or answer, and put where the work stands below it.
 
 The answer is a `Standing`:
 

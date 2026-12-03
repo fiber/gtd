@@ -200,6 +200,8 @@ p.agent-said { margin: -2px 0 6px 34px; color: var(--muted); font-size: .82rem; 
 .notice.came-back { border-left-color: var(--ok); color: var(--text, inherit); }
 .notice.came-back.back-failed { border-left-color: var(--bad); }
 .notice.came-back.back-needs_you { border-left-color: var(--warn); }
+.notice .back-line { display: block; margin: .25rem 0; font-size: 1.05em; font-weight: 600; }
+.notice.came-back .back-note { display: block; color: var(--muted); }
 .chip.s-next { background: var(--accent); color: var(--on-accent); }
 /* Notes: unsorted asks for a decision, filed is in its place, archived is put away. */
 .chip.s-unsorted { --c: var(--warn); }

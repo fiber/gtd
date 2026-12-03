@@ -125,7 +125,7 @@ You act with the user's token. You can read, capture into their inbox, comment o
 - Notes are records of their day. "list_notes", "search" and "get_item" say when a note was written: say how old your source is, and do not present an old plan as open.
 - Something the user should do, decide or remember later: "capture" it, one thing per capture, in the user's language.
 - A decision you need from the user while working on a task: "ask", one call per decision, under a short key. They can ask you back under it and give a verdict; the answer to "ask" and "report" says where each decision stands.
-- If you are an agent working on a task for the user, tell them where it stands with "report": when you start, when you need an answer from them (status needs_you, with the question), and when you are done or failed. "done" means the whole task is finished and nothing is left for anyone: for a change that goes through review, that is after it is merged. While the next step is the user's (to push, to review, to decide) that is needs_you; while it is a reviewer's, working, with where it stands. Use the same agent name and session for the whole task. The answer to a report lists what the user wrote back.
+- If you are an agent working on a task for the user, tell them where it stands with "report": when you start, when you need something from them (status needs_you, with \"need\": one line that says what they are to do or answer), and when you are done or failed. "done" means the whole task is finished and nothing is left for anyone: for a change that goes through review, that is after it is merged. While the next step is the user's (to push, to review, to decide) that is needs_you; while it is a reviewer's, working, with where it stands. A needs_you report is a request, not a summary: \"need\" names the one thing that gets you going again (\"Push 2fd93a9 and b9d9289 to Gerrit\", \"Say whether the old API may go\"), and the message says what stands behind it. If you need several things, name the first and put each decision through \"ask\". Use the same agent name and session for the whole task. The answer to a report lists what the user wrote back.
 - Read before you ask: "list_next_actions", "list_projects", "search" and "get_item" show what the user already has.
 - An entry titled "Confidential [REDACTED]" is something the user has but does not share with you. Its state and dates are real, so you can count it and plan around it. You may mention that it exists, with its date, and nothing else; you cannot comment on it, and a search never finds it. Do not ask the user to reveal it unless they bring it up.`
 
@@ -362,22 +362,33 @@ func (s *Server) mcpToolsFor(user string, local bool, area, name string) []mcp.T
 		{
 			Name: "report",
 			Description: "For an agent working on a task for the user: say where the work stands. The first report of a session puts the task into the user's inbox; later reports with the same agent and session are added to it, wherever the user has filed it since. " +
-				"Status: working (progress, sparingly), needs_you (you cannot go on: put the question in message), done (with a short summary of the result), failed (with the reason). " +
+				"Status: working (progress, sparingly), needs_you (you cannot go on: say in need what the user is to do or answer), done (with a short summary of the result), failed (with the reason). " +
 				"The answer lists what the user wrote back since your last report, and whether they have closed the task.",
 			Schema: schema(`"agent":{"type":"string","description":"Your name, the same for every report of this task, such as \"claude-code\"."},`+
 				`"session":{"type":"string","description":"A stable id of this piece of work, the same for every report: a session id, a branch, a working directory."},`+
 				`"status":{"type":"string","enum":["working","needs_you","done","failed"]},`+
 				`"message":{"type":"string","description":"One short paragraph: the progress, the question, the summary or the reason. The first line is what the user sees in their list."},`+
+				`"need":{"type":"string","description":"With needs_you: one line, addressed to the user, that says what they are to do or answer so that you can go on, such as \"Push the two commits to Gerrit\" or \"Decide whether the old API may go\". Not where the work stands: that is the message. The user reads this line first, on the task and in their lists."},`+
 				`"title":{"type":"string","description":"What the task is, in a few words. Used for the first report of a session."}`, "agent", "session", "status", "message"),
 			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
 				var in struct {
-					Agent, Session, Status, Message, Title string
+					Agent, Session, Status, Message, Title, Need string
 				}
 				if err := mcp.Args(raw, &in); err != nil {
 					return nil, err
 				}
 				if g.scoped() {
 					in.Agent = g.name // a bound token speaks under its own name only
+				}
+				// What the agent needs is the first line of its report: that is
+				// the line the task's page and the lists show.
+				if need := strings.Join(strings.Fields(in.Need), " "); in.Status == core.AgentNeedsYou && need != "" {
+					if len([]rune(need)) > 200 {
+						return nil, fmt.Errorf("%w: need is one line of up to 200 characters", mcp.ErrArgs)
+					}
+					if first, _, _ := strings.Cut(strings.TrimSpace(in.Message), "\n"); strings.TrimSpace(first) != need {
+						in.Message = need + "\n\n" + in.Message
+					}
 				}
 				return s.agentReport(user, in.Agent, in.Session, in.Status, in.Message, in.Title, "")
 			},

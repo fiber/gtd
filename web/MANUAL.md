@@ -861,7 +861,10 @@ Claude Desktop and other MCP clients take the same three things.
 **What an agent does there**
 
 - `report`: where its work stands (working, needs you, done, failed). The task
-  appears under **Engage › Agents**, ordered by what it needs from you.
+  appears under **Engage › Agents**, ordered by what it needs from you. With
+  "needs you" the agent names in one line what you are to do or answer. The
+  task's page shows that line at the top, with who said it and how many
+  decisions wait for your word; **Dismiss** there clears the notice.
 - `ask`: one decision it needs, under a short key, with options and what it would
   choose. On the task's page these are under **Decisions**. **Ask back** keeps one
   open and the agent answers there; **Decide** makes what you wrote the verdict.

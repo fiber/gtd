@@ -778,6 +778,17 @@ class Note extends View {
   // The decisions an agent's work needs (the server says which comments
   // belong to which, and where each stands): the question, what was asked
   // back and answered, and a field to ask back or to decide.
+  // The first line of a comment of this thread: what a notice is about.
+  said(id) {
+    const c = (this.comments || []).find((x) => x.id === id);
+    return c && !c.deleted ? (c.body || '').trim().split('\n')[0].slice(0, 240) : '';
+  }
+
+  // How many decisions wait for the user's word.
+  verdicts() {
+    return (this.comments || []).filter((c) => c.decision && c.decision.open && c.decision.waits).length;
+  }
+
   decisions() {
     const all = this.comments || [];
     const heads = all.filter((c) => c.decision);
@@ -1235,12 +1246,16 @@ class Note extends View {
           <span>${t('join.shared', { name: it.shared_with.map((n) => who(n)).join(', ') })}</span>
           <button @click=${async () => { if (await this.run(() => store.unjoin(it.id))) { toast(t('join.stopped')); this.reload(); } }}>${t('join.stop')}</button></p>` : nothing}
         ${it.from_link && !it.hand_back ? html`<p class="notice">${t(it.taken_back ? 'item.taken_from_you' : 'item.delegated_to_you', { name: who(it.from_link) })}</p>` : nothing}
-        ${(it.notices || []).slice(-1).map((n) => html`<p class="notice from-others">
+        ${(it.notices || []).slice(-1).filter((n) => !(it.back && n.type.startsWith('agent_'))).map((n) => html`<p class="notice from-others">
           <span><b>${t('notification.' + n.type)}</b>${n.from ? ' · ' + who(n.from) : ''} · ${fmtTime(n.ts)}${
-            it.notices.length > 1 ? ' · ' + t('inbox.notices', { n: it.notices.length }) : ''}</span>
+            it.notices.length > 1 ? ' · ' + t('inbox.notices', { n: it.notices.length }) : ''}${
+            n.type.startsWith('agent_') && this.said(n.comment) ? html`<span class="back-line">${this.said(n.comment)}</span>` : nothing}</span>
           <button @click=${async () => { await this.run(async () => { for (const x of it.notices) await store.dismiss(x.seq); }); back('/inbox'); }}>${t('action.dismiss')}</button></p>`)}
         ${it.back ? html`<p class="notice came-back back-${it.back}">
-          <span><b>${t('back.' + it.back)}</b> · ${fmtTime(it.back_at)} · ${t('back_note.' + it.back)}</span></p>` : nothing}
+          <span><b>${t('back.' + it.back)}</b>${it.back_from ? ' · ' + who(it.back_from) : ''} · ${fmtTime(it.back_line_at || it.back_at)}
+            ${it.back_line ? html`<span class="back-line">${it.back_line}</span>` : nothing}
+            <span class="back-note">${t('back_note.' + it.back)}${this.verdicts() ? html` <a href="#" @click=${(e) => { e.preventDefault(); this.renderRoot.querySelector('.decisions')?.scrollIntoView({ behavior: 'smooth' }); }}>${t('back.decisions', { n: this.verdicts() })}</a>` : nothing}</span></span>
+          ${(it.notices || []).some((n) => n.type.startsWith('agent_')) ? html`<button @click=${async () => { await this.run(async () => { for (const x of it.notices) await store.dismiss(x.seq); }); this.reload(); }}>${t('action.dismiss')}</button>` : nothing}</p>` : nothing}
         ${it.handed_to && ['done', 'dropped', 'trashed'].includes(it.state) ? html`<p class="notice">${t('item.delegated_closed', { name: who(it.handed_to) })}</p>` : nothing}
         ${it.handed_to && !this.taking && !['done', 'dropped', 'trashed'].includes(it.state) ? html`<p class="notice from-others">
           <span>${t('item.delegated_by_you', { name: who(it.handed_to) })} ${t('item.handover_thread')}</span>

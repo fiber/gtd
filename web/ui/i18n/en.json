@@ -149,6 +149,7 @@
  "ask.same": "{n} left out: the same text as a note already used.",
  "ask.skipped": "{n} of the closest notes were left out: their restriction does not allow this model. Most often that is the default “Only a model on our own machines” with a cloud model: see Settings › AI and what may leave.",
  "ask.sources": "Sources",
+ "back.decisions": "{n} decisions wait for your word",
  "back.done": "Done on their side",
  "back.failed": "Dropped on their side",
  "back.needs_you": "Back with a question",

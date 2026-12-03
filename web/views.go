@@ -377,6 +377,11 @@ type ItemView struct {
 	// back (core.CameBack), since when.
 	Back   string    `json:"back,omitempty"`
 	BackAt time.Time `json:"back_at,omitzero"`
+	// … who said so last, when, and the first line of it: for an agent
+	// that needs the user, what it needs.
+	BackFrom   string    `json:"back_from,omitempty"`
+	BackLine   string    `json:"back_line,omitempty"`
+	BackLineAt time.Time `json:"back_line_at,omitzero"`
 	// CanNudge: the user waits for someone on this; a follow-up can be drafted.
 	CanNudge bool `json:"can_nudge,omitempty"`
 	// ContactCard: what the viewer's own contacts know about whom this
@@ -592,6 +597,12 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 			return nil, err
 		}
 		iv.Back, iv.BackAt = core.CameBack(thread)
+		for i := len(thread) - 1; i >= 0 && iv.Back != ""; i-- {
+			if c := thread[i]; !c.Deleted && c.From != "" && c.Topic == "" {
+				iv.BackFrom, iv.BackLine, iv.BackLineAt = c.From, oneLineOf(c.Body, 240), c.TS
+				break
+			}
+		}
 	}
 	iv.ContactCard = s.itemContact(v.User(), it)
 	for _, l := range s.userLinks(v.User()) {

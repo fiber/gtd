@@ -263,3 +263,51 @@ func anyAI(t *testing.T, s *site, space string) {
 		t.Fatal(err)
 	}
 }
+
+// TestAgentNeed: an agent that needs the user says in one line what for.
+// That line leads its report, so the lists show it, and the page of the
+// action that waits for the agent names it with who said it.
+func TestAgentNeed(t *testing.T) {
+	s := newSite(t)
+	anyAI(t, s, "robin")
+	robin := s.login("robin")
+	m := s.mcp("robin", store.ScopeMCP)
+	report := func(args map[string]any) map[string]any {
+		args["agent"], args["session"], args["title"] = "builder", "run-9", "Ship the exporter"
+		return m.ok("report", args)
+	}
+	id := report(map[string]any{"status": "working", "message": "Started."})["item_id"].(string)
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{
+		{"type": "transition", "item": id, "base_rev": 1, "changes": []map[string]any{{"field": "kind", "new": "action"}, {"field": "state", "new": "next"}}}}}, nil)
+	var nv ItemView
+	robin.ok("GET", "/api/v1/items/"+id, nil, &nv)
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{
+		{"type": "patch", "item": id, "base_rev": nv.Rev, "changes": []map[string]any{{"field": "waiting_on", "new": "builder"}}}}}, nil)
+	report(map[string]any{"status": "needs_you", "need": "  Push the two commits\n to Gerrit ", "message": "All seven changes are merged. Not done yet:\n- the fixes"})
+	var iv ItemView
+	robin.ok("GET", "/api/v1/items/"+id, nil, &iv)
+	if iv.State != core.StWaiting {
+		t.Fatalf("the action does not wait: %s", iv.State)
+	}
+	if iv.Back != core.AgentNeedsYou || iv.BackFrom != "builder" || iv.BackLine != "Push the two commits to Gerrit" || iv.BackLineAt.IsZero() {
+		t.Errorf("what it needs: %q from %q, %q", iv.Back, iv.BackFrom, iv.BackLine)
+	}
+	var out struct {
+		Runs []struct{ Line, Status string }
+	}
+	robin.ok("GET", "/api/v1/agents", nil, &out)
+	if len(out.Runs) != 1 || out.Runs[0].Line != "Push the two commits to Gerrit" {
+		t.Errorf("the list: %+v", out.Runs)
+	}
+	// Said twice, it stands there once; with another status it is not a need.
+	report(map[string]any{"status": "needs_you", "need": "Decide on the layout", "message": "Decide on the layout\nTwo ways."})
+	report(map[string]any{"status": "working", "need": "Nothing", "message": "On it again."})
+	var th []struct{ Body string }
+	robin.ok("GET", "/api/v1/items/"+id+"/comments", nil, &th)
+	if n := len(th); n < 2 || th[n-2].Body != "Decide on the layout\nTwo ways." || th[n-1].Body != "On it again." {
+		t.Errorf("the thread: %+v", th)
+	}
+	if _, _, _, code := m.call("report", map[string]any{"agent": "builder", "session": "run-9", "status": "needs_you", "need": strings.Repeat("x", 201), "message": "m"}); code != -32602 {
+		t.Errorf("a need of 201 characters: %v", code)
+	}
+}
