@@ -378,8 +378,8 @@ yours, notes and all, and waits under that name. There is no need for a second
 action "ask Kim to…".
 
 **Someone who runs their own gtd.** A link to their server (Settings › Linked
-servers) offers **Hand over to** with their name, in Clarify and on an action's
-page. It works like the first case, across servers.
+servers) offers **Hand over to** with their name, in Clarify and behind **⋯** on
+an action's page. It works like the first case, across servers.
 
 **An AI agent.** A program that works for you, such as a coding assistant, connects
 with a token you make for it (Settings › Tokens, the type for an assistant). To give
@@ -531,7 +531,7 @@ about.
   it" if it is merely an earlier step.
 - **+ After this**: the follow-up. It waits until this one is done, then it is a
   next action. Add it just before you press Done, or afterwards.
-- **Make it a project**: the action has turned out to be more than one step. A new
+- **Make it a project** (behind **⋯** at the top right): the action has turned out to be more than one step. A new
   project gets its title, and the action moves in together with the steps tied to
   it. Then reword the title as the finished result. Inside a project this makes a
   sub-project.

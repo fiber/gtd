@@ -589,6 +589,7 @@
  "item.handover_thread": "What either of you writes in the thread reaches the other.",
  "item.in_trash": "This is in the trash. It is hidden from your lists.",
  "item.links_to": "Attached notes and links",
+ "item.more": "More: what is rarely needed",
  "item.open_project": "Open the project {title}",
  "item.original": "Original capture",
  "item.prepare_for": "Prepare: {title}",

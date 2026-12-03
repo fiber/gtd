@@ -16,7 +16,7 @@ class Note extends View {
   static properties = {
     itemId: {}, item: { state: true }, comments: { state: true }, editing: { state: true },
     preview: { state: true }, picks: { state: true }, showOriginal: { state: true }, more: { state: true },
-    showPreview: { state: true }, saveState: { state: true }, saved: { state: true }, moving: { state: true }, proposals: { state: true }, asking: { state: true }, grow: { state: true }, wording: { state: true }, taking: { state: true }, aiWait: { state: true }, areaSettings: { state: true }, noteFind: { state: true }, adding: { state: true }, joining: { state: true }, cpicks: { state: true },
+    showPreview: { state: true }, saveState: { state: true }, saved: { state: true }, moving: { state: true }, proposals: { state: true }, asking: { state: true }, grow: { state: true }, wording: { state: true }, taking: { state: true }, aiWait: { state: true }, areaSettings: { state: true }, noteFind: { state: true }, adding: { state: true }, joining: { state: true }, cpicks: { state: true }, moreMenu: { state: true },
   };
 
   willUpdate(changed) {
@@ -28,6 +28,7 @@ class Note extends View {
       this.endHold();
       this.editing = false;
       this.cpicks = null;
+      this.moreMenu = false;
       this.grow = null;
       this.wording = null;
       this.item = null;
@@ -628,6 +629,35 @@ class Note extends View {
     await this.reload();
   }
 
+  // What is pressed rarely is behind the ⋯ at the top right, so that the
+  // rows of buttons stay short: setting an open item aside (Someday) or
+  // throwing an action or project away, a note out of an action, making a
+  // project of it, and handing it to a linked server.
+  tucked(it, state) {
+    return !['trashed', 'done', 'dropped'].includes(it.state) && (state === 'someday' || (state === 'trashed' && ['action', 'project'].includes(it.kind)));
+  }
+
+  rarely(it) {
+    const out = it.transitions.filter((s) => this.tucked(it, s)).map((s) => ({ label: this.moveLabel(s), run: () => this.move(s) }));
+    if (it.kind !== 'capture' && it.kind !== 'note' && it.state !== 'trashed') out.push({ label: t('note.fork'), run: () => this.fork() });
+    if (it.kind === 'action' && !['done', 'dropped', 'trashed'].includes(it.state)) out.push({ label: t('grow.project'), title: t('grow.project_hint'), run: () => this.makeProject() });
+    for (const name of it.hand_to || []) out.push({ label: t('item.hand_over', { name }), run: () => this.handOver(name) });
+    return out;
+  }
+
+  moreButton(it) {
+    const list = this.rarely(it);
+    if (!list.length) return nothing;
+    const close = () => { this.moreMenu = false; };
+    return html`<div class="more-menu" @keydown=${(e) => { if (e.key === 'Escape' && this.moreMenu) { e.stopPropagation(); close(); this.querySelector('.more-menu .dots')?.focus(); } }}>
+      <button class="dots" aria-label=${t('item.more')} title=${t('item.more')} aria-haspopup="menu" aria-expanded=${this.moreMenu ? 'true' : 'false'}
+        @click=${() => { this.moreMenu = !this.moreMenu; }}>⋯</button>
+      ${this.moreMenu ? html`<div class="menu-scrim" @click=${close}></div>
+        <div class="menu-list" role="menu">${list.map((x) => html`
+          <button role="menuitem" title=${x.title || ''} @click=${() => { close(); x.run(); }}>${x.label}</button>`)}</div>` : nothing}
+    </div>`;
+  }
+
   // The buttons for it, under the text, and the one-line form of the one chosen.
   growing(it) {
     if (it.kind !== 'action' || it.state === 'trashed') return nothing;
@@ -642,8 +672,7 @@ class Note extends View {
       <div class="buttons grow">
         ${open ? html`<button class=${this.grow === 'before' ? 'on' : ''} title=${t('grow.before_hint')} @click=${pick('before')}>${t('grow.before')}</button>` : nothing}
         <button class=${this.grow === 'after' ? 'on' : ''} title=${t('grow.after_hint')} @click=${pick('after')}>${t('grow.after')}</button>
-        ${open ? html`<button title=${t('grow.project_hint')} @click=${() => this.makeProject()}>${t('grow.project')}</button>
-          ${this.item.handed_to ? nothing : html`<button class=${this.grow === 'delegate' ? 'on' : ''} @click=${pick('delegate')}>${t('grow.delegate')}</button>`}` : nothing}
+        ${open ? html`${this.item.handed_to ? nothing : html`<button class=${this.grow === 'delegate' ? 'on' : ''} @click=${pick('delegate')}>${t('grow.delegate')}</button>`}` : nothing}
       </div>
       ${this.grow === 'before' || this.grow === 'after' ? html`
         <form class="notice handback grow" @submit=${(e) => this.addStep(e)}>
@@ -1091,7 +1120,8 @@ class Note extends View {
     return html`
       <article class="item kind-${it.kind} ${this.editing ? 'editing' : ''}">
         <div class="backline"><button class="back" @click=${() => back(this.home())}>‹ ${t('action.back')}</button>
-          ${this.saved ? html`<span class="save-state s-saved flash" data-n=${this.saved} @animationend=${() => { this.saved = 0; }}>${t('note.saved')}</span>` : nothing}</div>
+          ${this.saved ? html`<span class="save-state s-saved flash" data-n=${this.saved} @animationend=${() => { this.saved = 0; }}>${t('note.saved')}</span>` : nothing}
+          ${this.moreButton(it)}</div>
         <header>
           <span class="meta">
             <span class="chip">${t('kind.' + it.kind)}</span>${it.state === 'waiting' && it.waiting_on && it.signal
@@ -1111,14 +1141,13 @@ class Note extends View {
           <div class="buttons">
             ${it.kind === 'capture' && it.state === 'inbox' ? html`<a class="button primary" href=${'clarify?item=' + it.id}>${t('inbox.clarify')}</a>` : nothing}
             ${it.kind === 'project' ? html`<a class="button primary" href=${'p/' + it.id}>${t('plan.open')}</a>` : nothing}
-            ${it.transitions.map((s) => html`
+            ${it.transitions.filter((s) => !this.tucked(it, s)).map((s) => html`
               <button @click=${() => this.move(s)}>${this.moveLabel(s)}</button>`)}
-            ${editable && it.state !== 'trashed' ? html`<button @click=${() => this.fork()}>${t('note.fork')}</button>` : nothing}
+            ${it.kind === 'note' && it.state !== 'trashed' ? html`<button @click=${() => this.fork()}>${t('note.fork')}</button>` : nothing}
             ${it.kind === 'note' && it.state !== 'trashed' ? html`<button title=${t('note.new_action_hint')} @click=${() => this.actionFrom()}>${t('note.new_action')}</button>` : nothing}
             ${it.kind === 'area' && it.state !== 'trashed' ? html`<button class=${this.areaSettings ? 'on' : ''} title=${t('area.settings_hint')}
               aria-expanded=${this.areaSettings ? 'true' : 'false'} @click=${() => { this.areaSettings = !this.areaSettings; }}>${t('nav.settings')}</button>` : nothing}
             ${it.kind === 'area' && it.default_area ? html`<span class="chip">${t('area.default_chip')}</span>` : nothing}
-            ${(it.hand_to || []).map((name) => html`<button @click=${() => this.handOver(name)}>${t('item.hand_over', { name })}</button>`)}
             ${(it.give_agents || []).map((name) => html`<button title=${t('item.give_agent_hint', { name })} @click=${() => this.giveAgent(name)}>${t('item.give_agent', { name })}</button>`)}
           </div>
         </header>

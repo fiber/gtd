@@ -21,7 +21,7 @@ and buttons are the English ones; German is in Settings.
 | see what to do now | **Engage**. See *Engage*. |
 | see only one area's actions | Open the area, or **Engage › Area**. See *Areas*. |
 | add a step that must come first, or a follow-up | **+ Before this** / **+ After this** on the action. See *When an action grows*. |
-| turn an action into a project | **Make it a project** on the action. |
+| turn an action into a project | **⋯** at the top right of the action, then **Make it a project**. |
 | connect a program of my own | The Go library in `client`. See *The same from a Go program*. |
 | give an action to a Claude session or agent | **✦ name** on the action, or **Who does it** in Clarify (it sets **Waiting for** to its name); it runs `gtdtool wait` or `gtdtool agent`. See *Agents*. |
 | connect Claude Code to gtd | Settings › Tokens, then `claude mcp add …`. See *Connecting Claude Code*. |
@@ -29,7 +29,7 @@ and buttons are the English ones; German is in Settings.
 | give an action to someone | **Delegate…** on the action. See *Delegating*. |
 | know what "talk to Megan" was about | Open it: **From the project** shows the project's text and notes. |
 | prepare a meeting | Tag the appointment, then **People › the person**. See *Calendar* and *People*. |
-| keep what I wrote on an action as reference | **New note from this** on the action. See *Notes*. |
+| keep what I wrote on an action as reference | **⋯** on the action, then **New note from this**. See *Notes*. |
 | say that a task I was given is one I track already | **This is already one of mine…** on the copy. See *Delegating*. |
 | have my action close when the other is done | **Close this when they are done** on the action you gave away. See *Delegating*. |
 | have an agent answer the code review of its change | `gtdtool wait -gerrit …`; the agent names the change in the thread. See *Code review with an agent*. |
@@ -244,7 +244,11 @@ Open any action to see and change everything about it.
 - The chips at the top say what it is and its state. The line above the title says
   where it belongs: its area (a link to the area) and its project (a link to the
   plan).
-- The buttons move it: Waiting, Someday, Done, Drop, Trash; **New note from this**.
+- The buttons move it: Waiting, Done, Drop.
+- **⋯** at the top right holds what is needed rarely: **Someday**, **Trash**,
+  **New note from this**, **Make it a project** and **Hand over to …** for each
+  linked server. Projects have the same menu; a note or a capture keeps its few
+  buttons in the row, with only **Hand over to …** behind ⋯.
 - **From the project** shows the project's own text and up to eight of its notes.
 - **Write** (or **Edit**) opens the action's own text. It is Markdown, like a note.
 - **Attach a note…** finds a note by its title and attaches it: a link at the end
@@ -274,7 +278,7 @@ Four buttons under the action's text:
   it" if it is only an earlier step.
 - **+ After this**: the follow-up. It waits until this one is done. It also works on
   an action that is already done.
-- **Make it a project**: a new project gets the action's title, and the action moves
+- **Make it a project** (behind **⋯** at the top right): a new project gets the action's title, and the action moves
   in together with the steps tied to it. Reword the title as the result. Inside a
   project this makes a sub-project.
 - **Delegate…**: see *Delegating*.
@@ -600,7 +604,7 @@ servers, on both) is all that connects them.
 - **Capture for the other one**: the capture page shows a chip per linked server
   (**→ work**). Pick it and the thought goes to your inbox there. In Clarify, **Send
   to work** does the same for something already captured.
-- **Delegate to yourself there**: **Hand over to work** on an action, or in Clarify
+- **Delegate to yourself there**: **Hand over to work** on an action (behind **⋯** at the top right), or in Clarify
   under Who does it. The action stays here, waiting; it arrives there in your inbox
   with its notes, and what you write in either thread shows in both.
 - If the two cannot reach each other, what you sent waits and goes later.
@@ -885,7 +889,7 @@ the agent shall work: `gtdtool agent`.
 1. Settings › Linked servers: add a link, for example `claude`, and leave the
    address empty. Put the code it shows into a file on that machine (`chmod 600`).
 2. There: `gtdtool agent -url https://<server>/gtd/ -code-file ~/.gtd-agent/code`
-3. Give it work: **Hand over to claude** on an action, the `claude` chip under
+3. Give it work: **Hand over to claude** on an action (behind **⋯**), the `claude` chip under
    **Who** in Clarify, or `claude` as what the action waits for.
 
 For each action the runner starts a command with the action's title, text and
