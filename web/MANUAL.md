@@ -1012,7 +1012,7 @@ reaches Gerrit over SSH and gtd over HTTPS.
 | `-token-file` | A file with the token; or set `$GTD_TOKEN`. |
 | `-source` | The name this Gerrit goes by (default `gerrit`). For a second Gerrit run a second watcher with its own name, such as `gerrit-home`, and wait for `gerrit-home:77`. |
 | `-pending` | A Gerrit search. What it finds is counted and shown as the flag. |
-| `-pending-key`, `-pending-text`, `-pending-url` | The flag's name (default `<source>:review`), what it counts, and a page to open. |
+| `-pending-key`, `-pending-text`, `-pending-url` | The flag's name (default `<source>:review`), what it counts, and the page its **Open** button leads to. Without `-pending-url` that is Gerrit itself: the change when there is one, the same search when there are several. |
 | `-dry-run` | Say what would be reported; report nothing. |
 
 It uses the machine's own `ssh`, so `known_hosts` and `~/.ssh/config` apply, and it

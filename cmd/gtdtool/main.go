@@ -38,7 +38,7 @@ const usage = `usage: gtdtool <command>
                         "<source>:<change number>". For a second Gerrit run a second watcher
                         with its own name, e.g. -source gerrit-home, and wait for gerrit-home:77
           -pending-text what the number counts (default "changes to review and merge")
-          -pending-url  a page to open from the flag, e.g. your Gerrit dashboard
+          -pending-url  a page to open from the flag (default: these changes in Gerrit)
 
   gtdtool docs sync -source name [options] <directory>
         Make the Markdown files of a directory notes in gtd that follow their files:

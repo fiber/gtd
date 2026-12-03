@@ -188,11 +188,36 @@ func (w *gerritWatch) flag(gtd *client.Client, stdout io.Writer) error {
 		return nil
 	}
 	in := client.Flag{Key: w.pendingKey, Count: len(found), Text: w.pendingText, URL: w.pendingURL}
+	if in.URL == "" {
+		in.URL = pendingPage(found, w.pending)
+	}
 	if err := gtd.SetFlag(context.Background(), in); err != nil {
 		return fmt.Errorf("watch-gerrit: %s: %d pending, but setting the flag failed: %w", w.pendingKey, len(found), err)
 	}
 	fmt.Fprintf(stdout, "%s: %d pending\n", w.pendingKey, len(found))
 	return nil
+}
+
+// pendingPage is where the found changes are to be read, from the addresses
+// Gerrit gave for them: the change itself when there is one, the same search
+// in Gerrit's web pages when there are more. Empty when Gerrit named none.
+func pendingPage(found map[string]gerritChange, search string) string {
+	for _, c := range found {
+		u, err := url.Parse(c.URL)
+		if err != nil || u.Scheme != "https" && u.Scheme != "http" || u.Host == "" {
+			continue
+		}
+		if len(found) == 1 {
+			return c.URL
+		}
+		under, _, _ := strings.Cut(u.Path, "/c/") // a Gerrit below a path of its host
+		if !strings.Contains(u.Path, "/c/") {
+			under = ""
+		}
+		// Gerrit's pages read a "+" as a space, so it is written out.
+		return u.Scheme + "://" + u.Host + under + "/q/" + strings.ReplaceAll(url.QueryEscape(search), "+", "%20")
+	}
+	return ""
 }
 
 // query asks Gerrit for the given changes in one connection and adds what

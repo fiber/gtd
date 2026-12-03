@@ -206,6 +206,19 @@ func TestPendingFlag(t *testing.T) {
 	if said, _ := os.ReadFile(calls); strings.Contains(string(said), "-p ") || !strings.Contains(string(said), " gerrit.gtd gerrit query") {
 		t.Errorf("with -port 0 ssh was called with: %s", said)
 	}
+	// Without -pending-url the flag leads to Gerrit by itself: to the same
+	// search for several changes, to the change when it is one.
+	bare := append([]string{}, base[:len(base)-2]...)
+	fakeSSH(t, `{"number":11,"status":"NEW","url":"https://gerrit.example.org/r/c/net/+/11"}
+{"number":12,"status":"NEW","url":"https://gerrit.example.org/r/c/net/+/12"}
+`, 0)
+	if err := run(bare, &out); err != nil || flags[len(flags)-1]["url"] != "https://gerrit.example.org/r/q/status%3Aopen%20label%3ACode-Review%3D%2B1%2Cuser%3Dreviewbot%20-owner%3Aself" {
+		t.Errorf("several, no -pending-url: %v, %v", err, flags[len(flags)-1])
+	}
+	fakeSSH(t, `{"number":11,"status":"NEW","url":"https://gerrit.example.org/c/net/+/11"}`+"\n", 0)
+	if err := run(bare, &out); err != nil || flags[len(flags)-1]["url"] != "https://gerrit.example.org/c/net/+/11" {
+		t.Errorf("one, no -pending-url: %v, %v", err, flags[len(flags)-1])
+	}
 	// Nothing found: the flag goes down.
 	fakeSSH(t, `{"type":"stats","rowCount":0}`+"\n", 0)
 	if err := run(base, &out); err != nil || flags[len(flags)-1]["count"] != float64(0) {
