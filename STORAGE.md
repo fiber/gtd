@@ -181,6 +181,8 @@ server: { name: "home", base_url: "https://gtd.example.org", listen: "127.0.0.1:
 embed:  { provider: internal | gtt-nora | ollama, model_dir: "/home/sven/models/embeddinggemma-300m",
           url: "…", model: embeddinggemma }   # model_dir for internal, url for the other two
 ai:     { provider: anthropic | gemini, api_key: "…", model: "…" }   # optional, as in nuro
+# or:   { provider: local, url: "…/v1", model: "…" }, with api_key, or with token_url, client_id and
+#       client_secret (OAuth2 client credentials), and insecure_skip_verify; see README
 snapshots: { schedule: hourly, keep: { hourly: 24, daily: 14, weekly: 8 } }
 limits: { attachment_mb: 25 }
 reach:  { gateway: "gw.example.org:8622", gateway_key: "ssh-ed25519 …", host: "robin.gw.example.org",

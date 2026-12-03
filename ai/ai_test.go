@@ -376,3 +376,78 @@ func TestLocal(t *testing.T) {
 		t.Errorf("unknown model: %v", err)
 	}
 }
+
+// TestLocalSignIn: a model server behind a sign-in service. The token is
+// fetched with the client's id and secret, used until it runs out, and
+// fetched anew when the model server stops taking it. Certificates nobody
+// signed are accepted only where the operator said so.
+func TestLocalSignIn(t *testing.T) {
+	var asked, issued atomic.Int32
+	var form, bearer atomic.Value
+	valid := "t1"
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/token" {
+			r.ParseForm()
+			form.Store(r.PostForm.Encode())
+			if r.PostForm.Get("client_secret") != "s3" {
+				w.WriteHeader(401)
+				io.WriteString(w, `{"error":"unauthorized_client","error_description":"Invalid client secret"}`)
+				return
+			}
+			n := issued.Add(1)
+			io.WriteString(w, `{"access_token":"t`+string(rune('0'+n))+`","expires_in":300}`)
+			return
+		}
+		asked.Add(1)
+		bearer.Store(r.Header.Get("Authorization"))
+		if r.Header.Get("Authorization") != "Bearer "+valid {
+			w.WriteHeader(401)
+			io.WriteString(w, `{"error":{"message":"token not active"}}`)
+			return
+		}
+		io.WriteString(w, `{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}]}`)
+	}))
+	defer srv.Close()
+	defer func(d time.Duration) { backoff = d }(backoff)
+	backoff = time.Millisecond
+	o := Options{Provider: "local", BaseURL: srv.URL + "/v1", Model: "m", TokenURL: srv.URL + "/token", ClientID: "dev", ClientSecret: "s3"}
+	for _, bad := range []Options{{ClientSecret: "s3"}, {ClientID: "dev"}, {ClientID: "dev", ClientSecret: "s3", APIKey: "k"}} {
+		bad.Provider, bad.BaseURL, bad.Model, bad.TokenURL = "local", o.BaseURL, "m", o.TokenURL
+		if _, err := New(bad); err == nil {
+			t.Errorf("accepted %+v", bad)
+		}
+	}
+	ctx := context.Background()
+	strict, _ := New(o)
+	if _, err := strict.Ask(ctx, "s", "m"); !errors.Is(err, ErrUnavailable) || issued.Load() != 0 {
+		t.Fatalf("a certificate nobody signed: %v", err)
+	}
+	o.Insecure = true
+	p, err := New(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if got, err := p.Ask(ctx, "s", "m"); err != nil || got != "ok" {
+			t.Fatalf("ask: %q %v", got, err)
+		}
+	}
+	if issued.Load() != 1 || asked.Load() != 2 || bearer.Load() != "Bearer t1" ||
+		form.Load() != "client_id=dev&client_secret=s3&grant_type=client_credentials" {
+		t.Errorf("one token for two questions: issued %d, asked %d, %v, %v", issued.Load(), asked.Load(), bearer.Load(), form.Load())
+	}
+	valid = "t2" // the first token is withdrawn before its time
+	if got, err := p.Ask(ctx, "s", "m"); err != nil || got != "ok" || issued.Load() != 2 {
+		t.Errorf("after the token was withdrawn: %q %v, issued %d", got, err, issued.Load())
+	}
+	valid = "none" // a new token that is refused all the same is the end of it
+	asked.Store(0)
+	if _, err := p.Ask(ctx, "s", "m"); !errors.Is(err, ErrKey) || asked.Load() != 2 {
+		t.Errorf("a refused new token: %v after %d", err, asked.Load())
+	}
+	o.ClientSecret = "wrong"
+	w, _ := New(o)
+	if _, err := w.Ask(ctx, "s", "m"); !errors.Is(err, ErrKey) || !strings.Contains(err.Error(), "Invalid client secret") || strings.Contains(err.Error(), "wrong") {
+		t.Errorf("a wrong secret: %v", err)
+	}
+}

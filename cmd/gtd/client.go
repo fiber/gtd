@@ -56,6 +56,12 @@ type config struct {
 		APIKey    string `yaml:"api_key"`
 		Model     string `yaml:"model"`      // the provider's default when empty
 		MaxTokens int    `yaml:"max_tokens"` // output cap, default 16000
+		// local, behind a sign-in service (OAuth2 client credentials):
+		// the bearer token is fetched there, in place of api_key.
+		TokenURL     string `yaml:"token_url"`
+		ClientID     string `yaml:"client_id"`
+		ClientSecret string `yaml:"client_secret"`
+		Insecure     bool   `yaml:"insecure_skip_verify"` // local: certificates are not checked
 	} `yaml:"ai"`
 	Similarity struct {
 		DupThreshold     float32 `yaml:"dup_threshold"`

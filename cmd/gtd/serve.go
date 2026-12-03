@@ -216,18 +216,15 @@ func serve(g globals, stdout, stderr io.Writer) error {
 	}
 	app.Look = web.Look{Bar: cfg.Server.Color, Text: cfg.Server.Text, Brand: cfg.Server.Brand, Logo: cfg.Server.Logo, LogoBG: cfg.Server.LogoBG, Accent: strings.ToLower(cfg.Server.Accent)}
 	if cfg.AI.APIKey != "" || strings.EqualFold(cfg.AI.Provider, "local") {
-		o := ai.Options{Provider: cfg.AI.Provider, APIKey: cfg.AI.APIKey, Model: cfg.AI.Model, MaxTokens: cfg.AI.MaxTokens}
-		if strings.EqualFold(cfg.AI.Provider, "local") {
-			o.BaseURL = cfg.AI.URL
-		}
+		o := aiOptions(cfg)
 		p, err := ai.New(o)
 		if err != nil {
 			return fmt.Errorf("config.yaml: %w", err)
 		}
 		app.AI = p
 		fmt.Fprintf(stdout, "gtd: ai: %s (asked only on a user's request, for spaces that allow it)\n", p.Name())
-		if info, err := os.Stat(filepath.Join(g.data, "config.yaml")); cfg.AI.APIKey != "" && err == nil && info.Mode().Perm()&0o077 != 0 {
-			fmt.Fprintf(stderr, "gtd: config.yaml holds an API key and is readable by others (mode %04o): chmod 600 it\n", info.Mode().Perm())
+		if info, err := os.Stat(filepath.Join(g.data, "config.yaml")); cfg.AI.APIKey+cfg.AI.ClientSecret != "" && err == nil && info.Mode().Perm()&0o077 != 0 {
+			fmt.Fprintf(stderr, "gtd: config.yaml holds a secret for the AI and is readable by others (mode %04o): chmod 600 it\n", info.Mode().Perm())
 		}
 	}
 	// Linked servers: this server's own SSH key (made on the first start),
@@ -410,13 +407,21 @@ func checkConfig(cfg config) error {
 		}
 	}
 	if cfg.AI.APIKey != "" || strings.EqualFold(cfg.AI.Provider, "local") {
-		o := ai.Options{Provider: cfg.AI.Provider, APIKey: cfg.AI.APIKey, Model: cfg.AI.Model, MaxTokens: cfg.AI.MaxTokens}
-		if strings.EqualFold(cfg.AI.Provider, "local") {
-			o.BaseURL = cfg.AI.URL
-		}
+		o := aiOptions(cfg)
 		if _, err := ai.New(o); err != nil {
 			return fmt.Errorf("config.yaml: %w", err)
 		}
 	}
 	return nil
+}
+
+// aiOptions is the server's ai: section as the ai package takes it. What
+// belongs to a model server of one's own is passed on for that provider only.
+func aiOptions(cfg config) ai.Options {
+	o := ai.Options{Provider: cfg.AI.Provider, APIKey: cfg.AI.APIKey, Model: cfg.AI.Model, MaxTokens: cfg.AI.MaxTokens}
+	if strings.EqualFold(cfg.AI.Provider, "local") {
+		o.BaseURL, o.Insecure = cfg.AI.URL, cfg.AI.Insecure
+		o.TokenURL, o.ClientID, o.ClientSecret = cfg.AI.TokenURL, cfg.AI.ClientID, cfg.AI.ClientSecret
+	}
+	return o
 }

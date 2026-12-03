@@ -443,6 +443,28 @@ follows the prompts less strictly than the large cloud models; what does not fit
 the expected shape is rejected, so a button may answer "nothing usable" where a
 cloud model would have answered.
 
+**A model server behind a sign-in.** Where the farm asks for a token from a
+sign-in service (OAuth2 client credentials, as Keycloak offers it, in front of
+NVIDIA NIM or vLLM for example), name the service and the client in place of
+`api_key`. gtd fetches a token, uses it until shortly before it runs out, and
+fetches the next:
+
+```yaml
+ai:
+  provider: local
+  url: https://gemma.ai-farm.example/v1
+  model: google/gemma-4-31B-it
+  token_url: https://sso.ai-farm.example/realms/llm/protocol/openid-connect/token
+  client_id: my-team
+  client_secret: "…"                     # a secret: chmod 600 config.yaml
+  # insecure_skip_verify: true           # only if the farm's certificates are not signed by anyone this machine knows
+proxy: "http://proxy.example:3128"       # only if the farm is reached through a web proxy
+```
+
+`insecure_skip_verify` holds for the model server and the sign-in service and
+for nothing else gtd talks to. A server has one model: where the farm offers
+several, name the one that follows instructions best.
+
 **Each user's own provider.** Under Settings › AI a user can enter their own provider
 (Anthropic or Gemini), API key and, if they want, a model. Their AI buttons then use
 their account and not the server's; removing it falls back to the server's. The

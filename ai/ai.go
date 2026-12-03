@@ -8,6 +8,7 @@ package ai
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"net/http"
@@ -50,6 +51,13 @@ type Options struct {
 	Model     string // the provider's default when empty; required for local
 	MaxTokens int    // output cap; 16000 when 0 (local: 4096)
 	BaseURL   string // local: the server's address up to /v1; else for tests
+	// local, behind a sign-in service (OAuth2 client credentials, as
+	// Keycloak offers it): the token is fetched from TokenURL with ClientID
+	// and ClientSecret and sent as the bearer, in place of APIKey.
+	TokenURL     string
+	ClientID     string
+	ClientSecret string
+	Insecure     bool // local: do not check the servers' certificates
 }
 
 // New builds the configured provider. An unknown name is an error: a typo
@@ -65,7 +73,15 @@ func New(o Options) (Provider, error) {
 		if o.MaxTokens <= 0 {
 			o.MaxTokens = 4096
 		}
-		return &local{o, client}, nil
+		if o.TokenURL != "" && (o.ClientID == "" || o.ClientSecret == "" || o.APIKey != "") {
+			return nil, errors.New("ai: provider local with token_url needs client_id and client_secret, and no api_key")
+		}
+		if o.Insecure {
+			tr := http.DefaultTransport.(*http.Transport).Clone()
+			tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
+			client.Transport = tr
+		}
+		return &local{o: o, http: client}, nil
 	}
 	if strings.TrimSpace(o.APIKey) == "" {
 		return nil, errors.New("ai: no api_key")
