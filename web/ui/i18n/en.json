@@ -596,6 +596,7 @@
  "item.detached": "{name} removed.",
  "item.details": "Details",
  "item.due": "Due",
+ "item.expunges": "It is removed for good on {date}, with its thread and files, unless you restore or change it before.",
  "item.files": "Files: {n}",
  "item.from_link": "from {name}",
  "item.generated": "Written by an assistant",

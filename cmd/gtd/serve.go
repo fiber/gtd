@@ -119,6 +119,25 @@ func serve(g globals, stdout, stderr io.Writer) error {
 		fmt.Fprintf(stdout, "gtd: %d notes that had a project or area are filed now\n", n)
 	}
 
+	// The trash is emptied at start and every hour: what has lain there
+	// for 30 days goes for good.
+	go func() {
+		tick := time.NewTicker(time.Hour)
+		defer tick.Stop()
+		for {
+			if n, files, err := st.Expunge(st.Now()); err != nil {
+				fmt.Fprintf(stderr, "gtd: trash: %v\n", err)
+			} else if n > 0 {
+				fmt.Fprintf(stdout, "gtd: trash: %d items that lay there for %d days are removed, with %d files\n", n, 30, files)
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-tick.C:
+			}
+		}
+	}()
+
 	// The tickler (SPEC §5.6): at start and every minute, since "not
 	// before" may name a time of day.
 	go func() {

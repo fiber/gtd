@@ -54,7 +54,12 @@ Read before writing any code, in this order:
 ## Invariants (never violate)
 
 1. **The original capture text is never lost.** `original` is immutable. AI cleanup
-   goes to other fields.
+   goes to other fields. One exception, by the owner (DECISIONS 2026-12-04): **the
+   trash is emptied.** What has lain in the trash untouched for 30 days is removed
+   for good by the system: the item, its thread, what the op log says about it
+   (each such op is replaced by a line that keeps only that it happened) and the
+   files nothing else carries. Invariants 3, 5 and 6 hold for what remains: the
+   log still explains the state, and an export restores to the same database.
 2. **AI and machines only suggest.** No AI output becomes a state change without a
    human action. Service users (e.g. nuro) may create captures and comments within
    their token scope, and nothing else. With AI unavailable, every workflow still works.

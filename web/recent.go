@@ -61,7 +61,7 @@ func (s *Server) recentEntries(v *store.View, user, lang string) ([]recentEntry,
 			return nil, err
 		}
 		for _, op := range list {
-			if op.Actor == user && op.Via == "web" && op.Type != core.OpMove && op.Type != core.OpImport {
+			if op.Actor == user && op.Via == "web" && op.Type != core.OpMove && op.Type != core.OpImport && op.Type != core.OpExpunge {
 				ops = append(ops, op)
 			}
 		}

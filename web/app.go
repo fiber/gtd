@@ -1066,6 +1066,13 @@ func (s *Server) notices(v *store.View) ([]core.Notification, error) {
 		if n.Dismissed {
 			continue
 		}
+		// What it was about was removed with the trash: nothing to open.
+		if _, err := v.Find(n.Item); n.Item != "" && errors.Is(err, core.ErrNotFound) && s.st.ItemAnywhere(n.Item) == nil {
+			if err := v.Dismiss(n.Seq); err != nil {
+				return nil, err
+			}
+			continue
+		}
 		if n.Type == core.NoteAgentNeedsYou && !s.needsUser(v, n.Item) {
 			if err := v.Dismiss(n.Seq); err != nil {
 				return nil, err

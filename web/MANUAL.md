@@ -11,6 +11,7 @@ and buttons are the English ones; German is in Settings.
 |---|---|
 | get a thought out of my head | **Capture**, or `c`, or Ctrl+N from any page. See *Capture*. |
 | capture without typing | **Speak**, the microphone on the Capture page. See *Capture*. |
+| get rid of something for good | **Trash** it. After 30 days in the trash it is removed with its thread, history and files. See *Clarify*. |
 | get the words of a recording afterwards | **Transcribe** under the recording on its page, where a speech model is set up. See *Capture*. |
 | write a document with others | A shared space. See *Shared documents*. |
 | be told on my phone when something needs me | **Settings › This device › Notifications on this device**. See *Settings*. |
@@ -225,6 +226,11 @@ fields are set. All of it can be set later on the item's page.
 - **Save and next** (Enter) saves and shows the next capture.
 - **Done in 2 minutes** is for what you just did instead of filing it.
 - **Trash** throws it away. **Later** puts it three places back.
+- What is in the trash can be restored for 30 days. After that it is removed for
+  good: the item, its thread, its history and its files, a voice recording
+  included. Its page says on which day. Changing or restoring it starts the 30
+  days again. A trashed project that still has an action outside the trash
+  stays until that action is trashed or moved away.
 - Alt+1, Alt+2, … press the buttons from the keyboard.
 - With an AI model, **✦ Suggest for all** on the Inbox page reads the whole inbox
   first; each panel opens with proposals marked ✦. Alt+T takes them all. Nothing is

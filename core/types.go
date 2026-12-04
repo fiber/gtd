@@ -45,6 +45,9 @@ const (
 	OpDeleteComment = "delete_comment"
 	OpImport        = "import" // marks the start or the end of an import run; changes nothing
 	OpMove          = "move"   // an item leaves this space, or arrives in it (move.go)
+	// OpExpunge removes a trashed item for good (expunge.go). It is also
+	// what the earlier ops about that item are replaced by in the log.
+	OpExpunge = "expunge"
 )
 
 // Space kinds.

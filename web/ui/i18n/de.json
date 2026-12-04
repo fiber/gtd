@@ -596,6 +596,7 @@
  "item.detached": "{name} entfernt.",
  "item.details": "Details",
  "item.due": "Fällig",
+ "item.expunges": "Am {date} wird es endgültig entfernt, mit Verlauf und Dateien, wenn du es nicht vorher wiederherstellst oder änderst.",
  "item.files": "Dateien: {n}",
  "item.from_link": "von {name}",
  "item.generated": "Von einem Assistenten geschrieben",

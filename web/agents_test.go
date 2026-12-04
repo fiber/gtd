@@ -350,3 +350,44 @@ func TestNeedHolds(t *testing.T) {
 		t.Errorf("after done: %+v", in.Notifications)
 	}
 }
+
+// TestTrashIsEmptied: a trashed item's page says when it goes; once it is
+// gone, its page is not found, what was said about it under From others
+// goes with it, and Recent still answers.
+func TestTrashIsEmptied(t *testing.T) {
+	s := newSite(t)
+	anyAI(t, s, "robin")
+	robin := s.login("robin")
+	m := s.mcp("robin", store.ScopeMCP)
+	id := m.ok("report", map[string]any{"agent": "builder", "session": "run-5", "title": "Old task", "status": "done", "message": "Shipped."})["item_id"].(string)
+	var iv ItemView
+	robin.ok("GET", "/api/v1/items/"+id, nil, &iv)
+	if iv.Expunges != "" {
+		t.Errorf("not in the trash, and it goes on %q", iv.Expunges)
+	}
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{
+		{"type": "transition", "item": id, "base_rev": iv.Rev, "changes": []map[string]any{{"field": "state", "new": "trashed"}}}}}, nil)
+	robin.ok("GET", "/api/v1/items/"+id, nil, &iv)
+	if want := iv.Updated.AddDate(0, 0, core.TrashDays).In(s.st.Now().Location()).Format("2006-01-02"); iv.Expunges != want {
+		t.Errorf("it goes on %q, want %q", iv.Expunges, want)
+	}
+	var in struct{ Notifications []struct{ Item string } }
+	robin.ok("GET", "/api/v1/inbox", nil, &in)
+	if len(in.Notifications) != 1 {
+		t.Fatalf("the notice: %+v", in.Notifications)
+	}
+	if n, _, err := s.st.Expunge(s.st.Now().AddDate(0, 0, core.TrashDays+1)); err != nil || n != 1 {
+		t.Fatalf("emptying the trash: %d, %v", n, err)
+	}
+	if code, _ := robin.do("GET", "/api/v1/items/"+id, nil, nil); code != 404 {
+		t.Errorf("the removed item's page: %d", code)
+	}
+	in.Notifications = nil
+	robin.ok("GET", "/api/v1/inbox", nil, &in)
+	if len(in.Notifications) != 0 {
+		t.Errorf("a notice about what is gone: %+v", in.Notifications)
+	}
+	if code, body := robin.do("GET", "/api/v1/recent", nil, nil); code != 200 || strings.Contains(body, id) {
+		t.Errorf("recent: %d %s", code, body)
+	}
+}

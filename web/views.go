@@ -338,6 +338,8 @@ type ItemView struct {
 	// NoticeHolds: one of them says an agent needs the user. It is not to
 	// be dismissed; it goes when the item no longer needs them.
 	NoticeHolds bool `json:"notice_holds,omitempty"`
+	// Expunges is the day a trashed item is removed for good (core.ExpungeAt).
+	Expunges string `json:"expunges,omitempty"`
 	// For an area or a project: what is open in it (core.AreaOpen,
 	// core.ProjectOpen).
 	AreaProjects []Brief         `json:"area_projects,omitempty"`
@@ -726,6 +728,9 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 		for _, x := range actions {
 			iv.AreaActions = append(iv.AreaActions, brief(st, x, today, nil))
 		}
+	}
+	if at := core.ExpungeAt(it); !at.IsZero() {
+		iv.Expunges = at.In(s.st.Now().Location()).Format(time.DateOnly)
 	}
 	if all, err := s.notices(v); err == nil {
 		for _, n := range all {

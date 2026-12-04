@@ -14,6 +14,10 @@
   the dependency rule (§6.2), plus explicitly when the user adds follow-up steps.
 - A capture becomes an action, project or note through a `transition` op that also
   changes `kind`. That is the only kind change that exists.
+- `trashed` is not for ever: 30 days after its last change a trashed item is removed
+  for good, with its thread, its history and its files (STORAGE §3, `expunge`). One
+  that something outside the trash still refers to (a trashed project with an action
+  that is not trashed) stays until that is gone too.
 - **Deferral (tickler):** `defer_until` (date) on actions, projects and notes. Items
   are hidden from working views until that date (§5.6).
 - **Ownership:** actions have `owner` (user ID). In a personal space it's always the

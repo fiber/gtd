@@ -106,6 +106,9 @@ func Apply(st *State, op Op, newID func() string) (*Result, error) {
 	if op.Type == OpMove {
 		return applyMove(ws, op, res)
 	}
+	if op.Type == OpExpunge {
+		return applyExpunge(ws, op, res)
+	}
 	if op.Type == OpImport {
 		// A marker in the log (IMPORT.md §1). It touches no item.
 		var m ImportMarker
@@ -229,6 +232,13 @@ func Replay(items map[string]*Item, comments map[string]*Comment, op Op) error {
 	switch op.Type {
 	case OpMove:
 		return replayMove(items, comments, op)
+	case OpExpunge:
+		delete(items, op.Item)
+		for id, c := range comments {
+			if c.Item == op.Item {
+				delete(comments, id)
+			}
+		}
 	case OpImport:
 	case OpComment:
 		c, err := replayComment(nil, op)

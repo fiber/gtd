@@ -86,6 +86,15 @@ type Op struct {
   covers Eric, nuro and `@ai` too.
 - Op log retention: forever by default (it's small). `gtd ops compact --before` is a
   non-goal for v1.
+- **The trash is emptied** (owner, DECISIONS 2026-12-04). Every hour the server
+  removes what has lain in the trash for 30 days (`core.Expunge`, `Store.Expunge`):
+  an `expunge` op by the system removes the item and its comments, and in the same
+  batch every earlier op about that item is replaced, under its own `seq` and `id`,
+  by an `expunge` line that carries no payload and no changes (`core.Redacted`).
+  Replayed, such a line leaves nothing, so the log still explains the state, seqs
+  stay without gaps and `opid/` entries stay valid. The same replacement is made in
+  the log of a space the item once left. Embeddings and extracted PDF text of it go
+  too. Snapshots and exports made earlier keep what they hold.
 
 ## 4. In-memory index
 - At startup, scan `sp/*/it/*`, `sp/*/cm/*` (counts only) and build:
@@ -109,6 +118,10 @@ silently picked.
 - Thumbnails: `<data_dir>/cache/thumbs/<sha256>.jpg` (derived).
 - GC: `gtd blobs gc` lists blobs referenced by no item, comment or retained
   snapshot manifest. Dry-run by default.
+- The one case in which a blob is deleted: it belonged to an item removed from the
+  trash (§3) and no item, no comment and no retained snapshot manifest refers to
+  it. One that only a snapshot holds is remembered (`x/loose`) and deleted once that
+  snapshot is pruned.
 
 ## 7. Auth (`auth/`)
 - **Web:** password (bcrypt) → session in `sess/`, cookie HttpOnly, Secure,

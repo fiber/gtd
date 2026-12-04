@@ -1203,7 +1203,7 @@ class Note extends View {
             ${(it.give_agents || []).map((name) => html`<button title=${t('item.give_agent_hint', { name })} @click=${() => this.giveAgent(name)}>${t('item.give_agent', { name })}</button>`)}
           </div>
         </header>
-        ${it.state === 'trashed' ? html`<p class="notice">${t('item.in_trash')}</p>` : nothing}
+        ${it.state === 'trashed' ? html`<p class="notice">${t('item.in_trash')}${it.expunges ? ' ' + t('item.expunges', { date: fmtDate(it.expunges) }) : ''}</p>` : nothing}
         ${this.proposals?.length ? html`<div class="notice proposals">
           <label>${t('tasklines.title')}</label>
           ${this.proposals.map((l) => html`
