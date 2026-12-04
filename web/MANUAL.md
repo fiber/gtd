@@ -11,6 +11,7 @@ and buttons are the English ones; German is in Settings.
 |---|---|
 | get a thought out of my head | **Capture**, or `c`, or Ctrl+N from any page. See *Capture*. |
 | capture without typing | **Speak**, the microphone on the Capture page. See *Capture*. |
+| paste a note or a capture into another program | The **copy** button (two sheets): on the captured text in Clarify, and beside Edit on an item's page. |
 | get rid of something for good | **Trash** it. After 30 days in the trash it is removed with its thread, history and files. See *Clarify*. |
 | get the words of a recording afterwards | **Transcribe** under the recording on its page, where a speech model is set up. See *Capture*. |
 | write a document with others | A shared space. See *Shared documents*. |
@@ -225,6 +226,10 @@ fields are set. All of it can be set later on the item's page.
 
 - **Save and next** (Enter) saves and shows the next capture.
 - **Done in 2 minutes** is for what you just did instead of filing it.
+- The **copy** button on the captured text puts it on the clipboard as it was
+  written. On an item's page the same button, beside Edit, copies the item as
+  Markdown: its title as a heading over its text. Links to other items, files
+  and people become their names, because gtd's own marks mean nothing elsewhere.
 - **Who does it** proposes the context: the one your actions mostly had when
   they waited for that person or assistant, or, for an assistant with no such
   actions yet, a context called like it. It is only a preselection: a context

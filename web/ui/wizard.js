@@ -3,7 +3,7 @@
 // type and posts the answer. It knows nothing about any particular wizard.
 import { store } from './store.js';
 import { t, label, fmtDate } from './i18n.js';
-import { View, html, nothing, chips, dateField, timeField, select, go, rests } from './widgets.js';
+import { View, html, nothing, chips, dateField, timeField, select, go, rests, copyButton } from './widgets.js';
 import './prep.js';
 
 class Wizard extends View {
@@ -229,7 +229,7 @@ class Wizard extends View {
   data(d) {
     if (!d) return nothing;
     return html`
-      ${d.original ? html`<pre class="original">${d.original}</pre>` : nothing}
+      ${d.original ? html`<div class="original-box">${copyButton(d.original, 'original-copy')}<pre class="original">${d.original}</pre></div>` : nothing}
       ${d.similar ? html`<div class="similar"><label>${t('wizard.similar')}</label>
         ${d.similar.map((x) => html`<a class="chip link" data-state=${x.state} href=${'i/' + x.id} target="_blank" rel="noopener">
           ${x.title} · ${Math.round(x.score * 100)}%${x.duplicate ? ' · ' + t('wizard.duplicate') : ''}</a>`)}</div>` : nothing}

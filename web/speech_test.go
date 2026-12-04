@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/fiber/gtd/ai"
+	"github.com/fiber/gtd/core"
 )
 
 // TestTranscribe: a recording is turned into text on the user's press, by
@@ -127,5 +128,37 @@ func TestTranscribe(t *testing.T) {
 	robin.ok("GET", "/api/v1/me", nil, &me)
 	if me.Speech.On {
 		t.Error("removed, and still offered")
+	}
+}
+
+// TestPortable: what the copy button takes is Markdown that means
+// something elsewhere: tokens become what the page shows for them.
+func TestPortable(t *testing.T) {
+	tk := tokens{
+		link: func(id string) (string, string, bool) { return "Refit the galley", "active", id == "p1" },
+		att: func(sha string) (string, string, bool) {
+			return "plan.pdf", "application/pdf", sha == strings.Repeat("a", 64)
+		},
+		user:        func(id string) (string, bool) { return "Dana", id == "dana" },
+		unavailable: "unavailable item",
+	}
+	sha := strings.Repeat("a", 64)
+	body := "See [[p1]] and [[p1|the refit]], ask @[user:dana] and @[user:nobody].\n\n- [[att:" + sha + "]] ![[att:" + sha + "]]\n- [[gone]]"
+	want := "See Refit the galley and the refit, ask @Dana and @[user:nobody].\n\n- plan.pdf plan.pdf\n- unavailable item"
+	if got := portable(body, tk); got != want {
+		t.Errorf("portable:\n%s\nwant\n%s", got, want)
+	}
+	for _, c := range []struct {
+		it   core.Item
+		want string
+	}{
+		{core.Item{Kind: core.KindNote, Title: "Berth", Body: "Number 12.\n"}, "# Berth\n\nNumber 12.\n"},
+		{core.Item{Kind: core.KindAction, Title: "Call the harbour office"}, "Call the harbour office\n"},
+		{core.Item{Kind: core.KindCapture, Title: "call harbour", Original: "call harbour\nabout the berth\n"}, "call harbour\nabout the berth\n"},
+		{core.Item{Kind: core.KindCapture, Title: "Voice note", Body: "Words."}, "# Voice note\n\nWords.\n"},
+	} {
+		if got := portableItem(&c.it, tk); got != c.want {
+			t.Errorf("%s %q: %q, want %q", c.it.Kind, c.it.Title, got, c.want)
+		}
 	}
 }

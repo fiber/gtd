@@ -5,6 +5,8 @@
  "action.cancel": "Cancel",
  "action.clear": "Clear",
  "action.close": "Close",
+ "action.copy": "Copy as Markdown, to paste elsewhere",
+ "action.copy_failed": "This browser did not let gtd copy.",
  "action.defer": "Defer",
  "action.dismiss": "Dismiss",
  "action.done": "Done",

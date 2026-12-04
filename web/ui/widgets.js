@@ -52,6 +52,7 @@ export const icon = {
   camera: s1`<rect x="3" y="7" width="18" height="13" rx="3"/><circle cx="12" cy="13.5" r="3.4"/><path d="M8.6 7l1.5-2.5h3.8L15.4 7"/>`,
   auto: s1`<circle cx="12" cy="12" r="8.2"/><path d="M12 3.8a8.2 8.2 0 0 1 0 16.4z" fill="currentColor" stroke="none"/>`,
   lines: s1`<path d="M5 6h9" stroke-width="2.4"/><path d="M5 11.5h14M5 15.5h14M5 19.5h9"/>`,
+  copy: s1`<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/>`,
   clip: s1`<path d="M20 11.6l-7.7 7.7a4.6 4.6 0 0 1-6.5-6.5l8-8a3.1 3.1 0 0 1 4.4 4.4l-7.9 7.9a1.55 1.55 0 0 1-2.2-2.2l7.2-7.2"/>`,
 };
 
@@ -142,6 +143,15 @@ export function pastedFiles(data) {
 
 // fileChips lists files that wait to be captured, an image with a small
 // preview, each with a button to take it out again.
+// copyButton copies a text to the clipboard: Markdown to paste elsewhere.
+export function copyButton(text, cls = '') {
+  return html`<button type="button" class="iconbtn copy ${cls}" title=${t('action.copy')} aria-label=${t('action.copy')}
+    @click=${async (e) => {
+    e.preventDefault(); e.stopPropagation();
+    try { await navigator.clipboard.writeText(typeof text === 'function' ? text() : text); toast(t('done.copied')); } catch { toast(t('action.copy_failed')); }
+  }}>${icon.copy}</button>`;
+}
+
 export function fileChips(files, remove) {
   return files.map((f, i) => html`
     <span class="chip file">${f.type.startsWith('image/') ? html`<img alt="" src=${URL.createObjectURL(f)} @load=${(e) => URL.revokeObjectURL(e.target.src)}>` : nothing}${f.name}

@@ -6,7 +6,7 @@
 import { store, net } from './store.js';
 import { watch, unwatch, watching } from './watch.js';
 import { t, fmtTime, fmtDate, fmtAgo } from './i18n.js';
-import { View, html, nothing, stateChip, chips, dateField, timeField, select, go, back, toast, icon, rests, veiled, shown, row, who } from './widgets.js';
+import { View, html, nothing, stateChip, chips, dateField, timeField, select, go, back, toast, icon, rests, veiled, shown, row, who, copyButton } from './widgets.js';
 import { whenOf } from './appoint.js';
 import { contactCard } from './contacts.js';
 
@@ -1050,6 +1050,7 @@ class Note extends View {
             title=${t('tasklines.hint', { model: store.me.ai.name })}>${this.asking ? t('tasklines.asking') : '✦ ' + t('tasklines.suggest')}</button>` : nothing}
           ${it.tasks ? html`<a class="button primary" href=${'process/' + it.id}>${t('note.process', { n: it.tasks })}</a>` : nothing}
           <label class="button">${icon.clip} ${t('note.attach')}<input type="file" multiple hidden @change=${(e) => this.attach(e)}></label>
+          ${it.markdown ? copyButton(it.markdown) : nothing}
           ${it.kind === 'action' || it.kind === 'project' ? html`<button class=${this.noteFind ? 'on' : ''}
             @click=${async () => { this.noteFind = this.noteFind ? null : { found: [] }; await this.updateComplete; this.querySelector('.note-find input')?.focus(); }}>${t('note.attach_note')}</button>` : nothing}
         </div>

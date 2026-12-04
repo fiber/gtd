@@ -5,6 +5,8 @@
  "action.cancel": "Abbrechen",
  "action.clear": "Leeren",
  "action.close": "Schließen",
+ "action.copy": "Als Markdown kopieren, zum Einfügen anderswo",
+ "action.copy_failed": "Dieser Browser hat das Kopieren nicht erlaubt.",
  "action.defer": "Aufschieben",
  "action.dismiss": "Ausblenden",
  "action.done": "Erledigt",

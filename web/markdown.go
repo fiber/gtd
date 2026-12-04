@@ -15,6 +15,8 @@ import (
 	goldhtml "github.com/yuin/goldmark/renderer/html"
 	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
+
+	"github.com/fiber/gtd/core"
 )
 
 // Links and images that point into gtd are written relative to the page's
@@ -134,6 +136,60 @@ func (n *tokenNode) Dump(source []byte, level int) {
 }
 
 var reTokenAt = regexp.MustCompile(`^(?:(!)?\[\[att:([0-9a-f]{64})\]\]|\[\[([0-9A-Za-z_-]{1,40})(?:\|([^\]\n]*))?\]\]|@\[user:([a-z0-9-]{1,64})\])`)
+
+// reTokenIn is reTokenAt anywhere in a text.
+var reTokenIn = regexp.MustCompile(reTokenAt.String()[1:])
+
+// portable returns a text as Markdown to paste elsewhere: gtd's tokens,
+// which mean nothing outside, become what the page shows for them: a
+// linked item's title (or the label written for it), a file's name, a
+// person's name.
+func portable(src string, tk tokens) string {
+	return reTokenIn.ReplaceAllStringFunc(src, func(tok string) string {
+		m := reTokenIn.FindStringSubmatch(tok)
+		switch {
+		case m[2] != "":
+			if tk.att != nil {
+				if name, _, ok := tk.att(m[2]); ok {
+					return name
+				}
+			}
+			return tk.unavailable
+		case m[3] != "":
+			if m[4] != "" {
+				return m[4]
+			}
+			if tk.link != nil {
+				if title, _, ok := tk.link(m[3]); ok {
+					return title
+				}
+			}
+			return tk.unavailable
+		}
+		if tk.user != nil {
+			if name, ok := tk.user(m[5]); ok {
+				return "@" + name
+			}
+		}
+		return tok
+	})
+}
+
+// portableItem is an item as Markdown to paste elsewhere: a capture as it
+// was written, anything else as its title over its text.
+func portableItem(it *core.Item, tk tokens) string {
+	body := strings.TrimSpace(portable(it.Body, tk))
+	head := it.Title
+	if it.Kind == core.KindCapture && it.Original != "" {
+		head = strings.TrimSpace(it.Original)
+	} else if body != "" {
+		head = "# " + head
+	}
+	if body == "" || body == head {
+		return head + "\n"
+	}
+	return head + "\n\n" + body + "\n"
+}
 
 type tokenParser struct{}
 
