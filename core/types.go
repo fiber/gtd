@@ -140,7 +140,10 @@ type Item struct {
 	// agent put it into the inbox because it cannot go on before it is
 	// done (core.Needs). The user can take the tie off; nobody adds one.
 	NeededFor string `json:"needed_for,omitempty"`
-	Generated bool   `json:"generated,omitempty"`
+	// Viewers are the users this one item is shared with (share.go): they
+	// see it and write in its thread, and need not be members of its space.
+	Viewers   []string `json:"viewers,omitempty"`
+	Generated bool     `json:"generated,omitempty"`
 	// Confidential: a note whose text is shown only after the reader has
 	// unlocked it, and never to a machine (search, similarity, AI, MCP see
 	// its title only). It is discretion, not encryption.

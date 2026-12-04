@@ -74,7 +74,8 @@ func Apply(st *State, op Op, newID func() string) (*Result, error) {
 	if op.Space != st.Space.ID {
 		return nil, fmt.Errorf("%w: op %s is for space %q, state is space %q", ErrInvalid, op.ID, op.Space, st.Space.ID)
 	}
-	if !CanAct(st.Space, op.Actor) {
+	// Someone an item is shared with writes in its thread, and does nothing else.
+	if !CanAct(st.Space, op.Actor) && !(op.Type == OpComment && CanView(st, st.Item(op.Item), op.Actor)) {
 		return nil, fmt.Errorf("%w: space %q", ErrNotFound, op.Space)
 	}
 	op.V = Version
@@ -99,6 +100,7 @@ func Apply(st *State, op Op, newID func() string) (*Result, error) {
 		if op.Type == OpComment {
 			notifyLink(res, c, op)
 			notifyAgent(res, c, op)
+			notifySharedComment(ws, res, c, op)
 		}
 		return res, nil
 	}
@@ -204,6 +206,7 @@ func Apply(st *State, op Op, newID func() string) (*Result, error) {
 	}
 	res.Ops = []Op{op}
 	notifyDelegation(ws, res, before, after, op)
+	notifyShared(res, before, after, op)
 	if op.Via == System && before != nil && before.DeferTime != "" && after.DeferTime == "" {
 		notify(ws, res, NoteTime, after, op) // the tickler: its time has come
 	}
@@ -385,6 +388,7 @@ var patchable = map[string]bool{
 	"tracked":  true, // by a sync only (followsOnly)
 	// Only taken off (preparePatch): the agent sets it when it makes the item.
 	"needed_for": true,
+	"viewers":    true, // who the item is shared with (share.go)
 }
 
 func preparePatch(cur *Item, op *Op) error {
@@ -819,6 +823,9 @@ func validate(ws *State, it *Item) error {
 	}
 	if it.Confidential && it.Kind != KindNote {
 		return bad("only a note can be confidential, not a %s", it.Kind)
+	}
+	if err := validViewers(it); err != nil {
+		return bad("%v", err)
 	}
 	if err := validTracked(it); err != nil {
 		return err

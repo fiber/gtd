@@ -460,7 +460,9 @@ func TestIsolation(t *testing.T) {
 		"DocSources", "DocEntries", "RemoveDocs", // a user's own sources, found through the spaces they are a member of
 		"ExportArea",      // an area found like Find finds it: in the user's spaces only
 		"ImportArea",      // always into the user's own personal space
-		"Hold", "Release"} // an item found like Find finds it; only the user's own hold is given back
+		"Hold", "Release", // an item found like Find finds it; only the user's own hold is given back
+		// One item that names the user as a viewer (core.CanView), and nothing else of its space: web TestSharing.
+		"Shared", "SharedItems", "SharedComments", "CommentShared", "SharedBlob"}
 	typ := reflect.TypeOf(&View{})
 	for i := 0; i < typ.NumMethod(); i++ {
 		name := typ.Method(i).Name

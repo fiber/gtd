@@ -73,7 +73,13 @@ Read before writing any code, in this order:
    the same Pebble batch. No write path bypasses `Apply`.
 4. **Space isolation.** No read or write path exists without a membership check.
    Similarity, search, AI context and MCP results never include items from spaces
-   the acting user is not a member of.
+   the acting user is not a member of. One exception, by the owner (DECISIONS
+   2026-12-04): **one item shared by name.** A member can share a single action,
+   project or note with named users (`viewers`). Such a user reads that item, its
+   files and its thread and may add thread entries, through paths that ask
+   `core.CanView` for exactly that item (`store/share.go`, `web/sharing.go`). They
+   change nothing else and reach nothing else of the space: not what a shared
+   project holds, not what the item links to, not search, AI or MCP.
 5. **Export is lossless.** `export` → `import --restore` into an empty DB yields
    identical items, comments, attachments and op history.
 6. **Attachments are immutable and content-addressed** (sha256).

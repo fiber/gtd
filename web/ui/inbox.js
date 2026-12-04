@@ -99,7 +99,14 @@ class Inbox extends View {
               ${n.from ? html`<span class="chip">${who(n.from)}</span>` : nothing}<span class="chip">${fmtTime(n.ts)}</span></span>
           </a>
           <span class="row-actions">${n.holds ? html`<span class="hint" title=${t('inbox.holds_hint')}>${t('inbox.holds')}</span>` : html`<button @click=${() => this.run(async () => { for (const seq of n.seqs || [n.seq]) await store.dismiss(seq); })}>${t('action.dismiss')}</button>`}</span>
-        </div>`) : html`<p class="empty">${t('inbox.nothing_from_others')}</p>`}`;
+        </div>`) : html`<p class="empty">${t('inbox.nothing_from_others')}</p>`}
+      ${(d.shared || []).length ? html`<h2>${t('share.list')}</h2>
+        ${d.shared.map((x) => html`
+          <div class="row">
+            <span class="mark" data-kind=${x.kind} data-state=${x.state}></span>
+            <a class="row-main" href=${'i/' + x.id}><span class="title">${x.title}</span>
+              <span class="meta"><span class="chip">${who('@' + x.by)}</span><span class="chip">${fmtTime(x.updated)}</span></span></a>
+          </div>`)}` : nothing}`;
   }
 }
 customElements.define('gtd-inbox', Inbox);

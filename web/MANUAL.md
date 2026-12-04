@@ -12,6 +12,7 @@ and buttons are the English ones; German is in Settings.
 | get a thought out of my head | **Capture**, or `c`, or Ctrl+N from any page. See *Capture*. |
 | capture without typing | **Speak**, the microphone on the Capture page. See *Capture*. |
 | paste a note or a capture into another program | The **copy** button (two sheets): on the captured text in Clarify, and beside Edit on an item's page. |
+| let a colleague read one task and answer in its thread | **⋯ › Share with…** on the task. See *Sharing one item*. |
 | get rid of something for good | **Trash** it. After 30 days in the trash it is removed with its thread, history and files. See *Clarify*. |
 | get the words of a recording afterwards | **Transcribe** under the recording on its page, where a speech model is set up. See *Capture*. |
 | write a document with others | A shared space. See *Shared documents*. |
@@ -602,6 +603,17 @@ before.
   started now.
 - **A linked server** (someone who runs their own gtd, or an agent's runner) shows
   as **Hand over to …**; it works like the first case across servers.
+
+**Sharing one item.** When someone should only read along and have a say, not
+take the work: **Share with…** behind **⋯** on an action, a project or a note, and
+pick the person. They are told, find it under **Shared with you** in their inbox,
+and can read the item, its files and its thread and write in the thread,
+including the answer to a decision an agent asked you for. They cannot change
+the item and see nothing else of yours: sharing a project shows its own page,
+not the actions and notes in it, and links to other items stay closed to them.
+The item says at the top who it is shared with; the × beside a name ends it.
+You are told when they write, and they when you do. Something marked "No
+sharing" or confidential cannot be shared, and trashing it hides it from them.
 
 The same from the **Waiting for** field: write `@` and their user ID or name
 (`@jo`, `@Jo Example`) and the action is given to that account. The field's

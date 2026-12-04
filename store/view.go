@@ -232,8 +232,14 @@ func (v *View) Comments(spaceID, item string) ([]*core.Comment, error) {
 	if err := v.check(spaceID); err != nil {
 		return nil, err
 	}
+	return v.s.comments(spaceID, item)
+}
+
+// comments reads an item's thread. Unscoped: the callers have checked that
+// the reader may see it.
+func (s *Store) comments(spaceID, item string) ([]*core.Comment, error) {
 	var out []*core.Comment
-	err := scan(v.s.db, commentPrefix(spaceID)+item+"/", func(key string, val []byte) error {
+	err := scan(s.db, commentPrefix(spaceID)+item+"/", func(key string, val []byte) error {
 		c := &core.Comment{}
 		if err := json.Unmarshal(val, c); err != nil {
 			return fmt.Errorf("key %q: %v", key, err)

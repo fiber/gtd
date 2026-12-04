@@ -1162,6 +1162,9 @@ a.att-shown { display: block; width: fit-content; max-width: 100%; }
 }
 .att-audio { display: block; width: 100%; max-width: 32rem; margin: .5rem 0; }
 .att-speech { margin: 0 0 .6rem; }
+.notice.sharing p { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+.notice.sharing p + p { margin-top: 8px; }
+.notice.sharing small { color: var(--muted); flex-basis: 100%; }
 section.needs { margin: 18px 0; }
 section.needs h2 .count { font-weight: 500; color: var(--muted); font-size: .85em; margin-left: 6px; }
 .comment-head .iconbtn.copy.small { width: 26px; height: 26px; min-height: 0; padding: 0; border: 0; background: none; vertical-align: middle; }

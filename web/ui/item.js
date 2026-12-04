@@ -677,11 +677,86 @@ class Note extends View {
     return !['trashed', 'done', 'dropped'].includes(it.state) && (state === 'someday' || (state === 'trashed' && ['action', 'project'].includes(it.kind)));
   }
 
+  // The page of an item someone shared with this user: what it says, its
+  // files, its decisions and its thread, to read and to write in. Nothing
+  // on it changes the item.
+  sharedPage(it) {
+    return html`
+      <article class="item kind-${it.kind} shared-item">
+        <div class="backline"><button class="back" @click=${() => back('/inbox')}>‹ ${t('action.back')}</button></div>
+        <header>
+          <span class="meta"><span class="chip">${t('kind.' + it.kind)}</span>${stateChip(it.state)}<span class="chip">${t('share.by', { name: who('@' + it.shared_by) })}</span></span>
+          <h1>${it.title}</h1>
+        </header>
+        <p class="notice">${t('share.yours_to_read', { name: who('@' + it.shared_by) })}</p>
+        <div class="body item-body" .innerHTML=${it.body_html}></div>
+        ${(it.attachments || []).filter((a) => (a.mime || '').startsWith('image/')).map((a) => html`
+          <a class="att-shown" href=${'api/v1/att/' + a.sha256} target="_blank" rel="noopener" title=${a.name}><img class="att" src=${'api/v1/att/' + a.sha256} alt=${a.name} loading="lazy"></a>`)}
+        ${(it.attachments || []).filter((a) => (a.mime || '').startsWith('audio/')).map((a) => html`
+          <audio class="att-audio" controls preload="none" src=${'api/v1/att/' + a.sha256} title=${a.name}></audio>`)}
+        <div class="buttons">${it.markdown ? copyButton(it.markdown) : nothing}</div>
+        ${(it.attachments || []).length ? html`<div class="related"><label>${t('item.attachments')}</label>
+          ${it.attachments.map((a) => html`<span class="chip file"><a href=${'api/v1/att/' + a.sha256} target="_blank" rel="noopener">${a.name}</a></span>`)}</div>` : nothing}
+        ${this.decisions()}
+        <section class="thread">
+          <h2>${t('thread.title')}</h2>
+          ${(this.comments || []).filter((c) => !c.in_decision).map((c) => this.comment(c))}
+          <form class="inline" @submit=${async (e) => {
+            e.preventDefault();
+            const input = e.target.querySelector('textarea');
+            if (!input.value.trim()) return;
+            if (await this.run(async () => { await store.comment(this.item, input.value.trim()); return true; })) { input.value = ''; this.reload(); }
+          }}>
+            <textarea rows="1" placeholder=${t('thread.add')} @keydown=${(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.target.form.requestSubmit(); } }}></textarea>
+            <button>${t('action.add')}</button>
+          </form>
+        </section>
+      </article>`;
+  }
+
+  // Sharing this one item with someone who is not in its space: they read
+  // it and write in its thread.
+  canShare(it) {
+    return ['action', 'project', 'note'].includes(it.kind) && it.state !== 'trashed' && !it.confidential;
+  }
+
+  sharePeople(it) {
+    const mine = (store.me.spaces || []).find((sp) => sp.id === it.space);
+    return Object.entries(store.me.names || {}).map(([id, name]) => ({ id, name }))
+      .filter((p) => p.id !== store.me.user.id && (store.me.users || []).includes(p.name) && !(it.viewers || []).includes(p.id) && !(mine?.members || []).includes(p.id))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  async shareWith(user, off) {
+    if (await this.run(async () => { await store.share(this.item.id, user, off); return true; })) {
+      toast(t(off ? 'share.stopped' : 'share.done', { name: who('@' + user) }));
+      this.sharing = false;
+      this.reload();
+    }
+  }
+
+  sharingNotice(it) {
+    const viewers = it.viewers || [];
+    if (!viewers.length && !this.sharing) return nothing;
+    const people = this.sharing ? this.sharePeople(it) : [];
+    return html`<div class="notice sharing">
+      ${viewers.length ? html`<p><span>${t('share.with')}</span>
+        ${viewers.map((u) => html`<span class="chip">${who('@' + u)} <button class="x" title=${t('share.stop', { name: who('@' + u) })} aria-label=${t('share.stop', { name: who('@' + u) })} @click=${() => this.shareWith(u, true)}>×</button></span>`)}
+        <small>${t('share.what')}</small>
+        ${this.sharing ? nothing : html`<button class="link" @click=${() => { this.sharing = true; this.requestUpdate(); }}>${t('share.more')}</button>`}</p>` : nothing}
+      ${this.sharing ? html`<p><span>${t('share.pick')}</span>
+        ${people.length ? chips(people.map((p) => ({ value: p.id, text: p.name })), [], (u) => this.shareWith(u, false)) : html`<span class="empty">${t('share.nobody')}</span>`}
+        <button class="link" @click=${() => { this.sharing = false; this.requestUpdate(); }}>${t('action.cancel')}</button>
+        ${viewers.length ? nothing : html`<small>${t('share.what')}</small>`}</p>` : nothing}
+    </div>`;
+  }
+
   rarely(it) {
     const out = it.transitions.filter((s) => this.tucked(it, s)).map((s) => ({ label: this.moveLabel(s), run: () => this.move(s) }));
     if (it.kind !== 'capture' && it.kind !== 'note' && it.state !== 'trashed') out.push({ label: t('note.fork'), run: () => this.fork() });
     if (it.kind === 'action' && !['done', 'dropped', 'trashed'].includes(it.state)) out.push({ label: t('grow.project'), title: t('grow.project_hint'), run: () => this.makeProject() });
     for (const name of it.hand_to || []) out.push({ label: t('item.hand_over', { name }), run: () => this.handOver(name) });
+    if (this.canShare(it) && (store.me.users || []).length) out.push({ label: t('share.open'), title: t('share.what'), run: () => { this.sharing = true; this.requestUpdate(); } });
     return out;
   }
 
@@ -781,7 +856,7 @@ class Note extends View {
         <div class="comment-head"><b>${c.agent || who(c.from) || c.author_name}</b>${c.agent ? html` <span class="chip agent-of">${t('comment.agent_of', { name: who(c.from) })}</span>` : nothing} <span>${fmtTime(c.ts)}</span>
           ${c.outcome ? html`<span class="chip unblocked">${t('link.outcome.' + c.outcome)}</span>` : nothing}
           ${c.status ? html`<span class="chip agent-status" data-status=${c.status}>${t('agents.status.' + c.status)}</span>` : nothing}
-          ${c.deleted ? nothing : html`<button class="link" @click=${() => this.makeAction(c)}>${t('thread.make_action')}</button>`}
+          ${c.deleted || this.item.read_only ? nothing : html`<button class="link" @click=${() => this.makeAction(c)}>${t('thread.make_action')}</button>`}
           ${c.deleted || !c.markdown ? nothing : copyButton(c.markdown, 'small')}</div>
         ${c.deleted ? html`<p class="empty">${t('thread.deleted')}</p>` : html`<div class="body" .innerHTML=${c.body_html}></div>`}
       </div>`;
@@ -1186,6 +1261,7 @@ class Note extends View {
   render() {
     const it = this.item;
     if (!it) return nothing;
+    if (it.read_only) return this.sharedPage(it);
     const editable = it.kind !== 'capture';
     if (veiled(it)) return this.veiledPage(it);
     if (it.locked) return this.lockedPage(it);
@@ -1277,6 +1353,7 @@ class Note extends View {
         ${(it.shared_with || []).length ? html`<p class="notice from-others">
           <span>${t('join.shared', { name: it.shared_with.map((n) => who(n)).join(', ') })}</span>
           <button @click=${async () => { if (await this.run(() => store.unjoin(it.id))) { toast(t('join.stopped')); this.reload(); } }}>${t('join.stop')}</button></p>` : nothing}
+        ${this.sharingNotice(it)}
         ${it.needed_for_item && !['done', 'dropped', 'trashed'].includes(it.state) ? html`<p class="notice from-others">
           <span>${t('needs.for', { agent: it.needed_by || t('needs.an_agent') })} <a href=${'i/' + it.needed_for_item.id}>${it.needed_for_item.title}</a></span>
           <button title=${t('needs.untie_hint')} @click=${async () => { if (await this.set('needed_for', '')) { toast(t('needs.untied')); this.reload(); } }}>${t('needs.untie')}</button></p>` : nothing}

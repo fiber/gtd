@@ -217,6 +217,7 @@ func (s *Server) initApp() {
 	m.HandleFunc("POST /api/v1/items/{id}/step", s.user(s.stepBeside))
 	m.HandleFunc("POST /api/v1/items/{id}/wording", s.user(s.wording))
 	m.HandleFunc("POST /api/v1/items/{id}/transcribe", s.user(s.transcribe))
+	m.HandleFunc("POST /api/v1/items/{id}/share", s.user(s.shareItem))
 	m.HandleFunc("POST /api/v1/items/{id}/merge", s.user(s.mergeArea))
 	m.HandleFunc("POST /api/v1/items/{id}/default-area", s.user(s.setDefaultArea))
 	m.HandleFunc("POST /api/v1/items/{id}/on-inbox", s.user(s.setInboxNote))
@@ -761,6 +762,10 @@ func (s *Server) item(w http.ResponseWriter, r *http.Request, a actor) error {
 	}
 	it, err := v.Find(r.PathValue("id"))
 	if err != nil {
+		// Not theirs, but shared with them: the item alone, to read.
+		if sh, e := v.Shared(r.PathValue("id")); e == nil {
+			return reply(w, s.sharedView(v, sh, s.lang(r, a.user)))
+		}
 		return err
 	}
 	iv, err := s.itemView(v, it, s.lang(r, a.user), s.today(), s.notesOpen(r))
@@ -838,6 +843,14 @@ func (s *Server) postOps(w http.ResponseWriter, r *http.Request, a actor) error 
 			}
 		}
 	}
+	// Thread entries for an item that was shared with them, in a space that
+	// is not theirs.
+	if logged, ok, err := s.sharedOps(v, in.Space, in.Ops); ok {
+		if err != nil {
+			return err
+		}
+		return reply(w, map[string]any{"ops": logged, "prompts": []Prompt{}})
+	}
 	if err := s.guardOps(r, v, a.user, in.Ops); err != nil {
 		return err
 	}
@@ -914,19 +927,29 @@ func (s *Server) comments(w http.ResponseWriter, r *http.Request, a actor) error
 	if err != nil {
 		return err
 	}
+	var list []*core.Comment
 	it, err := v.Find(r.PathValue("id"))
 	if err != nil {
-		return err
-	}
-	list, err := v.Comments(it.Space, it.ID)
-	if err != nil {
-		return err
-	}
-	if lockedItem(v, it) {
-		noKeep(w)
-	}
-	if s.veiled(r, v, it) {
-		list = nil // the thread opens with the note
+		// The thread of an item that was shared with them.
+		sh, e := v.Shared(r.PathValue("id"))
+		if e != nil {
+			return err
+		}
+		if it, list, err = sh, nil, nil; true {
+			if list, err = v.SharedComments(sh.ID); err != nil {
+				return err
+			}
+		}
+	} else {
+		if list, err = v.Comments(it.Space, it.ID); err != nil {
+			return err
+		}
+		if lockedItem(v, it) {
+			noKeep(w)
+		}
+		if s.veiled(r, v, it) {
+			list = nil // the thread opens with the note
+		}
 	}
 	tk := s.tokensFor(v, it, s.lang(r, a.user))
 	out := []commentView{}
@@ -980,6 +1003,9 @@ func (s *Server) attachment(w http.ResponseWriter, r *http.Request, a actor) err
 	}
 	sha := r.PathValue("sha")
 	att, ok := v.Blob(sha)
+	if !ok {
+		att, ok = v.SharedBlob(sha) // a file of an item that was shared with them
+	}
 	if !ok || !core.ValidSHA256(sha) || !s.blobOpen(r, v, sha) {
 		return fmt.Errorf("%w: attachment %s", core.ErrNotFound, sha)
 	}
@@ -1124,12 +1150,14 @@ func (s *Server) inbox(w http.ResponseWriter, r *http.Request, a actor) error {
 		nt := notice{Notification: n, N: 1, Seqs: []uint64{n.Seq}, Holds: n.Type == core.NoteAgentNeedsYou}
 		if it, err := v.Find(n.Item); err == nil {
 			nt.Title = it.Title
+		} else if it, err := v.Shared(n.Item); err == nil {
+			nt.Title = it.Title // shared with them, from a space that is not theirs
 		}
 		notes = append(notes, nt)
 	}
 	// Which captures have the model's proposals waiting (the fast lane, ai_inbox.go).
 	ready, unasked := s.inboxReady(v, a.user, caps)
-	out := map[string]any{"captures": briefs(st, caps, s.today(), nil), "notifications": notes, "proposed": ready, "unasked": unasked, "reading": s.reading(a.user)}
+	out := map[string]any{"captures": briefs(st, caps, s.today(), nil), "notifications": notes, "shared": s.sharedWith(v), "proposed": ready, "unasked": unasked, "reading": s.reading(a.user)}
 	if n := s.inboxNote(v, a.user, s.lang(r, a.user)); n != nil {
 		out["note"] = n
 	}

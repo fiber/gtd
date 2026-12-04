@@ -1,0 +1,103 @@
+package core
+
+import (
+	"fmt"
+	"slices"
+)
+
+// Sharing one item with people outside its space (DECISIONS 2026-12-04, the
+// owner's exception to the isolation of spaces): the item names its viewers.
+// A viewer sees that item, its text, its files and its thread, and may write
+// in the thread, also the verdict of a decision an agent asked for. They
+// change nothing else, and see nothing else of the space: not what is in a
+// shared project, not what the item links to.
+
+// MaxViewers is how many people one item can be shared with.
+const MaxViewers = 20
+
+// Notices of sharing.
+const (
+	NoteShared        = "shared"         // an item was shared with the user
+	NoteSharedComment = "shared_comment" // someone wrote in the thread of a shared item
+)
+
+// Shareable says whether an item is of a kind that can be shared: something
+// to do, or a note. Captures are not yet anything; areas are places.
+func Shareable(it *Item) bool {
+	return it.Kind == KindAction || it.Kind == KindProject || it.Kind == KindNote
+}
+
+// CanView says whether user, who need not be a member of the item's space,
+// may see the item and write in its thread: they are named on it, and it
+// may be shared at all. What is marked "no sharing", is confidential or
+// lies in the trash is seen by nobody from outside, whoever was named.
+func CanView(st *State, it *Item, user string) bool {
+	return it != nil && user != "" && slices.Contains(it.Viewers, user) && Shareable(it) &&
+		it.State != StTrashed && !Locked(st, it) && Effective(st, it).Allows(ExitShare)
+}
+
+// validViewers checks the list an item carries.
+func validViewers(it *Item) error {
+	if len(it.Viewers) == 0 {
+		return nil
+	}
+	if !Shareable(it) {
+		return fmt.Errorf("a %s cannot be shared", it.Kind)
+	}
+	if len(it.Viewers) > MaxViewers {
+		return fmt.Errorf("shared with %d people, at most %d", len(it.Viewers), MaxViewers)
+	}
+	for i, u := range it.Viewers {
+		if !ValidID(u) || slices.Contains(it.Viewers[:i], u) {
+			return fmt.Errorf("viewers: %q is no user id, or is named twice", u)
+		}
+	}
+	return nil
+}
+
+// notifyShared tells the people an item was just shared with.
+func notifyShared(res *Result, before, after *Item, op Op) {
+	if before == nil {
+		return
+	}
+	for _, u := range after.Viewers {
+		if !slices.Contains(before.Viewers, u) && u != op.Actor {
+			res.Notifications = append(res.Notifications, Notification{V: Version, User: u, Type: NoteShared,
+				Space: op.Space, Item: after.ID, From: "@" + op.Actor, TS: op.TS})
+		}
+	}
+}
+
+// notifySharedComment tells the others on a shared item that someone wrote
+// in its thread: the viewers when it was someone of the space, and whose
+// item it is when it was a viewer. Whose it is: the member of a personal
+// space, in a shared one the owner, or who made it.
+func notifySharedComment(ws *State, res *Result, c *Comment, op Op) {
+	it := ws.Item(c.Item)
+	if it == nil || len(it.Viewers) == 0 {
+		return
+	}
+	to := slices.Clone(it.Viewers)
+	if h := Holder(ws.Space, it); h != "" && !ws.Space.HasMember(op.Actor) {
+		to = append(to, h)
+	}
+	for i, u := range to {
+		if u == op.Actor || slices.Contains(to[:i], u) || !(ws.Space.HasMember(u) || CanView(ws, it, u)) {
+			continue
+		}
+		res.Notifications = append(res.Notifications, Notification{V: Version, User: u, Type: NoteSharedComment,
+			Space: op.Space, Item: it.ID, Comment: c.ID, From: "@" + op.Actor, TS: op.TS})
+	}
+}
+
+// Holder is whose item it is for the people it is shared with: the member
+// of a personal space; in a shared one its owner, or who made it.
+func Holder(sp *Space, it *Item) string {
+	switch {
+	case sp.Kind == SpacePersonal && len(sp.Members) > 0:
+		return sp.Members[0]
+	case it.Owner != "":
+		return it.Owner
+	}
+	return it.Source.By
+}

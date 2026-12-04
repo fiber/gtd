@@ -155,6 +155,7 @@ func Arrive(it *Item, target *State, in map[string]bool, root, from string, name
 	n.MoreAreas, n.AlsoFor, n.BuildsOn = list(it.MoreAreas), list(it.AlsoFor), list(it.BuildsOn)
 	n.BlockedBy, n.DerivedFrom = list(it.BlockedBy), list(it.DerivedFrom)
 	n.NeededFor = keep(it.NeededFor)
+	n.Viewers = nil // on another server those people are not the same people
 	if n.Area == "" && len(n.MoreAreas) > 0 {
 		n.Area, n.MoreAreas = n.MoreAreas[0], n.MoreAreas[1:]
 	}

@@ -23,6 +23,37 @@
   UI's user-creation page states this. On the home server, guests (Grit, the kids)
   are told so.
 
+## 1a. One item shared by name (owner's decision of 2026-12-04)
+
+"add a user to the 'scope' - eric and/or budi can see the task and comment on
+threads … i would have to explicitly click a 'share with ...' button on these
+tasks or projects. it would still be my task, they can see the task notes but not
+change them."
+
+- An action, project or note carries `viewers`: the ids of users it is shared
+  with. A member of its space sets it (`POST /items/{id}/share {user, off}`, a
+  patch op). Not a capture, not an area; not what is confidential, "no sharing",
+  or locked; not with a member of the space, a service user or oneself. At most 20.
+- `core.CanView(st, item, user)` is the one rule: named on it, a kind that can be
+  shared, not in the trash, not locked, and its tier allows sharing. It is asked on
+  every read and write, so marking the item "no sharing" or trashing it ends what
+  the viewers see at once, whoever is still named.
+- A viewer gets: the item's page reduced to title, state, text, files and whose it
+  is (`sharedView`, in place of `ItemView`, from the same `GET /items/{id}`); its
+  thread; its files; and **Shared with you** in their inbox. Links in the text to
+  other items show as unavailable.
+- A viewer writes one thing: a thread entry (a comment op in the item's space, with
+  them as actor; `core.Apply` allows exactly that). This includes asking back and
+  giving the verdict on a decision an agent asked for (owner: "Yes, they can
+  decide"). Every other op is refused as if the space did not exist.
+- Sharing a project shares the project's own page, not what is in it (owner: "Only
+  the project page").
+- Notices: `shared` to whoever it was just shared with; `shared_comment` to the
+  viewers when someone of the space writes, and to whose item it is when a viewer
+  writes (`core.Holder`).
+- Not included: search, similarity, AI context and MCP see nothing of shared
+  items; an area carried to another server arrives without its viewers.
+
 ## 2. Threads
 - Every item has a comment thread (append-only, `sp/<space>/cm/<item>/<id>`). A
   comment can be deleted by its author (op `delete_comment` leaves a tombstone), but not
