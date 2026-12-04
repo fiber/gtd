@@ -1139,3 +1139,9 @@ a.att-shown { display: block; width: fit-content; max-width: 100%; }
 .chip-rows .chips + .chips { padding-top: 7px; border-top: 1px dashed var(--line-strong); }
 .timefield { display: flex; align-items: center; gap: .5rem; margin-top: .35rem; }
 .timefield input[hidden], .timefield button[hidden] { display: none; }
+.capture-recording { display: flex; align-items: center; gap: .6rem; padding: .5rem .25rem; flex-wrap: wrap; }
+.capture-recording .rec-dot { width: .7rem; height: .7rem; border-radius: 50%; background: var(--bad); animation: rec-blink 1.2s infinite; }
+.capture-recording .rec-time { font-variant-numeric: tabular-nums; font-weight: 600; }
+.capture-recording .rec-note { color: var(--muted); flex: 1; min-width: 10rem; font-size: .9em; }
+@keyframes rec-blink { 50% { opacity: .25; } }
+.att-audio { display: block; width: 100%; max-width: 32rem; margin: .5rem 0; }

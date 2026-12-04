@@ -745,6 +745,11 @@ func (s *Server) capture(w http.ResponseWriter, r *http.Request, a actor) error 
 		lang := s.lang(r, a.user)
 		fallback = s.t(lang, "capture.photo") + " " + s.st.Now().Format(s.t(lang, "format.datetime"))
 	}
+	if strings.TrimSpace(text) == "" && strings.HasPrefix(atts[0].MIME, "audio/") {
+		// Spoken, and no words were understood: the recording says what it is.
+		lang := s.lang(r, a.user)
+		fallback = s.t(lang, "capture.voice") + " " + s.st.Now().Format(s.t(lang, "format.datetime"))
+	}
 	if src.Via == "" {
 		src.Via = "web"
 	}

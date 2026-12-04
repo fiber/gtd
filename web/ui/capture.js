@@ -5,7 +5,7 @@ import { t } from './i18n.js';
 import { View, html, nothing, icon, stateChip, toast, go, chips, privacy, pastedFiles, fileChips, logo } from './widgets.js';
 
 class Capture extends View {
-  static properties = { files: { state: true }, split: { state: true }, done: { state: true }, busy: { state: true }, similar: { state: true }, private: { state: true }, to: { state: true }, detail: { state: true }, picking: { state: true } };
+  static properties = { voice: { state: true }, files: { state: true }, split: { state: true }, done: { state: true }, busy: { state: true }, similar: { state: true }, private: { state: true }, to: { state: true }, detail: { state: true }, picking: { state: true } };
 
   constructor() {
     super();
@@ -33,6 +33,87 @@ class Capture extends View {
   disconnectedCallback() {
     super.disconnectedCallback();
     window.removeEventListener('gtd-privacy', this._privacy);
+    if (this.voice) this.stopVoice(false);
+  }
+
+  // Voice: speak a thought instead of typing it. The recording is always
+  // kept and attached, so that what was said is never lost. Where the
+  // browser can turn speech into text (its own speech service does that, on
+  // the device or at the browser's maker), the words appear in the field as
+  // they are understood. Stop captures both; the cross throws both away.
+  get canRecord() { return !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder); }
+
+  async startVoice() {
+    if (this.voice || this.busy) return;
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { toast(t('capture.voice_denied')); return; }
+    const rec = new MediaRecorder(stream);
+    const v = { stream, rec, chunks: [], before: this.field.value.trim(), said: '', seconds: 0, sr: null, heard: false };
+    rec.ondataavailable = (e) => { if (e.data.size) v.chunks.push(e.data); };
+    rec.start();
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SR) {
+      const lang = store.me?.lang || 'en';
+      const listen = () => {
+        const sr = new SR();
+        sr.lang = (navigator.language || '').toLowerCase().startsWith(lang) ? navigator.language : { de: 'de-DE', en: 'en-US' }[lang] || lang;
+        sr.continuous = true;
+        sr.interimResults = true;
+        sr.onresult = (e) => {
+          let fin = '';
+          let now = '';
+          for (const r of e.results) if (r.isFinal) fin += r[0].transcript; else now += r[0].transcript;
+          v.round = fin;
+          v.heard = true;
+          this.field.value = [v.before, (v.said + ' ' + fin + ' ' + now).replace(/\s+/g, ' ').trim()].filter(Boolean).join(v.before ? '\n' : '');
+          this.grow();
+        };
+        // The service stops listening after a pause: what it understood
+        // is kept, and it listens again while the recording runs.
+        sr.onend = () => {
+          v.said = (v.said + ' ' + (v.round || '')).trim();
+          v.round = '';
+          if (this.voice === v) { try { listen(); } catch { /* the recording goes on without words */ } } else v.ended?.();
+        };
+        sr.onerror = () => {};
+        v.sr = sr;
+        sr.start();
+      };
+      try { listen(); } catch { v.sr = null; }
+    }
+    v.timer = setInterval(() => { v.seconds++; this.requestUpdate(); }, 1000);
+    this.voice = v;
+  }
+
+  // stopVoice ends the recording. With keep it is attached and captured,
+  // together with the words that were understood.
+  async stopVoice(keep) {
+    const v = this.voice;
+    if (!v) return;
+    this.voice = null;
+    clearInterval(v.timer);
+    const recorded = new Promise((done) => { v.rec.onstop = done; });
+    try { v.rec.stop(); } catch { /* it had not started */ }
+    if (v.sr) {
+      // The last words arrive a moment after the stop.
+      const last = new Promise((done) => { v.ended = done; setTimeout(done, 1500); });
+      try { v.sr.stop(); } catch { v.ended(); }
+      await last;
+    }
+    await recorded;
+    for (const track of v.stream.getTracks()) track.stop();
+    if (!keep) {
+      this.field.value = v.before;
+      this.grow();
+      return;
+    }
+    const type = (v.rec.mimeType || v.chunks[0]?.type || 'audio/webm').split(';')[0];
+    const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
+    const d = new Date();
+    const two = (n) => String(n).padStart(2, '0');
+    const stamp = `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}`;
+    if (v.chunks.length) this.files = [...this.files, new File(v.chunks, `voice-${stamp}.${ext}`, { type })];
+    await this.submit();
   }
 
   firstUpdated() { this.first.focus(); }
@@ -246,11 +327,21 @@ class Capture extends View {
             <button class="primary" @click=${() => this.submit(false)}>${t('capture.one_item')}</button>
             <button @click=${() => this.submit(true)}>${t('capture.n_items', { n: this.split.length })}</button>
           </div>` : nothing}
+        ${this.voice ? html`
+          <div class="capture-recording" role="status">
+            <span class="rec-dot"></span>
+            <span class="rec-time">${Math.floor(this.voice.seconds / 60)}:${String(this.voice.seconds % 60).padStart(2, '0')}</span>
+            <span class="rec-note">${t(this.voice.sr ? 'capture.voice_listening' : 'capture.voice_recording')}</span>
+            <button class="primary" @click=${() => this.stopVoice(true)}>${t('capture.voice_stop')}</button>
+            <button class="iconbtn" title=${t('capture.voice_discard')} aria-label=${t('capture.voice_discard')} @click=${() => this.stopVoice(false)}>×</button>
+          </div>` : nothing}
         <div class="capture-bar">
           <label class="iconbtn" title=${t('capture.camera')}>${icon.camera}
             <input type="file" accept="image/*" capture hidden @change=${(e) => this.addFiles(e)}></label>
           <label class="iconbtn" title=${t('capture.file')}>${icon.clip}
             <input type="file" multiple hidden @change=${(e) => this.addFiles(e)}></label>
+          ${this.canRecord ? html`<button class="iconbtn capture-voice" ?disabled=${!!this.voice} title=${t('capture.voice_hint')} aria-label=${t('capture.voice_start')}
+            @click=${() => this.startVoice()}>${icon.mic}</button>` : nothing}
           <button class="iconbtn capture-detail ${this.detail ? 'on' : ''}" title=${t('capture.detail_hint')} aria-pressed=${this.detail ? 'true' : 'false'}
             aria-label=${t('capture.detail')} @click=${() => this.setDetail(!this.detail)}>${icon.lines}</button>
           ${fileChips(this.files, (i) => { this.files = this.files.filter((_, j) => j !== i); })}

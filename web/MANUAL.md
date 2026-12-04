@@ -10,6 +10,7 @@ and buttons are the English ones; German is in Settings.
 | I want to | Where |
 |---|---|
 | get a thought out of my head | **Capture**, or `c`, or Ctrl+N from any page. See *Capture*. |
+| capture without typing | **Speak**, the microphone on the Capture page. See *Capture*. |
 | write a document with others | A shared space. See *Shared documents*. |
 | be told on my phone when something needs me | **Settings › This device › Notifications on this device**. See *Settings*. |
 | be reminded of an action at a time | **Not before** with **Add a time**; with notifications on, the phone says "It is time". See *The model*. |
@@ -126,6 +127,15 @@ always has it.
   are kept whole as the notes.
 - Shift+Enter adds a line. Pasting several lines asks whether that is one item or
   one per line.
+- **Speak** (the microphone): tap it, say the thought, tap **Stop and capture**.
+  The recording is attached to the capture and can be played on its page, so
+  what you said is never lost. Where the browser can, its own speech service
+  turns your words into text as you speak, and that text is the capture; it
+  listens in the language gtd is set to. That service runs on the device or at
+  the maker of the browser (Google for Chrome, Apple for Safari), not on the gtd
+  server. Where the browser cannot, or understood nothing, the capture is the
+  recording, titled "Voice note" with the time. The cross throws the recording
+  away. The browser asks once for the microphone.
 - **Title + text** (the button with the lines, beside the paperclip) gives you two fields, for something you want to
   spell out: a title, and a text in which Enter is a new line and Markdown works.
   Enter in the title goes to the text; Ctrl+Enter (⌘+Enter) captures. The result is
