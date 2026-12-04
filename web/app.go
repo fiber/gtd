@@ -226,6 +226,7 @@ func (s *Server) initApp() {
 	m.HandleFunc("POST /api/v1/push/off", s.user(s.pushOff))
 	m.HandleFunc("POST /api/v1/push/test", s.user(s.pushTest))
 	m.HandleFunc("GET /api/v1/recent", s.user(s.recent))
+	m.HandleFunc("GET /api/v1/trash", s.user(s.trash))
 	m.HandleFunc("POST /api/v1/recent/{id}/undo", s.user(s.undoRecent))
 	m.HandleFunc("POST /api/v1/items/{id}/hold", s.user(s.hold))
 	m.HandleFunc("DELETE /api/v1/items/{id}/hold", s.user(s.release))

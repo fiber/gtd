@@ -13,6 +13,7 @@ and buttons are the English ones; German is in Settings.
 | capture without typing | **Speak**, the microphone on the Capture page. See *Capture*. |
 | paste a note or a capture into another program | The **copy** button (two sheets): on the captured text in Clarify, and beside Edit on an item's page. |
 | let a colleague read one task and answer in its thread | **⋯ › Share with…** on the task. See *Sharing one item*. |
+| see what I threw away, or get it back | **Trash**, the bin in the title bar. See *The trash*. |
 | get rid of something for good | **Trash** it. After 30 days in the trash it is removed with its thread, history and files. See *Clarify*. |
 | get the words of a recording afterwards | **Transcribe** under the recording on its page, where a speech model is set up. See *Capture*. |
 | write a document with others | A shared space. See *Shared documents*. |
@@ -797,6 +798,13 @@ older than two days. **✦ Propose decisions** adds a proposal to each.
 - The day shown is the day it was finished, even if it was edited later.
 - **Copy as text** gives a status report.
 
+### The trash
+
+The bin in the title bar opens **Trash**: everything you threw away, the last
+first, with how long ago and the day it will be removed for good (30 days after
+it was thrown away or last changed). **Restore** on a line brings it back to
+where it was; a click on the line opens it.
+
 ### Recent changes and Undo
 
 "What did I just click?" The arrow that turns back, in the title bar (or the `u`
@@ -853,7 +861,7 @@ An assistant such as Claude connects to gtd with a token you make for it. It can
 read, capture into your inbox, comment, and write notes. It cannot complete, move
 or delete anything.
 
-**Agents** is a tab of **Engage**, beside Waiting for; the tab shows how many
+**Agents** is a page of its own, in the title bar; its entry shows how many
 agents need you. It has two parts. On top, the work agents have reported, ordered by
 what it needs from you. Below, **Your agents**: every assistant you have a token
 for and every runner, with when it last connected and how many actions wait for
@@ -939,7 +947,7 @@ Claude Desktop and other MCP clients take the same three things.
 **What an agent does there**
 
 - `report`: where its work stands (working, needs you, done, failed). The task
-  appears under **Engage › Agents**, ordered by what it needs from you. With
+  appears under **Agents**, ordered by what it needs from you. With
   "needs you" the agent names in one line what you are to do or answer. The
   task's page shows that line at the top, with who said it and how many
   decisions wait for your word. It cannot be dismissed: it stays, there and
@@ -953,7 +961,7 @@ Claude Desktop and other MCP clients take the same three things.
   any capture, and says at the top which agent's task waits for it. You clarify
   it as usual: do it, give it to someone, hand it to another agent, or trash it.
   The agent's task lists these under **Waits for these tasks** and stands under
-  **Blocked** in Engage › Agents while one is open. Done lets the agent go on;
+  **Blocked** on the Agents page while one is open. Done lets the agent go on;
   dropped or trashed tells it that this will not happen. **Not needed for it**
   on such a task takes it off the agent's list and keeps the task.
 - `standing`: it looks where its task stands (your answers, the decisions,

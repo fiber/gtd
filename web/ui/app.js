@@ -16,6 +16,7 @@ import './board.js';
 import './admin.js';
 import './done.js';
 import './recent.js';
+import './trash.js';
 import './push.js';
 import './more.js';
 import './people.js';
@@ -35,7 +36,7 @@ import { newNote } from './notes.js';
 const BAR = 5;
 const NAV = [
   ['/', 'nav.capture', 'capture'], ['/inbox', 'nav.inbox', 'inbox'], ['/engage', 'nav.engage', 'engage'], ['/notes', 'nav.notes', 'notes'], ['/search', 'nav.search', 'search'],
-  ['/calendar', 'nav.calendar', 'calendar'], ['/projects', 'nav.projects', 'projects'], ['/people', 'nav.people', 'people'],
+  ['/calendar', 'nav.calendar', 'calendar'], ['/projects', 'nav.projects', 'projects'], ['/people', 'nav.people', 'people'], ['/agents', 'nav.agents', 'agents'],
   ['/review', 'nav.review', 'review'], ['/board', 'nav.board', 'board'],
   ['/settings', 'nav.settings', 'settings'],
 ];
@@ -366,13 +367,8 @@ class App extends LitElement {
       ${net.queued ? html`<span class="net-queue">${t(net.queued === 1 ? 'offline.waiting_one' : 'offline.waiting', { n: net.queued })}</span>` : nothing}</a>`;
   }
 
-  // Agents is a tab of Engage: its old address leads there.
   where() {
-    const p = appPath();
-    if (p !== '/agents') return p;
-    history.replaceState({ ...history.state, view: { ...history.state?.view, tab: 'agents' } }, '', BASE + '/engage');
-    document.querySelector('gtd-engage')?.setTab('agents'); // already on Engage: it is not made anew
-    return '/engage';
+    return appPath();
   }
 
   view() {
@@ -396,6 +392,8 @@ class App extends LitElement {
     if (p === '/review') return html`<gtd-review></gtd-review>`;
     if (p === '/done') return html`<gtd-done></gtd-done>`;
     if (p === '/recent') return html`<gtd-recent></gtd-recent>`;
+    if (p === '/agents') return html`<gtd-agents></gtd-agents>`;
+    if (p === '/trash') return html`<gtd-trash></gtd-trash>`;
     if (p === '/sweep') return html`<gtd-sweep></gtd-sweep>`;
     if (p === '/help') return html`<gtd-help></gtd-help>`;
     if (p === '/board') return html`<gtd-board></gtd-board>`;
@@ -438,6 +436,7 @@ class App extends LitElement {
       <a href=${rel(href)} class="nav-item ${active(href) ? 'on' : ''}">
         ${icon[name]}<span class="text">${t(key)}</span>
         ${href === '/inbox' && this.inbox ? html`<span class="count">${this.inbox}</span>` : nothing}
+        ${href === '/agents' && this.agentsWaiting ? html`<span class="count" title=${t('agents.group.needs_you')}>${this.agentsWaiting}</span>` : nothing}
       </a>`;
     return html`
       ${setAccent(store.me.look)}<nav style=${barStyle(store.me.look)}>
@@ -451,6 +450,7 @@ class App extends LitElement {
           <span class="nav-gap"></span>
           ${this.nextChip()}
           <a class="nav-item tool ${active('/recent') ? 'on' : ''}" href="recent" title=${t('recent.hint')}>${icon.undo}<span class="text">${t('recent.title')}</span></a>
+          <a class="nav-item tool ${active('/trash') ? 'on' : ''}" href="trash" title=${t('trash.hint')}>${icon.trash}<span class="text">${t('trash.title')}</span></a>
           <a class="nav-item tool ${active('/help') ? 'on' : ''}" href="help" title=${t('nav.help')}>${icon.help}<span class="text">${t('nav.help')}</span></a>
           <button class="nav-item tool privacy ${this.private ? 'on' : ''}" title=${t('capture.private_hint')} aria-pressed=${this.private}
             @click=${() => { this.private = !this.private; privacy.set(this.private); }}>

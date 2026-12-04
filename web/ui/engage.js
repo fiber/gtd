@@ -37,9 +37,9 @@ class Engage extends View {
   }
 
   async reload() {
-    if (this.tab === 'agents') { // the tab shows the agents' own list
-      this.data = { items: [] };
-      try { this.agentsWaiting = (await store.agents()).waiting; } catch { /* the list says so itself */ }
+    if (this.tab === 'agents') { // once a tab here: Agents has its own page
+      this.tab = '';
+      go('/agents');
       return;
     }
     const a = this.answers;
@@ -197,8 +197,7 @@ class Engage extends View {
     }
     const d = this.data;
     if (this.tab === 'place') return this.placing(d);
-    const tabs = [['', 'engage.tab.next'], ['today', 'engage.tab.today'], ['waiting', 'engage.tab.waiting'], ['dates', 'engage.tab.dates'], ['agents', 'nav.agents']];
-    const needs = this.agentsWaiting ?? document.querySelector('gtd-app')?.agentsWaiting; // agents that need the user
+    const tabs = [['', 'engage.tab.next'], ['today', 'engage.tab.today'], ['waiting', 'engage.tab.waiting'], ['dates', 'engage.tab.dates']];
     const items = (d?.items || []).filter((b) => !this.hidden.includes(b.id));
     if (d?.back !== undefined) this.back = d.back; // kept across the tabs that do not say
     const back = this.back;
@@ -206,8 +205,7 @@ class Engage extends View {
     return html`
       <header class="bar"><h1>${t('nav.engage')}</h1><a class="button" href="people">${t('people.title')}</a></header>
       <div class="tabs">${tabs.map(([k, label]) => html`
-        <button class=${this.tab === k ? 'on' : ''} @click=${() => this.setTab(k)}>${t(label)}${k === 'agents' && needs ? html` <span class="count">${needs}</span>` : nothing}${k === 'waiting' && back ? html` <span class="count" title=${t('engage.back')}>${back}</span>` : nothing}</button>`)}</div>
-      ${this.tab === 'agents' ? html`<gtd-agents embedded></gtd-agents>` : nothing}
+        <button class=${this.tab === k ? 'on' : ''} @click=${() => this.setTab(k)}>${t(label)}${k === 'waiting' && back ? html` <span class="count" title=${t('engage.back')}>${back}</span>` : nothing}</button>`)}</div>
       ${this.tab ? nothing : html`
         <div class="questions">
           <div><label>${t('engage.where')}</label>${chips(d?.contexts || [], this.answers.context, (v) => this.answer('context', v), d?.active?.context || [])}</div>

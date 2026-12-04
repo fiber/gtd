@@ -416,6 +416,7 @@ export const store = {
   pushOff: (endpoint) => post('/push/off', { endpoint }),
   pushTest: () => post('/push/test', {}),
   recent: () => request('GET', '/recent', undefined, false, { fresh: true }),
+  trash: () => request('GET', '/trash', undefined, false, { fresh: true }),
   undoRecent: (id) => post(`/recent/${encodeURIComponent(id)}/undo`, {}),
   done: (filter) => get('/done?' + new URLSearchParams(Object.entries(filter).filter(([, v]) => v !== '' && v != null))),
   wording: (id) => post(`/items/${encodeURIComponent(id)}/wording`, {}),

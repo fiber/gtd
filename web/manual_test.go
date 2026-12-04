@@ -39,7 +39,7 @@ func TestManualIsCurrent(t *testing.T) {
 			t.Errorf("MANUAL.md does not mention gtdtool's option -%s", f[1])
 		}
 	}
-	for _, page := range []string{"Inbox", "Engage", "Notes", "Search", "Calendar", "Projects", "People", "Agents", "Review", "Board", "Areas", "Settings", "Administration", "Capture", "Recent changes"} {
+	for _, page := range []string{"Inbox", "Engage", "Notes", "Search", "Calendar", "Projects", "People", "Agents", "Review", "Board", "Areas", "Settings", "Administration", "Capture", "Recent changes", "Trash"} {
 		if !strings.Contains(manual, "**"+page) {
 			t.Errorf("MANUAL.md does not name the page %s in bold", page)
 		}
