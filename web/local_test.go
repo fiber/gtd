@@ -555,7 +555,7 @@ func TestAgentsPageListsAssistants(t *testing.T) {
 		}
 	}
 	robin.ok("GET", "/api/v1/agents", nil, &out)
-	if len(out.Runs) != 0 || len(out.Assistants) != 1 || out.Assistants[0].Name != "nis-agent" || out.Assistants[0].Waiting != 1 || out.Assistants[0].Runner {
+	if len(out.Runs) != 1 || len(out.Assistants) != 1 || out.Assistants[0].Name != "nis-agent" || out.Assistants[0].Waiting != 1 || out.Assistants[0].Runner {
 		t.Errorf("agents: %+v", out)
 	}
 }

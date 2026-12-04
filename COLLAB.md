@@ -259,6 +259,11 @@ Built (2026-11-23), `mcp/` and `web/mcp.go`:
   answers, without writing; both list `needs` (id, title, state, with, result) and
   `blocked`. `capture` takes `agent` and `session`: the capture, like a needed
   task, is then offered in Clarify for the project of that task.
+- **On an action the user gave** (2026-12-04). `report`, `ask` and `standing` take
+  `item_id` in place of `session`: an item that waits for the agent (`waiting_on`,
+  `core.SameAgent`) or that it began. The comment goes into that item's thread with
+  the agent, status and topic as on its own tasks; no capture is made.
+  `core.AgentGiven` reads such a thread for the Agents list.
 - **`update_note(id, rev, text, title?)`** replaces the text of a note an assistant
   wrote: `generated`, `source.via = mcp` (set by `add_note` from now on), and for a
   token bound to an area `source.ref` equal to its label. `rev` must be the note's

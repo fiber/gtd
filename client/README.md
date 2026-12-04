@@ -151,6 +151,21 @@ The answer is a `Standing`:
 - `st.UserWrote`: their lines since your last report.
 - `st.Decisions`: every decision of the task and where it stands.
 
+### An action the user gave you
+
+An action that waits for your program (`WaitingFor`, or what `Waiter` hands you)
+is the user's, not a task you began. Say where it stands on the action itself,
+with its id in place of a session:
+
+```go
+given := client.Task{Agent: "nuro", Item: n.Item.ID}
+st, err := c.Report(ctx, given, client.Done, "Redacted and merged.")
+```
+
+`Ask` and `Where` take the same `Task`. A question asked this way is a decision
+on that action's page; written as a plain `Comment` it is a line like any other
+and the user is not asked anything.
+
 ### Asking for a decision
 
 One `Ask` per decision, under a short key. The user sees each by itself, can ask

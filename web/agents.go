@@ -33,8 +33,10 @@ type agentRun struct {
 	Open   int       `json:"open_decisions,omitempty"`
 	// Needs is how many tasks the agent put into the inbox for this work,
 	// NeedsOpen how many of them are still to be done.
-	Needs     int `json:"needs,omitempty"`
-	NeedsOpen int `json:"needs_open,omitempty"`
+	// Given: the user set it to wait for the agent; the agent did not start it.
+	Given     bool `json:"given,omitempty"`
+	Needs     int  `json:"needs,omitempty"`
+	NeedsOpen int  `json:"needs_open,omitempty"`
 }
 
 // markAgentLink notes that a link is collected by an agent's runner.
@@ -94,11 +96,35 @@ func (s *Server) agentRuns(v *store.View, user string) ([]agentRun, error) {
 			}
 		}
 	}
+	// What the user set to wait for one of their agents, and the agent never
+	// reported on as its own work: given to it, with or without a word since.
+	names, given := []string{}, map[string]bool{}
+	for _, a := range s.assistants(v, user) {
+		names = append(names, a.Name)
+	}
+	for _, sp := range v.Spaces() {
+		st, err := v.State(sp.ID)
+		if err != nil || len(names) == 0 {
+			continue
+		}
+		for _, it := range core.WaitingFor(st, user) {
+			at := slices.IndexFunc(names, func(n string) bool { return core.SameAgent(it.WaitingOn, n) })
+			if _, known := states[it.ID]; known || at < 0 {
+				continue
+			}
+			thread, err := v.Comments(sp.ID, it.ID)
+			if err != nil {
+				return nil, err
+			}
+			runs = append(runs, core.AgentGiven(it, thread, names[at]))
+			states[it.ID], given[it.ID] = st, true
+		}
+	}
 	core.SortAgentRuns(runs)
 	out := []agentRun{}
 	for _, r := range runs {
 		out = append(out, agentRun{Brief: brief(states[r.Item.ID], r.Item, today, nil), Agent: r.Agent, Status: r.Status,
-			Line: r.Line, At: r.At, Since: r.Since, Handed: isHanded[r.Item.ID], Open: r.Open,
+			Line: r.Line, At: r.At, Since: r.Since, Handed: isHanded[r.Item.ID], Open: r.Open, Given: given[r.Item.ID],
 			Needs: needs[r.Item.ID][0], NeedsOpen: needs[r.Item.ID][1]})
 	}
 	return out, nil

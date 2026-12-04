@@ -862,7 +862,15 @@ read, capture into your inbox, comment, and write notes. It cannot complete, mov
 or delete anything.
 
 **Agents** is a page of its own, in the title bar; its entry shows how many
-agents need you. It has two parts. On top, the work agents have reported, ordered by
+agents need you. Work is grouped by where it stands: **Needs you**, **Failed**,
+**Done, to look at**, **Blocked** (it waits for tasks it put into your inbox),
+**Working**, and **Given to it, no word yet**: actions you set to wait for an
+agent on which it has not written a line. **Nudge** on a line of the last three
+groups writes one line into that thread asking where it stands; an agent that
+is listening answers there. **Nudge all** does it for a whole group, after
+asking once more. Under **Done, to look at** each action has **Done**, and
+**All done** closes the whole group after asking once more: the agent cannot
+close anything, so what it reports done waits there for you. It has two parts. On top, the work agents have reported, ordered by
 what it needs from you. Below, **Your agents**: every assistant you have a token
 for and every runner, with when it last connected and how many actions wait for
 it. A token alone puts nothing into the upper part: an agent shows there once it
@@ -952,6 +960,10 @@ Claude Desktop and other MCP clients take the same three things.
   task's page shows that line at the top, with who said it and how many
   decisions wait for your word. It cannot be dismissed: it stays, there and
   under **From others**, until you have answered or decided, or closed the task.
+- `report` and `ask` also work on an action you gave to an agent (set to wait
+  for it): the agent names the action, and its status and its questions then
+  stand on that action. It moves on the Agents page from **Given to it, no
+  word yet** to where it stands, and its questions are decisions on its page.
 - `ask`: one decision it needs, under a short key, with options and what it would
   choose. On the task's page these are under **Decisions**. **Ask back** keeps one
   open and the agent answers there; **Decide** makes what you wrote the verdict.

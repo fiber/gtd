@@ -26,8 +26,11 @@ const (
 	// agent put into the user's inbox for it are open (Needs), and nothing
 	// else is asked of the user on the task itself.
 	AgentBlocked = "blocked"
-	AgentDone    = "done" // finished: the user looks at the result
-	AgentFailed  = "failed"
+	// AgentQueued is never reported either: an action the user set to wait
+	// for an agent, on which that agent has not said a word yet (AgentGiven).
+	AgentQueued = "queued"
+	AgentDone   = "done" // finished: the user looks at the result
+	AgentFailed = "failed"
 )
 
 // A decision an agent's work needs from the user (Decisions). The agent
@@ -329,7 +332,7 @@ func firstLine(s string) string {
 	return string(r)
 }
 
-var agentRank = []string{AgentNeedsYou, AgentFailed, AgentDone, AgentBlocked, AgentWorking}
+var agentRank = []string{AgentNeedsYou, AgentFailed, AgentDone, AgentBlocked, AgentWorking, AgentQueued}
 
 // SortAgentRuns orders agent work by what it asks of the user: questions
 // first, then failures, then finished work to look at, each oldest first,
@@ -341,6 +344,8 @@ func SortAgentRuns(runs []AgentRun) {
 		switch {
 		case ra != rb:
 			return ra < rb
+		case a.Status == AgentQueued && !a.Since.Equal(b.Since):
+			return a.Since.After(b.Since) // what was given last comes first
 		case a.Status == AgentWorking && !a.At.Equal(b.At):
 			return a.At.After(b.At)
 		case a.Status != AgentWorking && !a.Since.Equal(b.Since):
@@ -393,4 +398,45 @@ func Needs(task string, items []*Item) (needs []Need, open int) {
 	}
 	sort.Slice(needs, func(i, j int) bool { return needs[i].Item.ID < needs[j].Item.ID })
 	return needs, open
+}
+
+// AgentGiven reads where an action stands that the user set to wait for an
+// agent without the agent having started it (no report began it, no link
+// carries it): AgentQueued until that agent writes in its thread, then what
+// its entries say, as for any agent work. A line of the user after the
+// agent's last word means it is with the agent again.
+func AgentGiven(it *Item, thread []*Comment, agent string) AgentRun {
+	run := AgentRun{Item: it, Agent: agent, Status: AgentQueued, Since: it.Updated}
+	for _, c := range thread {
+		switch {
+		case c.Deleted:
+		case c.From == "":
+			if !run.At.IsZero() && run.Status != AgentWorking {
+				run.Status, run.Since = AgentWorking, c.TS
+			}
+		case SameAgent(c.From, agent) && c.Outcome == "":
+			status := c.Status
+			if status == "" {
+				status = AgentWorking
+			}
+			if status == AgentAsks {
+				status = AgentNeedsYou
+			}
+			if line := firstLine(c.Body); line != "" {
+				run.Line = line
+			}
+			if run.At = c.TS; run.Status != status {
+				run.Status, run.Since = status, c.TS
+			}
+		}
+	}
+	for _, d := range Decisions(thread) {
+		if d.Open() {
+			run.Open++
+			if d.Waits && run.Status == AgentWorking {
+				run.Status, run.Since = AgentNeedsYou, d.Entries[len(d.Entries)-1].TS
+			}
+		}
+	}
+	return run
 }

@@ -535,3 +535,87 @@ func TestAgentNeeds(t *testing.T) {
 		t.Errorf("a capture of the agent: project %q offered", offered)
 	}
 }
+
+// TestAgentQueue: an action the user set to wait for one of their agents is
+// on the Agents list although the agent never reported it as its own work:
+// queued until the agent says a word in its thread, then working.
+func TestAgentQueue(t *testing.T) {
+	s := newSite(t)
+	anyAI(t, s, "robin")
+	robin := s.login("robin")
+	m := s.mcp("robin", store.ScopeMCP) // its token is labelled "assistant"
+	var made [2]string
+	for i, text := range []string{"BUG 01: retry on a closed socket", "BUG 02: token in the log"} {
+		var c struct{ ID string }
+		robin.ok("POST", "/api/v1/capture", map[string]any{"text": text}, &c)
+		robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{
+			{"type": "transition", "item": c.ID, "base_rev": 1, "changes": []map[string]any{{"field": "kind", "new": "action"}, {"field": "state", "new": "next"}}},
+			{"type": "patch", "item": c.ID, "base_rev": 2, "changes": []map[string]any{{"field": "waiting_on", "new": "Assistant"}}}}}, nil)
+		made[i] = c.ID
+	}
+	type run struct{ ID, Status, Agent, Line string }
+	list := func() map[string]run {
+		var out struct{ Runs []run }
+		robin.ok("GET", "/api/v1/agents", nil, &out)
+		by := map[string]run{}
+		for _, r := range out.Runs {
+			by[r.ID] = r
+		}
+		return by
+	}
+	by := list()
+	if len(by) != 2 || by[made[0]].Status != core.AgentQueued || by[made[0]].Agent != "assistant" {
+		t.Fatalf("given and not started: %+v", by)
+	}
+	m.ok("comment", map[string]any{"item_id": made[0], "text": "Reproduced. Fix is in review.", "agent": "assistant"})
+	by = list()
+	if by[made[0]].Status != core.AgentWorking || by[made[0]].Line != "Reproduced. Fix is in review." || by[made[1]].Status != core.AgentQueued {
+		t.Errorf("after a word of the agent: %+v", by)
+	}
+	// The agent says where a given action stands on the action itself, and
+	// asks there: a status and a decision, not a comment that looks like any other.
+	me := map[string]any{"agent": "assistant", "item_id": made[1]}
+	and := func(kv map[string]any) map[string]any {
+		for k, v := range me {
+			kv[k] = v
+		}
+		return kv
+	}
+	st := m.ok("ask", and(map[string]any{"key": "redact", "question": "Redact the token, or drop the line?"}))
+	if st["item_id"] != made[1] || st["started"] != false {
+		t.Errorf("ask on a given action: %+v", st)
+	}
+	if by = list(); len(by) != 2 || by[made[1]].Status != core.AgentNeedsYou {
+		t.Errorf("after the ask: %+v", by)
+	}
+	var thread []struct {
+		Topic    string
+		Decision *struct{ Open bool }
+	}
+	robin.ok("GET", "/api/v1/items/"+made[1]+"/comments", nil, &thread)
+	if len(thread) != 1 || thread[0].Topic != "redact" || thread[0].Decision == nil || !thread[0].Decision.Open {
+		t.Errorf("the decision on the action: %+v", thread)
+	}
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{
+		{"type": "comment", "item": made[1], "payload": map[string]string{"body": "Redact it.", "topic": "redact", "status": core.Decided}}}}, nil)
+	verdict, _ := json.Marshal(m.ok("standing", me))
+	if !strings.Contains(string(verdict), `"verdict":"Redact it."`) {
+		t.Errorf("the standing of a given action: %s", verdict)
+	}
+	m.ok("report", and(map[string]any{"status": "done", "message": "Redacted and merged."}))
+	if by = list(); by[made[1]].Status != core.AgentDone {
+		t.Errorf("after done: %+v", by)
+	}
+	// Not on something that was not given to it.
+	var own struct{ ID string }
+	robin.ok("POST", "/api/v1/capture", map[string]any{"text": "Robin's own"}, &own)
+	if _, _, _, code := m.call("report", map[string]any{"agent": "assistant", "item_id": own.ID, "status": "done", "message": "Mine now."}); code != -32602 {
+		t.Errorf("a report on an item that does not wait for the agent: %v", code)
+	}
+	// The agent's own list holds what it began, not what it was given: a
+	// program that waits tells new work from its own tasks by that.
+	work, _ := json.Marshal(m.ok("list_agent_work", map[string]any{}))
+	if strings.Contains(string(work), "BUG 0") {
+		t.Errorf("the agent's list: %s", work)
+	}
+}

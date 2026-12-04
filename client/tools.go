@@ -133,6 +133,10 @@ type Task struct {
 	Agent   string // the agent's name, such as "nuro"
 	Session string // a stable id of this piece of work
 	Title   string // what it is, in a few words; used when the task begins
+	// Item, in place of Session: the id of an action the user gave to the
+	// agent (it waits for it). Reports and questions then go into that
+	// action's thread, and no task of the agent's own is begun.
+	Item string
 }
 
 // Standing is the answer to a Report or an Ask: where the task stands.
@@ -194,7 +198,7 @@ func (s *Standing) Decision(key string) *Decision {
 // their list.
 func (c *Client) Report(ctx context.Context, t Task, status, message string) (*Standing, error) {
 	var out Standing
-	err := c.Call(ctx, "report", map[string]string{"agent": t.Agent, "session": t.Session, "title": t.Title,
+	err := c.Call(ctx, "report", map[string]string{"agent": t.Agent, "session": t.Session, "item_id": t.Item, "title": t.Title,
 		"status": status, "message": message}, &out)
 	if err != nil {
 		return nil, err
@@ -214,7 +218,7 @@ type Question struct {
 // its key. Only the user decides: the verdict arrives in the Standing of a
 // later Ask or Report, and Waiter tells when there is one.
 func (c *Client) Ask(ctx context.Context, t Task, q Question) (*Standing, error) {
-	args := map[string]any{"agent": t.Agent, "session": t.Session, "title": t.Title, "key": q.Key, "question": q.Text}
+	args := map[string]any{"agent": t.Agent, "session": t.Session, "item_id": t.Item, "title": t.Title, "key": q.Key, "question": q.Text}
 	if len(q.Options) > 0 {
 		args["options"] = q.Options
 	}
@@ -248,7 +252,7 @@ func (c *Client) Need(ctx context.Context, t Task, task, details string) (*Stand
 // would answer.
 func (c *Client) Where(ctx context.Context, t Task) (*Standing, error) {
 	var out Standing
-	if err := c.Call(ctx, "standing", map[string]string{"agent": t.Agent, "session": t.Session}, &out); err != nil {
+	if err := c.Call(ctx, "standing", map[string]string{"agent": t.Agent, "session": t.Session, "item_id": t.Item}, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
