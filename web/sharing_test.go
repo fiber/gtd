@@ -212,6 +212,35 @@ func TestSharing(t *testing.T) {
 	if !strings.Contains(string(st), `"state":"decided"`) || !strings.Contains(string(st), `"verdict":"Report"`) {
 		t.Errorf("the agent's standing after Robin sent it: %s", st)
 	}
+	// Naming someone in a thread entry tells them, if they can see the item:
+	// Dana once (as mentioned, not also as "new in a shared thread"); Jo, who
+	// cannot see it, is told nothing, and Robin is told that.
+	var said struct {
+		Unseen []struct{ User, Item string } `json:"unseen_mentions"`
+	}
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{
+		comment(task, "@[user:dana] and @[user:jo], I need your thoughts on this.", nil)}}, &said)
+	if len(said.Unseen) != 1 || said.Unseen[0].User != "jo" || said.Unseen[0].Item != task {
+		t.Errorf("who could not be told: %+v", said.Unseen)
+	}
+	in.Notifications = nil
+	dana.ok("GET", "/api/v1/inbox", nil, &in)
+	mentions, others := 0, 0
+	for _, n := range in.Notifications {
+		if n.Type == core.NoteMention && n.From == "@robin" {
+			mentions++
+		} else if n.Type == core.NoteSharedComment {
+			others++
+		}
+	}
+	if mentions != 1 {
+		t.Errorf("Dana's notices after being named: %+v", in.Notifications)
+	}
+	in.Notifications = nil
+	jo.ok("GET", "/api/v1/inbox", nil, &in)
+	if len(in.Notifications) != 0 {
+		t.Errorf("Jo, who cannot see it, was told: %+v", in.Notifications)
+	}
 	// What cannot be shared: a capture, and with someone twice it is once.
 	var cap struct{ ID string }
 	robin.ok("POST", "/api/v1/capture", map[string]any{"text": "not yet anything"}, &cap)

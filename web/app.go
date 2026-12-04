@@ -869,7 +869,11 @@ func (s *Server) postOps(w http.ResponseWriter, r *http.Request, a actor) error 
 	if logged == nil {
 		logged = []core.Op{}
 	}
-	return reply(w, map[string]any{"ops": logged, "prompts": s.prompts(v, in.Space, logged)})
+	out := map[string]any{"ops": logged, "prompts": s.prompts(v, in.Space, logged)}
+	if unseen := s.unseenMentions(a.user, logged); len(unseen) > 0 {
+		out["unseen_mentions"] = unseen // named in a thread entry, and cannot see the item: not told
+	}
+	return reply(w, out)
 }
 
 // prompts: when an action was completed and its project has no next action

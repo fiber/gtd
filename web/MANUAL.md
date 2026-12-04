@@ -628,7 +628,11 @@ no verdict: a decision is yours to send. They cannot change
 the item and see nothing else of yours: sharing a project shows its own page,
 not the actions and notes in it, and links to other items stay closed to them.
 The item says at the top who it is shared with; the × beside a name ends it.
-You are told when they write, and they when you do. A thread entry you were
+You are told when they write, and they when you do. Naming someone in a
+thread entry (`@` and their name, first name or user ID) tells them, under
+**From others** as "You were mentioned", if they can see the item: a member of
+its space, or someone it is shared with. If they cannot, gtd says so when you
+add the entry and offers to share the item with them. A thread entry you were
 told about and have not dismissed yet is marked with a coloured bar, on any
 item's page. Something marked "No
 sharing" or confidential cannot be shared, and trashing it hides it from them.

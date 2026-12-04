@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 )
 
@@ -19,6 +20,7 @@ const MaxViewers = 20
 const (
 	NoteShared        = "shared"         // an item was shared with the user
 	NoteSharedComment = "shared_comment" // someone wrote in the thread of a shared item
+	NoteMention       = "mention"        // someone named the user in a thread entry they can see
 )
 
 // Shareable says whether an item is of a kind that can be shared: something
@@ -101,6 +103,9 @@ func notifySharedComment(ws *State, res *Result, c *Comment, op Op) {
 		to = append(to, h)
 	}
 	for i, u := range to {
+		if slices.Contains(c.Mentions, u) {
+			continue // told already, as mentioned
+		}
 		if u == op.Actor || slices.Contains(to[:i], u) || !(ws.Space.HasMember(u) || CanView(ws, it, u)) {
 			continue
 		}
@@ -119,4 +124,25 @@ func Holder(sp *Space, it *Item) string {
 		return it.Owner
 	}
 	return it.Source.By
+}
+
+// reMention is the token a picker puts into a text for a person (SPEC §3.3).
+var reMention = regexp.MustCompile(`@\[user:([a-z0-9-]{1,64})\]`)
+
+// MentionedIn lists the users a text names by token, in order.
+func MentionedIn(text string) []string {
+	var out []string
+	for _, m := range reMention.FindAllStringSubmatch(text, -1) {
+		out = append(out, m[1])
+	}
+	return out
+}
+
+// notifyMentions tells everyone a thread entry names (Comment.Mentions:
+// only people who can see the item).
+func notifyMentions(res *Result, c *Comment, op Op) {
+	for _, u := range c.Mentions {
+		res.Notifications = append(res.Notifications, Notification{V: Version, User: u, Type: NoteMention,
+			Space: op.Space, Item: c.Item, Comment: c.ID, From: "@" + op.Actor, TS: op.TS})
+	}
 }

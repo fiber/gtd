@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -148,6 +149,30 @@ func (s *Server) releaseEntry(w http.ResponseWriter, r *http.Request, a actor) e
 		return err
 	}
 	return reply(w, map[string]any{"agent_sees": next})
+}
+
+// unseenMentions lists the people a just-written thread entry names who
+// cannot see its item, so that the page can say so and offer to share.
+func (s *Server) unseenMentions(user string, logged []core.Op) []map[string]string {
+	var out []map[string]string
+	for _, op := range logged {
+		if op.Type != core.OpComment {
+			continue
+		}
+		var c core.Comment
+		if json.Unmarshal(op.Payload, &c) != nil {
+			continue
+		}
+		for _, id := range core.MentionedIn(c.Body) {
+			u := s.st.User(id)
+			if u == nil || u.Service || u.Disabled || id == user || slices.Contains(c.Mentions, id) ||
+				slices.ContainsFunc(out, func(m map[string]string) bool { return m["user"] == id && m["item"] == c.Item }) {
+				continue
+			}
+			out = append(out, map[string]string{"user": id, "item": c.Item})
+		}
+	}
+	return out
 }
 
 // sharedOps takes thread entries for items that were shared with the user,

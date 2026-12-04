@@ -100,6 +100,7 @@ func Apply(st *State, op Op, newID func() string) (*Result, error) {
 		if op.Type == OpComment {
 			notifyLink(res, c, op)
 			notifyAgent(res, c, op)
+			notifyMentions(res, c, op)
 			notifySharedComment(ws, res, c, op)
 		}
 		return res, nil
@@ -604,9 +605,14 @@ func prepareComment(ws *State, op *Op, newID func() string) error {
 	if strings.TrimSpace(c.Body) == "" && len(c.Attachments) == 0 && c.Outcome == "" && c.Status == "" {
 		return fmt.Errorf("%w: empty comment", ErrInvalid)
 	}
-	for _, m := range c.Mentions {
-		if !ws.Space.HasMember(m) {
-			return fmt.Errorf("%w: mentioned user %q is not a member of space %q", ErrInvalid, m, ws.Space.ID)
+	// Who is mentioned is read from the text (the tokens a picker put
+	// there), not taken from the sender: those who can see the item, a
+	// member of its space or someone it is shared with. Anyone else named
+	// stays a name in the text and is told nothing.
+	c.Mentions = nil
+	for _, u := range MentionedIn(c.Body) {
+		if u != op.Actor && !slices.Contains(c.Mentions, u) && (ws.Space.HasMember(u) || CanView(ws, ws.Item(op.Item), u)) {
+			c.Mentions = append(c.Mentions, u)
 		}
 	}
 	c.V, c.Item, c.Author, c.TS, c.Deleted = Version, op.Item, op.Actor, op.TS, false

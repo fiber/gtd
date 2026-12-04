@@ -1,2 +1,3 @@
-{"v":1,"user":"robin","seq":1,"type":"unblocked","space":"net","item":"01JD8X4Q9V3T6M2K7P5RZZ0006","from":"dana","ts":"2026-11-19T08:00:25.123+01:00"}
-{"v":1,"user":"robin","seq":2,"type":"blocker_dropped","space":"net","item":"01JD8X4Q9V3T6M2K7P5RZZ0006","from":"dana","ts":"2026-11-19T08:00:25.123+01:00"}
+{"v":1,"user":"robin","seq":1,"type":"mention","space":"net","item":"01JD8X4Q9V3T6M2K7P5RZZ0004","comment":"01JD8X4Q9V3T6M2K7P5R000021","from":"@dana","ts":"2026-11-19T08:00:21.123+01:00"}
+{"v":1,"user":"robin","seq":2,"type":"unblocked","space":"net","item":"01JD8X4Q9V3T6M2K7P5RZZ0006","from":"dana","ts":"2026-11-19T08:00:25.123+01:00"}
+{"v":1,"user":"robin","seq":3,"type":"blocker_dropped","space":"net","item":"01JD8X4Q9V3T6M2K7P5RZZ0006","from":"dana","ts":"2026-11-19T08:00:25.123+01:00"}

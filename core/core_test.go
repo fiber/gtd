@@ -738,8 +738,16 @@ func TestComments(t *testing.T) {
 	if _, err := comment("dana", Comment{Body: "  "}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("empty comment: %v", err)
 	}
-	if _, err := comment("dana", Comment{Body: "hi", Mentions: []string{"jo"}}); !errors.Is(err, ErrInvalid) {
-		t.Fatalf("mention of a non-member: %v", err)
+	// Who is mentioned is read from the text, and counts only for those who
+	// can see the item: the sender's own list is not taken, and someone
+	// outside the space who is named is told nothing.
+	res, err = comment("dana", Comment{Body: "hi @[user:jo] and @[user:robin]", Mentions: []string{"jo"}})
+	w.must(err)
+	if got := res.Comments[0].Mentions; len(got) != 1 || got[0] != "robin" {
+		t.Fatalf("mentions = %v, want robin only", got)
+	}
+	if len(res.Notifications) != 1 || res.Notifications[0].User != "robin" || res.Notifications[0].Type != NoteMention {
+		t.Fatalf("notices of a mention: %+v", res.Notifications)
 	}
 	if _, err := w.apply(Op{Actor: "dana", Type: OpComment, Item: "nope", Payload: mustJSON(Comment{Body: "x"})}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("comment on a missing item: %v", err)

@@ -428,7 +428,41 @@ class Note extends View {
   commentText(input) {
     let text = input.value.trim();
     for (const l of [...(this.crefs || new Map()).keys()].sort((x, y) => y.length - x.length)) text = text.replaceAll(l, this.crefs.get(l));
-    return text;
+    return this.withMentions(text);
+  }
+
+  // "@Name" written out for someone with an account here becomes that
+  // person's token, as if picked: their full name, their first name where
+  // only one person has it, or their id. The server says who is told.
+  withMentions(text) {
+    const people = Object.entries(store.me?.names || {}).filter(([id]) => id !== store.me.user.id);
+    const firsts = {};
+    for (const [, name] of people) { const f = name.split(/\s+/)[0].toLowerCase(); firsts[f] = (firsts[f] || 0) + 1; }
+    const forms = [];
+    for (const [id, name] of people) {
+      forms.push([name, id], [id, id]);
+      const f = name.split(/\s+/)[0];
+      if (firsts[f.toLowerCase()] === 1) forms.push([f, id]);
+    }
+    forms.sort((x, y) => y[0].length - x[0].length);
+    return text.replace(/(^|[\s(])@([^\s@\[][^@\n]*)/g, (all, pre, rest) => {
+      const low = rest.toLowerCase();
+      for (const [form, id] of forms) {
+        const f = form.toLowerCase();
+        if (low.startsWith(f) && !/[\p{L}\p{N}_-]/u.test(rest.charAt(f.length))) return `${pre}@[user:${id}]${rest.slice(f.length)}`;
+      }
+      return all;
+    });
+  }
+
+  // After a thread entry: whoever was named and cannot see the item was
+  // not told. Say so, and offer to share it with them.
+  afterComment(res) {
+    for (const m of res?.unseen_mentions || []) {
+      const name = who('@' + m.user);
+      const can = this.item && !this.item.read_only && this.canShare(this.item);
+      toast(t('mention.unseen', { name }), false, can ? { label: t('mention.share', { name }), run: () => this.shareWith(m.user, false) } : undefined);
+    }
   }
 
   // Pasting an image attaches it. Pasting an item's URL inserts a link to it.
@@ -705,7 +739,7 @@ class Note extends View {
             e.preventDefault();
             const input = e.target.querySelector('textarea');
             if (!input.value.trim()) return;
-            if (await this.run(async () => { await store.comment(this.item, input.value.trim()); return true; })) { input.value = ''; this.reload(); }
+            if (await this.run(async () => { await store.comment(this.item, this.withMentions(input.value.trim())); return true; })) { input.value = ''; this.reload(); }
           }}>
             <textarea rows="1" placeholder=${t('thread.add')} @keydown=${(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.target.form.requestSubmit(); } }}></textarea>
             <button>${t('action.add')}</button>
@@ -945,7 +979,7 @@ class Note extends View {
     const text = input.value.trim();
     if (!text) { input.focus(); return; }
     await this.run(async () => {
-      await store.comment(this.item, text, verdict ? { topic: key, status: 'decided' } : { topic: key });
+      this.afterComment(await store.comment(this.item, this.withMentions(text), verdict ? { topic: key, status: 'decided' } : { topic: key }));
       input.value = '';
     });
   }
@@ -977,7 +1011,7 @@ class Note extends View {
     if (!input.value.trim()) return;
     if (/^@ai\b/i.test(input.value.trim()) && store.me.ai?.on) return this.askAI(input);
     await this.run(async () => {
-      await store.comment(this.item, this.commentText(input));
+      this.afterComment(await store.comment(this.item, this.commentText(input)));
       input.value = '';
       this.crefs = null;
     });
