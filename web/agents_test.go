@@ -619,3 +619,51 @@ func TestAgentQueue(t *testing.T) {
 		t.Errorf("the agent's list: %s", work)
 	}
 }
+
+// TestFollowUp: what an agent asks, and what takes longer to answer, is
+// made an action of the user's own that links to the task; the notice
+// leaves From others, and asking twice makes one action.
+func TestFollowUp(t *testing.T) {
+	s := newSite(t)
+	anyAI(t, s, "robin")
+	robin := s.login("robin")
+	m := s.mcp("robin", store.ScopeMCP)
+	task := m.ok("report", map[string]any{"agent": "builder", "session": "run-4", "title": "BUG 23: retrieve id is not bound", "status": "needs_you", "need": "Say whether UserAuth may be exported", "message": "It is one line."})["item_id"].(string)
+	if code, _ := robin.do("POST", "/api/v1/items/"+task+"/followup", nil, nil); code != 200 {
+		t.Fatalf("follow up: %d", code)
+	}
+	var made struct {
+		ID   string
+		Made bool
+	}
+	robin.ok("POST", "/api/v1/items/"+task+"/followup", nil, &made)
+	if made.ID == "" || made.Made {
+		t.Errorf("asked twice: %+v", made)
+	}
+	var iv ItemView
+	robin.ok("GET", "/api/v1/items/"+made.ID, nil, &iv)
+	if iv.Kind != core.KindAction || iv.State != core.StNext || iv.Owner != "robin" || iv.Title != "Answer builder: BUG 23: retrieve id is not bound" ||
+		!strings.Contains(iv.Body, "[["+task+"]]") || !strings.Contains(iv.Body, "Say whether UserAuth may be exported") || len(iv.DerivedFrom) != 1 {
+		t.Errorf("the follow-up: %+v %q", iv.Item, iv.Body)
+	}
+	var in struct{ Notifications []struct{ Item string } }
+	robin.ok("GET", "/api/v1/inbox", nil, &in)
+	if len(in.Notifications) != 0 {
+		t.Errorf("From others after the follow-up: %+v", in.Notifications)
+	}
+	var eng struct{ Items []struct{ ID string } }
+	robin.ok("GET", "/api/v1/engage", nil, &eng)
+	found := false
+	for _, x := range eng.Items {
+		found = found || x.ID == made.ID
+	}
+	if !found {
+		t.Errorf("the follow-up is not among the next actions: %+v", eng.Items)
+	}
+	// The task still needs him on the Agents page; once he has answered,
+	// there is nothing to follow up.
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "comment", "item": task, "payload": map[string]string{"body": "Export it."}}}}, nil)
+	if code, _ := robin.do("POST", "/api/v1/items/"+task+"/followup", nil, nil); code != 400 {
+		t.Errorf("a follow-up for something answered: %d", code)
+	}
+}

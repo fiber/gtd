@@ -711,6 +711,14 @@ class Note extends View {
     return !['trashed', 'done', 'dropped'].includes(it.state) && (state === 'someday' || (state === 'trashed' && ['action', 'project'].includes(it.kind)));
   }
 
+  // What the agent asks here becomes an action of the user's own.
+  async followUp() {
+    const res = await this.run(() => store.followUp(this.item.id));
+    if (!res) return;
+    toast(t('followup.made'), false, { label: t('followup.open'), run: () => go('/i/' + res.id) });
+    this.reload();
+  }
+
   // The page of an item someone shared with this user: what it says, its
   // files, its decisions and its thread, to read and to write in. Nothing
   // on it changes the item.
@@ -1422,11 +1430,12 @@ class Note extends View {
           <span><b>${t('notification.' + n.type)}</b>${n.from ? ' · ' + who(n.from) : ''} · ${fmtTime(n.ts)}${
             it.notices.length > 1 ? ' · ' + t('inbox.notices', { n: it.notices.length }) : ''}${
             n.type.startsWith('agent_') && this.said(n.comment) ? html`<span class="back-line">${this.said(n.comment)}</span>` : nothing}</span>
-          ${it.notice_holds ? nothing : html`<button @click=${async () => { await this.run(async () => { for (const x of it.notices) await store.dismiss(x.seq); }); back('/inbox'); }}>${t('action.dismiss')}</button>`}</p>`)}
+          ${it.notice_holds ? html`<button title=${t('followup.hint')} @click=${() => this.followUp()}>${t('followup.make')}</button>` : html`<button @click=${async () => { await this.run(async () => { for (const x of it.notices) await store.dismiss(x.seq); }); back('/inbox'); }}>${t('action.dismiss')}</button>`}</p>`)}
         ${it.back ? html`<p class="notice came-back back-${it.back}">
           <span><b>${t('back.' + it.back)}</b>${it.back_from ? ' · ' + who(it.back_from) : ''} · ${fmtTime(it.back_line_at || it.back_at)}
             ${it.back_line ? html`<span class="back-line">${it.back_line}</span>` : nothing}
             <span class="back-note">${t('back_note.' + it.back)}${this.verdicts() ? html` <a href="#" @click=${(e) => { e.preventDefault(); this.renderRoot.querySelector('.decisions')?.scrollIntoView({ behavior: 'smooth' }); }}>${t('back.decisions', { n: this.verdicts() })}</a>` : nothing}</span></span>
+          ${it.back === 'needs_you' ? html`<button title=${t('followup.hint')} @click=${() => this.followUp()}>${t('followup.make')}</button>` : nothing}
           ${!it.notice_holds && (it.notices || []).some((n) => n.type.startsWith('agent_')) ? html`<button @click=${async () => { await this.run(async () => { for (const x of it.notices) await store.dismiss(x.seq); }); this.reload(); }}>${t('action.dismiss')}</button>` : nothing}</p>` : nothing}
         ${it.handed_to && ['done', 'dropped', 'trashed'].includes(it.state) ? html`<p class="notice">${t('item.delegated_closed', { name: who(it.handed_to) })}</p>` : nothing}
         ${it.handed_to && !this.taking && !['done', 'dropped', 'trashed'].includes(it.state) ? html`<p class="notice from-others">

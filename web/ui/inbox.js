@@ -1,7 +1,7 @@
 // Inbox: captures (oldest first) and "From others" (SPEC §5.1).
 import { store } from './store.js';
 import { t, fmtTime } from './i18n.js';
-import { View, html, nothing, row, toast, who } from './widgets.js';
+import { View, html, nothing, row, toast, who, go } from './widgets.js';
 
 class Inbox extends View {
   static properties = { data: { state: true } };
@@ -65,6 +65,15 @@ class Inbox extends View {
     toast(said.join(' '));
   }
 
+  // What an agent asks and that takes longer than a moment becomes an
+  // action of the user's own, and leaves From others.
+  async followUp(n) {
+    const res = await this.run(() => store.followUp(n.item));
+    if (!res) return;
+    toast(t('followup.made'), false, { label: t('followup.open'), run: () => go('/i/' + res.id) });
+    this.reload();
+  }
+
   render() {
     const d = this.data;
     if (!d) return nothing;
@@ -98,7 +107,7 @@ class Inbox extends View {
             <span class="meta">${n.n > 1 ? html`<span class="chip count" title=${t('inbox.notices', { n: n.n })}>${n.n}</span>` : nothing}<span class="chip unblocked">${t('notification.' + n.type)}</span>
               ${n.from ? html`<span class="chip">${who(n.from)}</span>` : nothing}<span class="chip">${fmtTime(n.ts)}</span></span>
           </a>
-          <span class="row-actions">${n.holds ? html`<span class="hint" title=${t('inbox.holds_hint')}>${t('inbox.holds')}</span>` : html`<button @click=${() => this.run(async () => { for (const seq of n.seqs || [n.seq]) await store.dismiss(seq); })}>${t('action.dismiss')}</button>`}</span>
+          <span class="row-actions">${n.holds ? html`<button title=${t('followup.hint')} @click=${() => this.followUp(n)}>${t('followup.make')}</button>` : html`<button @click=${() => this.run(async () => { for (const seq of n.seqs || [n.seq]) await store.dismiss(seq); })}>${t('action.dismiss')}</button>`}</span>
         </div>`) : html`<p class="empty">${t('inbox.nothing_from_others')}</p>`}
       ${(d.shared || []).length ? html`<h2>${t('share.list')}</h2>
         ${d.shared.map((x) => html`

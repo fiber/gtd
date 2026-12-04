@@ -12,6 +12,7 @@ and buttons are the English ones; German is in Settings.
 | get a thought out of my head | **Capture**, or `c`, or Ctrl+N from any page. See *Capture*. |
 | capture without typing | **Speak**, the microphone on the Capture page. See *Capture*. |
 | paste a note or a capture into another program | The **copy** button (two sheets): on the captured text in Clarify, and beside Edit on an item's page. |
+| put off an agent's question that needs thought | **Follow up later** on its line under From others, or on the task. It becomes an action of yours under Engage. |
 | let a colleague read one task and answer in its thread | **⋯ › Share with…** on the task. See *Sharing one item*. |
 | see what I threw away, or get it back | **Trash**, the bin in the title bar. See *The trash*. |
 | get rid of something for good | **Trash** it. After 30 days in the trash it is removed with its thread, history and files. See *Clarify*. |
@@ -694,7 +695,12 @@ also takes you back to the list you came from. Dismissing only clears the
 notice: the action and the thread are untouched. One line has no **Dismiss**:
 *an agent needs you*. It is something for you to do, so it stays until you have
 answered in the thread, made the decision it waits for or closed the action, or
-until the agent goes on by itself.
+until the agent goes on by itself. If the answer takes more than a moment, press
+**Follow up later** there (or on the task's page): gtd makes an action of your
+own, "Answer <agent>: <task>", in the task's project, with a link to the task
+and what was asked. It is a next action like any other, so it gets a context, a
+time or a day, and the line leaves From others. The task keeps waiting for you
+under Agents; when you have answered there, mark your action done.
 
 Something given to you says so at the top of its page, with **Hand back** and a
 field for the reason.
