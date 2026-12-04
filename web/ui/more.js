@@ -515,6 +515,7 @@ class Settings extends View {
           ${select([{ id: 'light', title: t('theme.light') }, { id: 'dark', title: t('theme.dark') }, { id: 'system', title: t('theme.system') }],
             window.gtdTheme(), (v) => { window.gtdTheme(v); document.querySelector('gtd-app').theme = v; })}</div>
         <gtd-offline></gtd-offline>
+        <gtd-push></gtd-push>
         </details>
         <details class="group" id="set-ai" ?open=${this.isOpen('ai')} @toggle=${(e) => this.toggled('ai', e)}>
           <summary>${t('settings.g_ai')}</summary>

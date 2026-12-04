@@ -57,6 +57,7 @@ const (
 const (
 	NoteUnblocked      = "unblocked"
 	NoteBlockerDropped = "blocker_dropped"
+	NoteTime           = "its_time" // "not before" named a time of day, and it has come
 )
 
 // System is the actor of derived ops (dependency rule, tickler).

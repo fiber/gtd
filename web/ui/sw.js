@@ -110,6 +110,26 @@ async function share(req) {
   }
 }
 
+// A notice from the server (web/push.go): shown as it comes. A tap opens
+// what it is about, in the window that is open if there is one.
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data.json(); } catch { /* an empty push still has to show something */ }
+  e.waitUntil(self.registration.showNotification(d.title || 'gtd', {
+    body: d.body || '', tag: d.tag || undefined, data: { url: d.url || '' }, icon: SCOPE + 'ui/icon-192.png', badge: SCOPE + 'ui/icon-192.png',
+  }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = SCOPE + ((e.notification.data && e.notification.data.url) || '');
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (list) => {
+    const open = list.find((c) => new URL(c.url).pathname.startsWith(SCOPE));
+    if (!open) return self.clients.openWindow(url);
+    await open.focus();
+    return open.navigate ? open.navigate(url).catch(() => {}) : undefined;
+  }));
+});
+
 // The same database as offline.js opens (its name and stores are repeated
 // here: a classic worker cannot import that module).
 function openDB() {

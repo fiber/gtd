@@ -75,6 +75,17 @@ embed: { provider: internal, model_dir: /srv/models/embeddinggemma-300m }
 # or: embed: { provider: ollama, url: "http://127.0.0.1:11434", model: embeddinggemma }
 ```
 
+**Notices on phones.** A user can turn on notifications per device (Settings).
+The server then posts to the push service of that browser's maker, over HTTPS:
+`fcm.googleapis.com` (Chrome, Edge, Android), `*.push.apple.com` (Safari,
+iPhone), `updates.push.services.mozilla.com` (Firefox), `*.notify.windows.com`.
+It posts to no other host a device names. The text is encrypted for the device.
+The key the server signs with is made at the first start
+(`push_p256.pem` in the data directory, mode 600): back it up with the database,
+or every device has to be turned on again. Behind a web proxy the requests go
+through `proxy:`; if the proxy does not let them out, no notices arrive and the
+log says so (`gtd: push: …`).
+
 A server that reaches the internet only through a web proxy names it in the same
 file. The link to another gtd server and a cloud model then go through it, and
 calendars too if you say so (they are otherwise fetched directly, and only from

@@ -524,6 +524,13 @@ func (s *Store) commit(b *pebble.Batch, groups ...*staged) error {
 			s.OnOps(groups[i].id, groups[i].logged, m)
 		}
 	}
+	if s.OnNotes != nil {
+		for _, g := range groups {
+			if len(g.notes) > 0 {
+				s.OnNotes(g.notes)
+			}
+		}
+	}
 	if s.OnCommit != nil {
 		for _, g := range groups {
 			changed := append([]*core.Item(nil), g.removed...)

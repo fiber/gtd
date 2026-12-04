@@ -5,6 +5,7 @@ package web
 
 import (
 	"context"
+	"crypto/ecdsa"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -53,6 +54,13 @@ type Server struct {
 	NewAI func(ai.Options) (ai.Provider, error)
 	// LinkKey is this server's SSH key for connecting to linked servers.
 	LinkKey ssh.Signer
+	// PushKey signs what is sent to the users' devices as notices (push.go);
+	// without it there are none. PushContact is who a push service may
+	// write to about this server: the site's address, or a mailto.
+	PushKey     *ecdsa.PrivateKey
+	PushContact string
+	pushHTTP    *http.Client // tests: the stand-in push service
+	pushAnyHost bool         // tests: that stand-in is not a browser maker's host
 	// Kick, if set, asks the daemon to run SyncLinks soon.
 	Kick chan struct{}
 	// BoxKey is this server's private key for sealing what travels to linked
@@ -131,6 +139,7 @@ var (
 func New(st *store.Store) *Server {
 	s := &Server{st: st, mux: http.NewServeMux(), relink: make(chan struct{}, 1)}
 	st.OnOps = s.onOps
+	st.OnNotes = s.onNotes
 	s.ssh = auth.NewSSH(st.Server().ID, func(user string) []string {
 		if u := st.User(user); u != nil {
 			return u.SSHKeys

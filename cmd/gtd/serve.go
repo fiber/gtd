@@ -3,8 +3,11 @@ package main
 import (
 	"cmp"
 	"context"
+	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/x509"
 	"encoding/pem"
 	"log"
 	"net/netip"
@@ -212,6 +215,13 @@ func serve(g globals, stdout, stderr io.Writer) error {
 			return fmt.Errorf("config.yaml: server.%s %q: want a colour like \"#1f4d3a\"", name, c)
 		}
 	}
+	// Notices on the users' devices: signed with a key of this server.
+	if app.PushKey, err = pushKey(g.data); err != nil {
+		return fmt.Errorf("the key for notices: %w", err)
+	}
+	if app.PushContact = cfg.Server.BaseURL; !strings.HasPrefix(app.PushContact, "https://") {
+		app.PushContact = ""
+	}
 	app.Look = web.Look{Bar: cfg.Server.Color, Text: cfg.Server.Text, Brand: cfg.Server.Brand, Logo: cfg.Server.Logo, LogoBG: cfg.Server.LogoBG, Accent: strings.ToLower(cfg.Server.Accent)}
 	if cfg.AI.APIKey != "" || strings.EqualFold(cfg.AI.Provider, "local") {
 		o := aiOptions(cfg)
@@ -357,6 +367,36 @@ func boxKey(dir string) (*[32]byte, error) {
 		return nil, fmt.Errorf("%s: want 32 bytes, found %d", path, len(data))
 	}
 	return (*[32]byte)(data), nil
+}
+
+// pushKey loads the key this server signs with towards the browsers' push
+// services (notices on the users' devices), and makes it on the first call.
+// A device that was set up knows the key: with another one it gets nothing.
+func pushKey(dir string) (*ecdsa.PrivateKey, error) {
+	path := filepath.Join(dir, "push_p256.pem")
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			return nil, err
+		}
+		der, err := x509.MarshalECPrivateKey(key)
+		if err != nil {
+			return nil, err
+		}
+		return key, os.WriteFile(path, pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: der}), 0o600)
+	} else if err != nil {
+		return nil, err
+	}
+	block, _ := pem.Decode(data)
+	if block == nil {
+		return nil, fmt.Errorf("%s: no PEM block in it", path)
+	}
+	key, err := x509.ParseECPrivateKey(block.Bytes)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %v", path, err)
+	}
+	return key, nil
 }
 
 // linkKey loads this server's SSH key for linked servers from the data

@@ -11,6 +11,8 @@ and buttons are the English ones; German is in Settings.
 |---|---|
 | get a thought out of my head | **Capture**, or `c`, or Ctrl+N from any page. See *Capture*. |
 | write a document with others | A shared space. See *Shared documents*. |
+| be told on my phone when something needs me | **Settings › This device › Notifications on this device**. See *Settings*. |
+| be reminded of an action at a time | **Not before** with **Add a time**; with notifications on, the phone says "It is time". See *The model*. |
 | show everyone in the family or team a notice | **Show this note on the Inbox page of everyone in this space**. See *Shared documents*. |
 | be reminded of my morning routine | A note with **Show this note on my Inbox page**. See *Capture*. |
 | put existing actions or projects into a project | **Add existing…** on the project's page. See *Projects and plans*. |
@@ -1162,6 +1164,17 @@ remembered on the device. For an admin, **Administration** is at the top right.
 - **This device**: theme (Light, Dark, or as the system has it), and **Offline**:
   what this device keeps. The button in the title bar steps through the three: a sun for
   light, a moon for dark, a half-filled circle for "as the system".
+- **Notifications on this device** (under This device): gtd tells this phone or
+  computer when something needs you, also while gtd is closed. Turn it on once
+  per device; the browser asks for permission. You are told when an agent asks,
+  is done or failed, when someone hands you something or answers on their side,
+  when an action is unblocked, and when the time of a **Not before** has come
+  ("It is time"). The notice shows what happened, the item's title and the first
+  line of what was said; an item marked "No sharing" is not named. A tap opens
+  the item. **Send a test** shows that it arrives. On an iPhone or iPad this
+  works only after gtd was added to the Home Screen (Share › Add to Home
+  Screen) and opened from there. The text travels encrypted for your device:
+  the browser maker's push service passes it on and cannot read it.
 - **AI and what may leave**: your model, and the default for what may go to it (off, local
   only, any). Protected terms raise whatever mentions them to a stricter tier.
 - **Calendars** and **Contacts**.

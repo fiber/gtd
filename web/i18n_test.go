@@ -70,7 +70,7 @@ func TestCatalogs(t *testing.T) {
 		"back.":                {"done", "failed", "needs_you"},
 		"back_note.":           {"done", "failed", "needs_you"},
 		"time.":                {"5m", "15m", "30m", "1h", "2h+"},
-		"notification.":        {"unblocked", "blocker_dropped", "delegated", "handed_back", "link_comment", "link_done", "link_dropped", "link_reopened", "agent_needs_you", "agent_done", "agent_failed"},
+		"notification.":        {"unblocked", "blocker_dropped", "delegated", "handed_back", "link_comment", "link_done", "link_dropped", "link_reopened", "agent_needs_you", "agent_done", "agent_failed", "its_time"},
 		"agents.status.":       {"working", "needs_you", "done", "failed", "question", "decided"},
 		"agents.group.":        {"working", "needs_you", "done", "failed"},
 		"link.outcome.":        {"done", "dropped", "handed_back", "reopened"},
@@ -118,7 +118,7 @@ func TestCatalogs(t *testing.T) {
 		}
 	}
 	// Keys in Go: the wizards' questions, labels and errors, and the server's own texts.
-	reGo := regexp.MustCompile(`"((?:clarify|note|field|option|answer|hint|date|err|login|capture|format|item|review|warning|sweep|password|link|admin|ai|tasklines|recent)\.[a-z_0-9.+]+)"`)
+	reGo := regexp.MustCompile(`"((?:clarify|note|field|option|answer|hint|date|err|login|capture|format|item|review|warning|sweep|password|link|admin|ai|tasklines|recent|push)\.[a-z_0-9.+]+)"`)
 	var gofiles []string
 	for _, pattern := range []string{"*.go", filepath.Join("..", "wizard", "*.go")} {
 		m, _ := filepath.Glob(pattern)

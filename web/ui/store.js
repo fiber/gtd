@@ -411,6 +411,10 @@ export const store = {
     return res;
   },
   reviewPrep: (ask) => (ask ? post('/review/prep', {}) : get('/review/prep')),
+  push: () => request('GET', '/push', undefined, false, { fresh: true }),
+  pushOn: (subscription) => post('/push', subscription),
+  pushOff: (endpoint) => post('/push/off', { endpoint }),
+  pushTest: () => post('/push/test', {}),
   recent: () => request('GET', '/recent', undefined, false, { fresh: true }),
   undoRecent: (id) => post(`/recent/${encodeURIComponent(id)}/undo`, {}),
   done: (filter) => get('/done?' + new URLSearchParams(Object.entries(filter).filter(([, v]) => v !== '' && v != null))),

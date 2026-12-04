@@ -60,6 +60,11 @@ type Store struct {
 	// lock: it must not apply ops to that space.
 	OnOps func(space string, ops []core.Op, items map[string]*core.Item)
 
+	// OnNotes, if set, is called after every committed batch with the
+	// notifications it stored: the web layer passes them on to the users'
+	// devices. It must not block: it runs under the space's write lock.
+	OnNotes func(notes []core.Notification)
+
 	holdMu sync.Mutex
 	holds  map[string]hold // who edits which item (hold.go)
 

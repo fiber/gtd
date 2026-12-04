@@ -201,6 +201,9 @@ func Apply(st *State, op Op, newID func() string) (*Result, error) {
 	}
 	res.Ops = []Op{op}
 	notifyDelegation(ws, res, before, after, op)
+	if op.Via == System && before != nil && before.DeferTime != "" && after.DeferTime == "" {
+		notify(ws, res, NoteTime, after, op) // the tickler: its time has come
+	}
 	touched := []string{after.ID}
 	touched = append(touched, settle(ws, op, before, after, newID, res)...)
 	if id := repeatRule(ws, op, before, after, newID, res); id != "" {

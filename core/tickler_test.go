@@ -93,6 +93,10 @@ func TestDeferTime(t *testing.T) {
 	if _, err := w.apply(ops[0]); err != nil || it().DeferUntil != "" || it().DeferTime != "" || Deferred(it(), "2026-11-19") {
 		t.Fatalf("the tickler: %v, %q %q", err, it().DeferUntil, it().DeferTime)
 	}
+	// Its owner is told that the time has come.
+	if n := w.notes; len(n) == 0 || n[len(n)-1].Type != NoteTime || n[len(n)-1].User != "robin" || n[len(n)-1].Item != "call" {
+		t.Errorf("the notice: %+v", n)
+	}
 	// The user takes the date away: the time goes with it.
 	w.must(patch(FieldChange{Field: "defer_until", New: mustJSON("2026-12-10")}, FieldChange{Field: "defer_time", New: mustJSON("08:00")}))
 	if err := patch(FieldChange{Field: "defer_until", Old: mustJSON("2026-12-10")}); err != nil || it().DeferTime != "" {

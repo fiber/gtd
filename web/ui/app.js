@@ -16,6 +16,7 @@ import './board.js';
 import './admin.js';
 import './done.js';
 import './recent.js';
+import './push.js';
 import './more.js';
 import './people.js';
 import './ask.js';
