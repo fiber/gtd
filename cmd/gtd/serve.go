@@ -235,6 +235,14 @@ func serve(g globals, stdout, stderr io.Writer) error {
 			fmt.Fprintf(stderr, "gtd: config.yaml holds a secret for the AI and is readable by others (mode %04o): chmod 600 it\n", info.Mode().Perm())
 		}
 	}
+	if cfg.Speech.URL != "" {
+		sp, err := ai.NewSpeech(speechOptions(cfg), cfg.Speech.Local)
+		if err != nil {
+			return fmt.Errorf("config.yaml: %w", err)
+		}
+		app.Speech = sp
+		fmt.Fprintf(stdout, "gtd: %s at %s (recordings go there only on a user's request)\n", sp.Name(), cfg.Speech.URL)
+	}
 	// Linked servers: this server's own SSH key (made on the first start),
 	// and a loop that delivers and collects every minute, or when asked.
 	// Links over HTTPS need no key; they also listen on a WebSocket for what
@@ -450,7 +458,17 @@ func checkConfig(cfg config) error {
 			return fmt.Errorf("config.yaml: %w", err)
 		}
 	}
+	if cfg.Speech.URL != "" {
+		if _, err := ai.NewSpeech(speechOptions(cfg), cfg.Speech.Local); err != nil {
+			return fmt.Errorf("config.yaml: %w", err)
+		}
+	}
 	return nil
+}
+
+func speechOptions(cfg config) ai.Options {
+	return ai.Options{BaseURL: cfg.Speech.URL, Model: cfg.Speech.Model, APIKey: cfg.Speech.APIKey, TokenURL: cfg.Speech.TokenURL,
+		ClientID: cfg.Speech.ClientID, ClientSecret: cfg.Speech.ClientSecret, Insecure: cfg.Speech.Insecure}
 }
 
 // aiOptions is the server's ai: section as the ai package takes it. What

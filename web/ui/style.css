@@ -1161,3 +1161,4 @@ a.att-shown { display: block; width: fit-content; max-width: 100%; }
   .capture-bar .capture-voice, .capture-recording button.primary { display: none; }
 }
 .att-audio { display: block; width: 100%; max-width: 32rem; margin: .5rem 0; }
+.att-speech { margin: 0 0 .6rem; }

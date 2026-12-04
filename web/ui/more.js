@@ -423,6 +423,17 @@ class Settings extends View {
     });
   }
 
+  saveOwnSpeech(e) {
+    e.preventDefault();
+    const f = e.target;
+    this.run(async () => {
+      await store.setOwnSpeech({ provider: f.provider.value, api_key: f.api_key.value, model: f.model.value.trim() });
+      f.api_key.value = '';
+      toast(t('settings.saved'));
+      this.requestUpdate();
+    });
+  }
+
   // The page is a list of groups that open and close; which ones are open
   // is remembered on this device. A link to a group (#set-links) opens it.
   isOpen(key) {
@@ -533,6 +544,20 @@ class Settings extends View {
             <input type="text" name="model" maxlength="100" autocapitalize="off" .value=${me.ai?.model || ''} placeholder=${t('settings.ai_model_default')}></div>
           <div class="buttons"><button type="submit">${t('action.save')}</button>
             ${me.ai?.own ? html`<button type="button" @click=${() => this.run(async () => { await store.removeOwnAI(); toast(t('settings.ai_removed')); this.requestUpdate(); })}>${t('settings.ai_remove')}</button>` : nothing}</div>
+        </form>
+        <h3>${t('settings.speech')}</h3>
+        <p><small>${me.speech?.on ? t(me.speech.own ? 'settings.speech_about_own' : 'settings.speech_about', { model: me.speech.name }) : t('settings.speech_none')}</small></p>
+        <form class="password" @submit=${(e) => this.saveOwnSpeech(e)}>
+          <div class="field"><label>${t('settings.speech_own')}</label>
+            <select name="provider">${[['openai', 'OpenAI'], ['groq', 'Groq']].map(([p, name]) => html`<option value=${p} ?selected=${me.speech?.provider === p}>${name}</option>`)}</select>
+            <small>${t('settings.speech_own_hint')}</small></div>
+          <div class="field"><label>${t('settings.ai_key')}</label>
+            <input type="password" name="api_key" autocomplete="off" maxlength="500" ?required=${!me.speech?.own}
+              placeholder=${me.speech?.own ? t('settings.ai_key_set') : ''}></div>
+          <div class="field"><label>${t('settings.ai_model')}</label>
+            <input type="text" name="model" maxlength="100" autocapitalize="off" .value=${me.speech?.model || ''} placeholder=${t('settings.ai_model_default')}></div>
+          <div class="buttons"><button type="submit">${t('action.save')}</button>
+            ${me.speech?.own ? html`<button type="button" @click=${() => this.run(async () => { await store.removeOwnSpeech(); toast(t('settings.ai_removed')); this.requestUpdate(); })}>${t('settings.ai_remove')}</button>` : nothing}</div>
         </form>
         <h3>${t('restrict.title')}</h3>
         <p><small>${t('restrict.about')}</small></p>

@@ -332,6 +332,17 @@ class Note extends View {
 
   // detach takes an attachment off the item. Undo puts it back, and the
   // text as it was.
+  // transcribe asks the server's speech model for the words of a recording;
+  // the server adds them to the text.
+  async transcribe(a) {
+    this.transcribing = a.sha256;
+    this.requestUpdate();
+    const out = await this.run(() => store.transcribe(this.item.id, a.sha256));
+    this.transcribing = '';
+    if (out) { toast(t(out.text ? 'item.transcribed' : 'item.transcribe_empty')); if (out.text) await this.reload(); }
+    this.requestUpdate();
+  }
+
   async detach(att) {
     const it = this.item;
     const before = it.body || '';
@@ -1357,7 +1368,9 @@ class Note extends View {
         ${this.editing ? nothing : (it.attachments || []).filter((a) => (a.mime || '').startsWith('image/') && !(it.body || '').includes('att:' + a.sha256)).map((a) => html`
           <a class="att-shown" href=${'api/v1/att/' + a.sha256} target="_blank" rel="noopener" title=${a.name}><img class="att" src=${'api/v1/att/' + a.sha256} alt=${a.name} loading="lazy"></a>`)}
         ${(it.attachments || []).filter((a) => (a.mime || '').startsWith('audio/')).map((a) => html`
-          <audio class="att-audio" controls preload="none" src=${'api/v1/att/' + a.sha256} title=${a.name}></audio>`)}
+          <audio class="att-audio" controls preload="none" src=${'api/v1/att/' + a.sha256} title=${a.name}></audio>
+          ${store.me?.speech?.on && !this.editing && it.state !== 'trashed' ? html`<p class="att-speech"><button ?disabled=${this.transcribing === a.sha256} title=${t('item.transcribe_hint')}
+            @click=${() => this.transcribe(a)}>${t(this.transcribing === a.sha256 ? 'item.transcribing' : 'item.transcribe')}</button></p>` : nothing}`)}
         ${(it.attachments || []).length ? html`<div class="related"><label>${t('item.attachments')}</label>
           ${it.attachments.map((a) => html`<span class="chip file"><a href=${'api/v1/att/' + a.sha256} target="_blank" rel="noopener">${a.name}</a>
             ${editable && !this.editing && it.state !== 'trashed' ? html`<button class="x" title=${t('item.detach')} aria-label=${t('item.detach')} @click=${() => this.detach(a)}>×</button>` : nothing}</span>`)}</div>` : nothing}

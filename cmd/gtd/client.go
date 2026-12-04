@@ -63,6 +63,19 @@ type config struct {
 		ClientSecret string `yaml:"client_secret"`
 		Insecure     bool   `yaml:"insecure_skip_verify"` // local: certificates are not checked
 	} `yaml:"ai"`
+	// Speech is a server that turns recordings into text (POST
+	// <url>/audio/transcriptions, as OpenAI defined it). Without it nothing
+	// offers to transcribe.
+	Speech struct {
+		URL          string `yaml:"url"` // the server's address up to /v1
+		Model        string `yaml:"model"`
+		APIKey       string `yaml:"api_key"`
+		TokenURL     string `yaml:"token_url"`
+		ClientID     string `yaml:"client_id"`
+		ClientSecret string `yaml:"client_secret"`
+		Insecure     bool   `yaml:"insecure_skip_verify"`
+		Local        bool   `yaml:"local"` // it runs on the operator's own machines
+	} `yaml:"speech"`
 	Similarity struct {
 		DupThreshold     float32 `yaml:"dup_threshold"`
 		SuggestThreshold float32 `yaml:"suggest_threshold"`

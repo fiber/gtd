@@ -11,6 +11,7 @@ and buttons are the English ones; German is in Settings.
 |---|---|
 | get a thought out of my head | **Capture**, or `c`, or Ctrl+N from any page. See *Capture*. |
 | capture without typing | **Speak**, the microphone on the Capture page. See *Capture*. |
+| get the words of a recording afterwards | **Transcribe** under the recording on its page, where a speech model is set up. See *Capture*. |
 | write a document with others | A shared space. See *Shared documents*. |
 | be told on my phone when something needs me | **Settings › This device › Notifications on this device**. See *Settings*. |
 | be reminded of an action at a time | **Not before** with **Add a time**; with notifications on, the phone says "It is time". See *The model*. |
@@ -148,6 +149,15 @@ always has it.
   goes back. If the speech service refuses,
   the line beside the clock says so, with the browser's word for the reason. The cross throws the recording
   away. The browser asks once for the microphone.
+- **Transcribe** stands under a recording on the item's page where a speech
+  model is set up: the server's, or your own under Settings › AI and what may
+  leave › Speech to text. It sends the recording to that model, and the words
+  are added to the item's text; a capture still called "Voice note …" takes
+  its first line as the title. The recording stays. It is for a recording
+  that came without words, or whose words came out wrong. Without a speech
+  model there is no such button. A recording is sent only where the item's
+  text might go to a model of that kind (see *What may leave*): your own
+  service is never "local".
 - **Title + text** (the button with the lines, beside the paperclip) gives you two fields, for something you want to
   spell out: a title, and a text in which Enter is a new line and Markdown works.
   Enter in the title goes to the text; Ctrl+Enter (⌘+Enter) captures. The result is
@@ -1204,7 +1214,8 @@ remembered on the device. For an admin, **Administration** is at the top right.
 - **Which version runs** is the last line under This device, and small at the
   foot of the Capture page ("gtd v0.92.0").
 - **AI and what may leave**: your model, and the default for what may go to it (off, local
-  only, any). Protected terms raise whatever mentions them to a stricter tier.
+  only, any). **Speech to text** there says which model writes down recordings, and takes
+  your own service (OpenAI or Groq) with your key. Protected terms raise whatever mentions them to a stricter tier.
 - **Calendars** and **Contacts**.
 - **Tokens**: capture-only (a phone shortcut, a mail rule), assistant, document
   sync, signals. A token is shown once.

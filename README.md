@@ -476,6 +476,26 @@ proxy: "http://proxy.example:3128"       # only if the farm is reached through a
 for nothing else gtd talks to. A server has one model: where the farm offers
 several, name the one that follows instructions best.
 
+**Speech to text.** A recording (a capture spoken on a phone) gets a
+**Transcribe** button where a speech model is set up. The server's is the
+`speech:` section; it is asked with `POST <url>/audio/transcriptions`, the
+protocol OpenAI defined and that Whisper servers (faster-whisper, whisper.cpp),
+vLLM, LiteLLM and NVIDIA's speech services answer:
+
+```yaml
+speech:
+  url: http://127.0.0.1:8000/v1
+  model: whisper-large-v3
+  local: true                 # it runs on our own machines
+  # api_key: "…"              # or token_url, client_id, client_secret as under ai:
+  # insecure_skip_verify: true
+```
+
+With `local: true` recordings of items marked "Local AI only" may go there;
+without it the server counts as a service elsewhere. A user can instead enter
+their own service (OpenAI or Groq) with their key under Settings › AI; that
+one is never local. Recordings are sent only on a user's press.
+
 **Each user's own provider.** Under Settings › AI a user can enter their own provider
 (Anthropic or Gemini), API key and, if they want, a model. Their AI buttons then use
 their account and not the server's; removing it falls back to the server's. The

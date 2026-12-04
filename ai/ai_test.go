@@ -451,3 +451,42 @@ func TestLocalSignIn(t *testing.T) {
 		t.Errorf("a wrong secret: %v", err)
 	}
 }
+
+func TestSpeech(t *testing.T) {
+	var got atomic.Value
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/audio/transcriptions" || r.Header.Get("Authorization") != "Bearer k1" {
+			w.WriteHeader(404)
+			return
+		}
+		f, h, err := r.FormFile("file")
+		if err != nil {
+			w.WriteHeader(400)
+			return
+		}
+		b, _ := io.ReadAll(f)
+		got.Store(r.FormValue("model") + " " + h.Filename + " " + string(b))
+		io.WriteString(w, `{"text":" Call the harbour office. "}`)
+	}))
+	defer srv.Close()
+	for _, bad := range []Options{{Model: "m"}, {BaseURL: "http://x/v1"}, {BaseURL: "http://x/v1", Model: "m", TokenURL: "http://x/t"}} {
+		if _, err := NewSpeech(bad, true); err == nil {
+			t.Errorf("%+v was taken", bad)
+		}
+	}
+	s, err := NewSpeech(Options{BaseURL: srv.URL + "/v1/", Model: "whisper", APIKey: "k1"}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := s.Transcribe(context.Background(), "voice.webm", []byte("AUDIO"))
+	if err != nil || text != "Call the harbour office." {
+		t.Fatalf("%q, %v", text, err)
+	}
+	if got.Load() != "whisper voice.webm AUDIO" || !s.Local() || s.Name() != "speech whisper" {
+		t.Errorf("sent %q", got.Load())
+	}
+	s, _ = NewSpeech(Options{BaseURL: srv.URL + "/v1", Model: "whisper", APIKey: "wrong"}, false)
+	if _, err := s.Transcribe(context.Background(), "voice.webm", nil); !errors.Is(err, ErrModel) {
+		t.Errorf("a wrong address or key: %v", err)
+	}
+}

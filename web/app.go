@@ -197,6 +197,8 @@ func (s *Server) initApp() {
 	m.HandleFunc("POST /api/v1/me/notes/lock", s.user(s.lockNotes))
 	m.HandleFunc("PUT /api/v1/me/ai", s.user(s.setUserAI))
 	m.HandleFunc("DELETE /api/v1/me/ai", s.user(s.setUserAI))
+	m.HandleFunc("PUT /api/v1/me/speech", s.user(s.setUserSpeech))
+	m.HandleFunc("DELETE /api/v1/me/speech", s.user(s.setUserSpeech))
 	m.HandleFunc("GET /api/v1/me/links", s.user(s.links))
 	m.HandleFunc("POST /api/v1/me/links", s.user(s.links))
 	m.HandleFunc("PUT /api/v1/me/links/{name}", s.user(s.links))
@@ -214,6 +216,7 @@ func (s *Server) initApp() {
 	m.HandleFunc("POST /api/v1/items/{id}/handover", s.user(s.handOver))
 	m.HandleFunc("POST /api/v1/items/{id}/step", s.user(s.stepBeside))
 	m.HandleFunc("POST /api/v1/items/{id}/wording", s.user(s.wording))
+	m.HandleFunc("POST /api/v1/items/{id}/transcribe", s.user(s.transcribe))
 	m.HandleFunc("POST /api/v1/items/{id}/merge", s.user(s.mergeArea))
 	m.HandleFunc("POST /api/v1/items/{id}/default-area", s.user(s.setDefaultArea))
 	m.HandleFunc("POST /api/v1/items/{id}/on-inbox", s.user(s.setInboxNote))
@@ -685,7 +688,8 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request, a actor) error {
 		"presets":  wizard.DatePresets(s.today()),
 		"server":   s.st.Server().Name,
 		"version":  Version(),
-		"look":     s.Look, // this server's own colours, if it has any
+		"speech":   s.speechInfo(a.user), // whether recordings can be transcribed, and by what
+		"look":     s.Look,               // this server's own colours, if it has any
 		"sso":      map[string]any{"on": s.ProxyAuth.Header != "", "logout": s.ProxyAuth.Logout, "password": u.PasswordHash != ""},
 		"links":    linkNames(s.userLinks(a.user)),
 		"switch":   switches(s.userLinks(a.user), s.flags(a.user)), // linked servers whose pages the title bar can jump to
