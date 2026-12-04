@@ -63,6 +63,7 @@ type Clarify struct {
 	Delegate   string      `json:"delegate,omitempty"` // the member who gets the action
 	Context    string      `json:"context,omitempty"`
 	Defer      string      `json:"defer,omitempty"`
+	DeferTime  string      `json:"defer_time,omitempty"`
 	Target     string      `json:"target,omitempty"`
 	Due        string      `json:"due,omitempty"`
 	Energy     string      `json:"energy,omitempty"`
@@ -303,6 +304,7 @@ func (c Clarify) Step(env Env) Step {
 			Field{Key: "time", Type: "chips", Label: "field.time", Value: among(v["time"], durations, ""), Options: durations},
 			Field{Key: "energy", Type: "chips", Label: "field.energy", Value: among(v["energy"], energies, ""), Options: energies},
 			Field{Key: "defer_until", Type: "date", Label: "field.defer_until", Value: v["defer_until"], Options: DatePresets(env.Today)},
+			Field{Key: "defer_time", Type: "time", Label: "field.defer_time", Value: v["defer_time"]},
 			Field{Key: "target", Type: "date", Label: "field.target", Value: v["target"], Options: DatePresets(env.Today)},
 			Field{Key: "due", Type: "date", Label: "field.due", Value: v["due"], Hint: "hint.due"})
 	}
@@ -657,6 +659,15 @@ func (c Clarify) Next(env Env, in Input, newID func() string) (next Clarify, ops
 	if c.Defer, err = date(in, "defer_until"); err != nil {
 		return fail(err)
 	}
+	// A time of day: without a date it means today.
+	if c.DeferTime = strings.TrimSpace(in.Values["defer_time"]); c.DeferTime != "" {
+		if _, err := time.Parse("15:04", c.DeferTime); err != nil || len(c.DeferTime) != 5 {
+			return fail(&InputError{"defer_time", "err.time"})
+		}
+		if c.Defer == "" {
+			c.Defer = env.Today
+		}
+	}
 	if c.Target, err = date(in, "target"); err != nil {
 		return fail(err)
 	}
@@ -815,6 +826,7 @@ func (c Clarify) ops(env Env, newID func() string) []core.Op {
 		ch = change(ch, "waiting_on", "", c.WaitingOn)
 		ch = change(ch, "context", "", c.Context)
 		ch = change(ch, "defer_until", "", c.Defer)
+		ch = change(ch, "defer_time", "", c.DeferTime)
 		ch = change(ch, "target", "", c.Target)
 		ch = change(ch, "due", "", c.Due)
 		ch = change(ch, "energy", "", c.Energy)
@@ -825,7 +837,7 @@ func (c Clarify) ops(env Env, newID func() string) []core.Op {
 		become(core.KindAction, state, ch)
 	} else {
 		next = create(core.Item{Kind: core.KindAction, State: state, Title: c.Action, Project: project, Area: c.Area,
-			Owner: owner, WaitingOn: c.WaitingOn, Context: c.Context, DeferUntil: c.Defer, Target: c.Target,
+			Owner: owner, WaitingOn: c.WaitingOn, Context: c.Context, DeferUntil: c.Defer, DeferTime: c.DeferTime, Target: c.Target,
 			Due: c.Due, Energy: c.Energy, Time: c.Time})
 	}
 	// Follow-ups: planned, each after the previous one (GTD's project planning).

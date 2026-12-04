@@ -117,9 +117,12 @@ type Item struct {
 	// Contact is the name of whoever the action is done with or at: the
 	// supplier to call, the office to write to. A name, like WaitingOn; each
 	// reader's own imported contacts say what is known about it.
-	Contact     string            `json:"contact,omitempty"`
-	BlockedBy   []string          `json:"blocked_by,omitempty"`
-	DeferUntil  string            `json:"defer_until,omitempty"`
+	Contact    string   `json:"contact,omitempty"`
+	BlockedBy  []string `json:"blocked_by,omitempty"`
+	DeferUntil string   `json:"defer_until,omitempty"`
+	// DeferTime: on the day of DeferUntil, not before this time of the
+	// server's clock (HH:MM). The tickler clears both when it has come.
+	DeferTime   string            `json:"defer_time,omitempty"`
 	Target      string            `json:"target,omitempty"`
 	Due         string            `json:"due,omitempty"`
 	Energy      string            `json:"energy,omitempty"`

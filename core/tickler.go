@@ -3,13 +3,14 @@ package core
 import "sort"
 
 // Tickle returns the ops that resurface deferred items (SPEC §5.6): every
-// open item whose defer_until is today or earlier gets it cleared. The caller
-// applies them as the system actor. Someday items are left alone: they come up
-// in the Someday step of the weekly review instead.
-func Tickle(st *State, today string) []Op {
+// open item whose defer_until is today or earlier gets it cleared; one with a
+// time of day (defer_time) only once clock, the time now as HH:MM, has
+// reached it. The caller applies them as the system actor. Someday items are
+// left alone: they come up in the Someday step of the weekly review instead.
+func Tickle(st *State, today, clock string) []Op {
 	var due []*Item
 	st.Each(func(it *Item) {
-		if it.DeferUntil != "" && it.DeferUntil <= today && it.State != StSomeday && !resolved(it.State) {
+		if it.DeferUntil != "" && (it.DeferUntil < today || it.DeferUntil == today && it.DeferTime <= clock) && it.State != StSomeday && !resolved(it.State) {
 			due = append(due, it)
 		}
 	})

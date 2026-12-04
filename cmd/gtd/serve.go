@@ -116,19 +116,17 @@ func serve(g globals, stdout, stderr io.Writer) error {
 		fmt.Fprintf(stdout, "gtd: %d notes that had a project or area are filed now\n", n)
 	}
 
-	// The tickler (SPEC §5.6): at start and whenever the local date changes.
+	// The tickler (SPEC §5.6): at start and every minute, since "not
+	// before" may name a time of day.
 	go func() {
-		day := ""
 		tick := time.NewTicker(time.Minute)
 		defer tick.Stop()
 		for {
-			if today := st.Now().Format(time.DateOnly); today != day {
-				day = today
-				if n, err := st.Tickle(today); err != nil {
-					fmt.Fprintf(stderr, "gtd: tickler: %v\n", err)
-				} else if n > 0 {
-					fmt.Fprintf(stdout, "gtd: tickler: %d items resurfaced\n", n)
-				}
+			now := st.Now()
+			if n, err := st.Tickle(now.Format(time.DateOnly), now.Format("15:04")); err != nil {
+				fmt.Fprintf(stderr, "gtd: tickler: %v\n", err)
+			} else if n > 0 {
+				fmt.Fprintf(stdout, "gtd: tickler: %d items resurfaced\n", n)
 			}
 			select {
 			case <-ctx.Done():

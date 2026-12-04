@@ -1137,3 +1137,5 @@ a.att-shown { display: block; width: fit-content; max-width: 100%; }
 .step-panel .field[data-type=chips]:not([data-key=kind]) > label { padding-top: 7px; color: var(--text); }
 .chip-rows { display: flex; flex-direction: column; gap: 7px; }
 .chip-rows .chips + .chips { padding-top: 7px; border-top: 1px dashed var(--line-strong); }
+.timefield { display: flex; align-items: center; gap: .5rem; margin-top: .35rem; }
+.timefield input[hidden], .timefield button[hidden] { display: none; }

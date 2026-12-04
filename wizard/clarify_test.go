@@ -249,7 +249,7 @@ func TestClarifyPanel(t *testing.T) {
 	w := newWorld(t)
 	env := NewEnv(w.st, "robin", today)
 	start := StartClarify(w.st.Items["c"])
-	const action = "area who context time energy defer_until target due"
+	const action = "area who context time energy defer_until defer_time target due"
 	for _, c := range []struct {
 		name          string
 		values        []string
@@ -268,7 +268,7 @@ func TestClarifyPanel(t *testing.T) {
 			"apply done add trash", "field.action", "kind project who", true},
 		{"a project that is not one: a new project", []string{"kind", "project", "project", "pdone"},
 			"kind project title action body parent project_target " + action + " restrict followup followup_target", "apply done add trash", "field.outcome", "kind project who", true},
-		{"waiting for someone", []string{"who", "person"}, "kind title body project area who waiting_on context time energy defer_until target due restrict",
+		{"waiting for someone", []string{"who", "person"}, "kind title body project area who waiting_on context time energy defer_until defer_time target due restrict",
 			"apply done trash", "field.single_action", "kind who", true},
 		{"a kind that is not one: an action", []string{"kind", "wish"}, "kind title body project " + action + " restrict", "apply done trash", "field.single_action", "kind who", true},
 	} {

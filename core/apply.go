@@ -157,6 +157,24 @@ func Apply(st *State, op Op, newID func() string) (*Result, error) {
 			return nil, err
 		}
 	}
+	// A time of day belongs to its date. Without a date it means today;
+	// when the date goes (the tickler, or the user), the time goes with it.
+	if op.Type == OpPatch && after.DeferTime != "" && after.DeferUntil == "" {
+		c := FieldChange{Field: "defer_until", New: mustJSON(op.TS.Format(time.DateOnly))}
+		if slices.ContainsFunc(op.Changes, func(c FieldChange) bool { return c.Field == "defer_until" }) || before.DeferTime == after.DeferTime {
+			c = FieldChange{Field: "defer_time", Old: mustJSON(before.DeferTime)}
+			op.Changes = slices.DeleteFunc(op.Changes, func(c FieldChange) bool { return c.Field == "defer_time" })
+			if before.DeferTime == "" {
+				c = FieldChange{}
+			}
+		}
+		if c.Field != "" {
+			op.Changes = append(op.Changes, c)
+		}
+		if after, err = replayItem(before, op); err != nil {
+			return nil, err
+		}
+	}
 	// The first area and the home project stay filled while there are
 	// others (relations.go).
 	if relate(before, &op, after) {
@@ -345,7 +363,7 @@ func prepareCreate(ws *State, op *Op) error {
 var patchable = map[string]bool{
 	"title": true, "body": true, "area": true, "project": true, "parent": true,
 	"context": true, "owner": true, "delegated_by": true, "waiting_on": true, "contact": true,
-	"blocked_by": true, "defer_until": true, "target": true, "due": true,
+	"blocked_by": true, "defer_until": true, "defer_time": true, "target": true, "due": true,
 	"energy": true, "time": true, "repeat": true, "template": true, "fields": true,
 	"derived_from": true, "generated": true, "conflict": true, "imported": true,
 	"confidential": true, "inbox_all": true,
@@ -867,6 +885,14 @@ func validate(ws *State, it *Item) error {
 		}
 		if _, err := time.Parse(time.DateOnly, d); err != nil {
 			return bad("%s %q is not a YYYY-MM-DD date", field, d)
+		}
+	}
+	if it.DeferTime != "" {
+		if _, err := time.Parse("15:04", it.DeferTime); err != nil || len(it.DeferTime) != 5 {
+			return bad("defer_time %q is not a time like 14:30", it.DeferTime)
+		}
+		if it.DeferUntil == "" {
+			return bad("defer_time %q without defer_until", it.DeferTime)
 		}
 	}
 	if !slices.Contains([]string{"", "low", "med", "high"}, it.Energy) {

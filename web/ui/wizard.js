@@ -3,7 +3,7 @@
 // type and posts the answer. It knows nothing about any particular wizard.
 import { store } from './store.js';
 import { t, label, fmtDate } from './i18n.js';
-import { View, html, nothing, chips, dateField, select, go, rests } from './widgets.js';
+import { View, html, nothing, chips, dateField, timeField, select, go, rests } from './widgets.js';
 import './prep.js';
 
 class Wizard extends View {
@@ -160,6 +160,9 @@ class Wizard extends View {
         break;
       case 'date':
         input = dateField(v, (x) => this.set(f.key, x), f.options || []);
+        break;
+      case 'time':
+        input = timeField(v, (x) => this.set(f.key, x));
         break;
       case 'select':
         input = select(f.options, v, (x) => this.set(f.key, x));

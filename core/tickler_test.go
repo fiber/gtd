@@ -21,7 +21,7 @@ func TestTickle(t *testing.T) {
 	w.must(w.create("robin", Item{ID: "note", Kind: KindNote, DeferUntil: "2026-11-19"}))
 	w.must(w.create("robin", Item{ID: "proj", Kind: KindProject, DeferUntil: "2026-11-01"}))
 
-	ops := Tickle(w.st, "2026-11-19")
+	ops := Tickle(w.st, "2026-11-19", "23:59")
 	var got []string
 	for _, op := range ops {
 		got = append(got, op.Item)
@@ -45,10 +45,10 @@ func TestTickle(t *testing.T) {
 		t.Error("the tickler touched an item that is not due, is someday, or is finished")
 	}
 	// Nothing left to do today; one more tomorrow.
-	if ops := Tickle(w.st, "2026-11-19"); len(ops) != 0 {
+	if ops := Tickle(w.st, "2026-11-19", "23:59"); len(ops) != 0 {
 		t.Errorf("a second run finds %d more", len(ops))
 	}
-	if ops := Tickle(w.st, "2026-11-20"); len(ops) != 1 || ops[0].Item != "tomorrow" {
+	if ops := Tickle(w.st, "2026-11-20", "23:59"); len(ops) != 1 || ops[0].Item != "tomorrow" {
 		t.Errorf("the next day: %+v", ops)
 	}
 	// "Resurfaced" lasts three days and is not the same as "unblocked".
@@ -62,4 +62,45 @@ func TestTickle(t *testing.T) {
 		t.Error("an unblocked action should count as unblocked, not as resurfaced")
 	}
 	checkReplay(t, w)
+}
+
+// TestDeferTime: "not before" with a time of day. The action stays out of
+// the working lists on its day until the tickler has seen the clock reach
+// the time; a time without a date means today, and goes with its date.
+func TestDeferTime(t *testing.T) {
+	w := shared(t)
+	w.must(w.create("robin", Item{ID: "call", Kind: KindAction, Title: "Call the office", Owner: "robin"}))
+	patch := func(changes ...FieldChange) error {
+		_, err := w.apply(Op{Actor: "robin", Type: OpPatch, Item: "call", BaseRev: w.st.Items["call"].Rev, Changes: changes})
+		return err
+	}
+	it := func() *Item { return w.st.Items["call"] }
+	// The world's clock stands on 2026-11-19.
+	if err := patch(FieldChange{Field: "defer_time", New: mustJSON("14:30")}); err != nil || it().DeferUntil != "2026-11-19" || it().DeferTime != "14:30" {
+		t.Fatalf("a time alone: %v, %q %q", err, it().DeferUntil, it().DeferTime)
+	}
+	if !Deferred(it(), "2026-11-19") || Deferred(it(), "2026-11-20") {
+		t.Error("hidden on its day until the tickler clears it, and not after")
+	}
+	if ops := Tickle(w.st, "2026-11-19", "14:29"); len(ops) != 0 {
+		t.Errorf("before its time: %v", ops)
+	}
+	ops := Tickle(w.st, "2026-11-19", "14:30")
+	if len(ops) != 1 {
+		t.Fatalf("at its time: %v", ops)
+	}
+	ops[0].Actor = System
+	if _, err := w.apply(ops[0]); err != nil || it().DeferUntil != "" || it().DeferTime != "" || Deferred(it(), "2026-11-19") {
+		t.Fatalf("the tickler: %v, %q %q", err, it().DeferUntil, it().DeferTime)
+	}
+	// The user takes the date away: the time goes with it.
+	w.must(patch(FieldChange{Field: "defer_until", New: mustJSON("2026-12-10")}, FieldChange{Field: "defer_time", New: mustJSON("08:00")}))
+	if err := patch(FieldChange{Field: "defer_until", Old: mustJSON("2026-12-10")}); err != nil || it().DeferTime != "" {
+		t.Errorf("the date cleared: %v, time %q", err, it().DeferTime)
+	}
+	for _, bad := range []string{"25:00", "9:5", "noon"} {
+		if err := patch(FieldChange{Field: "defer_time", New: mustJSON(bad)}); err == nil {
+			t.Errorf("accepted the time %q", bad)
+		}
+	}
 }

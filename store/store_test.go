@@ -924,12 +924,12 @@ func TestTickler(t *testing.T) {
 
 	// The fixture has an action deferred until 2026-12-03, but it was dropped.
 	for _, day := range []string{"2026-12-02", "2026-12-23"} {
-		if n := must(s.Tickle(day)); n != 0 {
+		if n := must(s.Tickle(day, "23:59")); n != 0 {
 			t.Fatalf("%s: %d items resurfaced too early", day, n)
 		}
 	}
 	seq := s.spaces["net"].seq
-	if n := must(s.Tickle("2026-12-24")); n != 2 {
+	if n := must(s.Tickle("2026-12-24", "23:59")); n != 2 {
 		t.Fatalf("on the day: %d items resurfaced, want 2", n)
 	}
 	it := must(robin.Item("net", a))
@@ -940,7 +940,7 @@ func TestTickler(t *testing.T) {
 	if s.spaces["net"].seq != seq+1 || ops[0].Actor != core.System || ops[0].Type != core.OpPatch || ops[0].Item != a {
 		t.Errorf("the tickler's op: %+v", ops[0])
 	}
-	if n := must(s.Tickle("2026-12-25")); n != 0 {
+	if n := must(s.Tickle("2026-12-25", "23:59")); n != 0 {
 		t.Errorf("the day after: %d more", n)
 	}
 	for _, p := range check(s) {

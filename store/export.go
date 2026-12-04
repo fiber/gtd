@@ -69,6 +69,7 @@ type itemFM struct {
 	Contact      string            `yaml:"contact,omitempty" json:"contact,omitempty"`
 	BlockedBy    []string          `yaml:"blocked_by,omitempty" json:"blocked_by,omitempty"`
 	DeferUntil   string            `yaml:"defer_until,omitempty" json:"defer_until,omitempty"`
+	DeferTime    string            `yaml:"defer_time,omitempty" json:"defer_time,omitempty"`
 	Target       string            `yaml:"target,omitempty" json:"target,omitempty"`
 	Due          string            `yaml:"due,omitempty" json:"due,omitempty"`
 	Energy       string            `yaml:"energy,omitempty" json:"energy,omitempty"`
@@ -93,7 +94,7 @@ const fmSep = "---\n"
 var fmOrder = func() map[string]int {
 	keys := strings.Fields(`id space kind title state rev created updated updated_by original source ai_generated
 		area project parent more_areas also_for builds_on context owner delegated_by waiting_on contact blocked_by
-		defer_until target due energy time repeat
+		defer_until defer_time target due energy time repeat
 		template fields attachments derived_from generated confidential restrict tracked conflict imported
 		via ref by sha256 name mime size
 		path hash file commit remote synced gone`)

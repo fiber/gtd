@@ -6,7 +6,7 @@
 import { store, net } from './store.js';
 import { watch, unwatch, watching } from './watch.js';
 import { t, fmtTime, fmtDate, fmtAgo } from './i18n.js';
-import { View, html, nothing, stateChip, chips, dateField, select, go, back, toast, icon, rests, veiled, shown, row, who } from './widgets.js';
+import { View, html, nothing, stateChip, chips, dateField, timeField, select, go, back, toast, icon, rests, veiled, shown, row, who } from './widgets.js';
 import { whenOf } from './appoint.js';
 import { contactCard } from './contacts.js';
 
@@ -971,7 +971,8 @@ class Note extends View {
         ${select(candidates, '', (v) => v && this.set('blocked_by', [...(it.blocked_by || []), v]), t('option.add_blocker'))}</div>`);
     }
     if (['action', 'project', 'note'].includes(it.kind)) {
-      when.push(f('defer_until', dateField(it.defer_until, (v) => this.set('defer_until', v))));
+      when.push(f('defer_until', html`${dateField(it.defer_until, (v) => this.set('defer_until', v))}
+        ${it.kind === 'note' ? nothing : timeField(it.defer_time, (v) => this.set('defer_time', v))}`));
     }
     if (it.kind === 'action' || it.kind === 'project') {
       when.push(f('target', dateField(it.target, (v) => this.set('target', v))));
@@ -1172,7 +1173,7 @@ class Note extends View {
             ${it.restriction.tier ? html`<span class="chip tier t-${it.restriction.tier}" title=${it.restriction.reason || ''}>${it.restriction.label}</span>` : nothing}
             ${it.pin ? html`<button class="link" @click=${() => this.lock()}>${t('note.lock_now')}</button>` : nothing}
             ${it.generated ? html`<span class="chip generated" title=${t('item.generated_hint')}>✦ ${t('item.generated')}</span>` : nothing}
-            ${it.deferred ? html`<span class="chip deferred">${t('item.deferred', { date: it.defer_until })}</span>` : nothing}
+            ${it.deferred ? html`<span class="chip deferred">${t('item.deferred', { date: it.defer_until + (it.defer_time ? ', ' + it.defer_time : '') })}</span>` : nothing}
             ${it.rollup && it.state === 'active' && !it.rollup.alive ? rests(it.rollup) : nothing}
           </span>
           ${this.upLink()}

@@ -157,7 +157,7 @@ func (s *Store) PutPDFText(sha, text string) error {
 
 // Tickle resurfaces deferred items in every space (SPEC §5.6): it applies
 // core.Tickle as the system actor. It returns the number of items resurfaced.
-func (s *Store) Tickle(today string) (int, error) {
+func (s *Store) Tickle(today, clock string) (int, error) {
 	s.mu.RLock()
 	spaces := make(map[string]*space, len(s.spaces))
 	for id, sp := range s.spaces {
@@ -169,7 +169,7 @@ func (s *Store) Tickle(today string) (int, error) {
 		s.mu.RLock()
 		st := &core.State{Space: sp.rec, Items: maps.Clone(sp.items)}
 		s.mu.RUnlock()
-		ops := core.Tickle(st, today)
+		ops := core.Tickle(st, today, clock)
 		if len(ops) == 0 {
 			continue
 		}

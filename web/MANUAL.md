@@ -101,6 +101,10 @@ renovated" is a project. "Home" is an area.
   Office, Anywhere, or **Agenda** for things to raise with one person.
 - **Time needed** and **Energy**: so Engage can offer what fits.
 - **Not before**: hidden until that day; it comes back marked "back today".
+  **Add a time** beside it (in Clarify and on an action's or project's page)
+  hides it until that time of the day: "not before 14:30" comes back at 14:30,
+  within a minute. A time without a date means today. The time is the server's
+  clock.
 - **Target**: when you would like it done. **Due**: a hard deadline. Use it rarely.
 - **Waiting for**: a person's name, or a signal such as `gerrit:1234`.
 - **Waits for**: the actions that must be done first.

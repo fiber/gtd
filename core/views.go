@@ -22,7 +22,11 @@ type EngageFilter struct {
 }
 
 // Deferred reports whether the item is hidden from working views today.
-func Deferred(it *Item, today string) bool { return it.DeferUntil > today }
+// One that waits for a time of today is hidden until the tickler, which
+// knows the clock, clears its date.
+func Deferred(it *Item, today string) bool {
+	return it.DeferUntil > today || it.DeferUntil == today && it.DeferTime != ""
+}
 
 // Engage returns the actions user can do now in one space (SPEC §5.3): `next`,
 // owned by user or unassigned in a shared space, not deferred, matching the

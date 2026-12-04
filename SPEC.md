@@ -326,6 +326,8 @@ the clustered sweep exists (M5).
   Regenerating archives the previous digest.
 
 ### 5.6 Tickler
+(Since 2026-12-04 the tickler runs every minute: `defer_time`, HH:MM of the
+server's clock, holds an item back on its day until that time.)
 At startup and at local midnight, items with `defer_until <= today` get
 `defer_until` cleared (op by `system`) and are marked "resurfaced" for 3 days
 (highlighted in Engage and Review). Deferred `someday` items resurface in the

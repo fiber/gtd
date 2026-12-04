@@ -42,6 +42,7 @@ export const icon = {
   back: s1`<path d="M14.5 5.5L8 12l6.5 6.5"/>`,
   eye: s1`<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>`,
   eyeoff: s1`<path d="M4 4l16 16"/><path d="M9.4 5.9A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.6 3.4M14.6 17.9a9.3 9.3 0 0 1-2.6.6c-6 0-9.5-6.5-9.5-6.5a16 16 0 0 1 3.6-4.2"/>`,
+  clock: s1`<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>`,
   undo: s1`<path d="M8 5L4 9l4 4"/><path d="M4 9h10a6 6 0 0 1 0 12H9"/>`,
   help: s1`<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.9"/><circle cx="12" cy="16.8" r=".6"/>`,
   sun: s1`<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>`,
@@ -197,7 +198,7 @@ export function meta(b, opts = {}) {
       ${b.back ? html`<span class="chip back back-${b.back}">${t('back.' + b.back)}</span>` : nothing}
       ${b.due ? html`<span class="chip due">${t('item.due', { date: fmtDate(b.due) })}</span>` : nothing}
       ${b.target ? html`<span class="chip ${b.slipping ? 'slipping' : 'target'}">${t('item.target', { date: fmtDate(b.target) })}</span>` : nothing}
-      ${b.deferred ? html`<span class="chip deferred">${t('item.deferred', { date: fmtDate(b.defer_until) })}</span>` : nothing}`;
+      ${b.deferred ? html`<span class="chip deferred">${t('item.deferred', { date: fmtDate(b.defer_until) + (b.defer_time ? ', ' + b.defer_time : '') })}</span>` : nothing}`;
   }
   return html`
     ${opts.state ? stateChip(b.state) : nothing}
@@ -214,7 +215,7 @@ export function meta(b, opts = {}) {
     ${b.waiting_on && !opts.noWhom ? html`<span class="chip waiting">${t('item.waiting_on', { name: b.waiting_on })}</span>` : nothing}
     ${b.due ? html`<span class="chip due">${t('item.due', { date: fmtDate(b.due) })}</span>` : nothing}
     ${b.target ? html`<span class="chip ${b.slipping ? 'slipping' : 'target'}">${t('item.target', { date: fmtDate(b.target) })}</span>` : nothing}
-    ${b.deferred ? html`<span class="chip deferred">${t('item.deferred', { date: fmtDate(b.defer_until) })}</span>` : nothing}
+    ${b.deferred ? html`<span class="chip deferred">${t('item.deferred', { date: fmtDate(b.defer_until) + (b.defer_time ? ', ' + b.defer_time : '') })}</span>` : nothing}
     ${b.unblocked ? html`<span class="chip unblocked">${t('item.unblocked')}</span>` : nothing}
     ${b.resurfaced ? html`<span class="chip unblocked">${t('item.resurfaced')}</span>` : nothing}
     ${(b.waits_for || []).map((w) => html`<span class="chip waits">${t('item.waits_for', { title: w.title })}${w.owner ? ` (${w.owner})` : ''}</span>`)}
@@ -275,6 +276,23 @@ export function dateField(value, onChange, presets = store.me.presets) {
     <div class="datefield">
       <input type="date" .value=${value || ''} @change=${(e) => onChange(e.target.value)}>
       ${chips(presets, value, (v) => onChange(v === value ? '' : v))}
+      ${value ? html`<button type="button" class="link" @click=${() => onChange('')}>${t('action.clear')}</button>` : nothing}
+    </div>`;
+}
+
+// timeField is a time of day behind a button: most dates need none.
+export function timeField(value, onChange) {
+  const open = (e) => {
+    const input = e.target.closest('.timefield').querySelector('input');
+    input.hidden = false;
+    e.target.hidden = true;
+    input.focus();
+    input.showPicker?.();
+  };
+  return html`
+    <div class="timefield">
+      <button type="button" ?hidden=${!!value} @click=${open}>${icon.clock} ${t('action.add_time')}</button>
+      <input type="time" ?hidden=${!value} .value=${value || ''} aria-label=${t('field.defer_time')} @change=${(e) => onChange(e.target.value)}>
       ${value ? html`<button type="button" class="link" @click=${() => onChange('')}>${t('action.clear')}</button>` : nothing}
     </div>`;
 }

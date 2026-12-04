@@ -252,7 +252,7 @@ func TestToday(t *testing.T) {
 		t.Errorf("an earlier day: %v", ids(got))
 	}
 	// The tickler clears defer_until on the day; the action stays on the list.
-	res := Tickle(w.st, today)
+	res := Tickle(w.st, today, "23:59")
 	for _, op := range res {
 		op.Actor = System
 		if _, err := w.apply(op); err != nil {
