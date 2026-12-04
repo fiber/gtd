@@ -851,7 +851,7 @@ class Note extends View {
 
   comment(c) {
     return html`
-      <div class="comment ${c.ai ? 'by-ai' : ''}">
+      <div class="comment ${c.ai ? 'by-ai' : ''} ${c.new ? 'is-new' : ''}">
         <div class="comment-head"><b>${c.agent || who(c.from) || c.author_name}</b>${c.agent ? html` <span class="chip agent-of">${t('comment.agent_of', { name: who(c.from) })}</span>` : nothing} <span>${fmtTime(c.ts)}</span>
           ${c.outcome ? html`<span class="chip unblocked">${t('link.outcome.' + c.outcome)}</span>` : nothing}
           ${c.status ? html`<span class="chip agent-status" data-status=${c.status}>${t('agents.status.' + c.status)}</span>` : nothing}
@@ -905,7 +905,7 @@ class Note extends View {
           const d = h.decision;
           const entries = all.filter((c) => c.in_decision && c.topic === d.key);
           return html`
-            <details class="decision ${d.open ? 'open' : 'decided'}" ?open=${d.open}>
+            <details class="decision ${d.open ? 'open' : 'decided'} ${entries.some((c) => c.new) ? 'has-new' : ''}" ?open=${d.open || entries.some((c) => c.new)}>
               <summary><b>${d.key}</b>
                 <span class="chip ${d.open ? (d.waits ? 'waiting' : '') : 'unblocked'}">${d.open ? (d.waits ? t('decisions.yours') : t('decisions.theirs')) : t('agents.status.decided')}</span></summary>
               ${entries.map((c) => this.comment(c))}

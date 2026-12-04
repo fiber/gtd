@@ -113,7 +113,20 @@ func TestSharing(t *testing.T) {
 	}
 	var thread []struct {
 		Body, Author string
+		New          bool
 	}
+	// Robin's page marks what he was told about and has not dismissed.
+	robin.ok("GET", "/api/v1/items/"+task+"/comments", nil, &thread)
+	marked := 0
+	for _, c := range thread {
+		if c.New && c.Author == "dana" {
+			marked++
+		}
+	}
+	if marked != 2 {
+		t.Errorf("Robin's thread marks %d of Dana's two entries as new: %+v", marked, thread)
+	}
+	thread = nil
 	dana.ok("GET", "/api/v1/items/"+task+"/comments", nil, &thread)
 	if n := len(thread); n < 3 || thread[n-2].Body != "I would report them." || thread[n-2].Author != "dana" {
 		t.Errorf("the thread as Dana reads it: %+v", thread)

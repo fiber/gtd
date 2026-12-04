@@ -612,7 +612,9 @@ including the answer to a decision an agent asked you for. They cannot change
 the item and see nothing else of yours: sharing a project shows its own page,
 not the actions and notes in it, and links to other items stay closed to them.
 The item says at the top who it is shared with; the × beside a name ends it.
-You are told when they write, and they when you do. Something marked "No
+You are told when they write, and they when you do. A thread entry you were
+told about and have not dismissed yet is marked with a coloured bar, on any
+item's page. Something marked "No
 sharing" or confidential cannot be shared, and trashing it hides it from them.
 
 The same from the **Waiting for** field: write `@` and their user ID or name
