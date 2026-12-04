@@ -173,6 +173,38 @@ func TestSharing(t *testing.T) {
 	if !strings.Contains(string(read), `"comments_from_others_not_shown":2`) || !strings.Contains(string(st), `"comments_from_others_not_shown":2`) {
 		t.Errorf("the agent is not told of the two entries it is not shown: %s / %s", read, st)
 	}
+	// Robin marks one of her entries as fit for agents: that one is shown,
+	// as hers and passed on by him; it is still no verdict. Dana cannot do that.
+	var danas []struct {
+		ID, Body string
+		Viewer   bool
+	}
+	robin.ok("GET", "/api/v1/items/"+task+"/comments", nil, &danas)
+	plain := ""
+	for _, c := range danas {
+		if c.Viewer && c.Body == "I would report them." {
+			plain = c.ID
+		}
+	}
+	if code, _ := dana.do("POST", "/api/v1/items/"+task+"/comments/"+plain+"/release", map[string]any{}, nil); code != 404 {
+		t.Errorf("Dana releases her own entry: %d", code)
+	}
+	if code, _ := robin.do("POST", "/api/v1/items/"+task+"/comments/"+danas[0].ID+"/release", map[string]any{}, nil); code != 404 {
+		t.Errorf("an entry that is no viewer's was released: %d", code)
+	}
+	robin.ok("POST", "/api/v1/items/"+task+"/comments/"+plain+"/release", map[string]any{}, nil)
+	read, _ = json.Marshal(m.ok("get_item", map[string]any{"id": task}))
+	st, _ = json.Marshal(m.ok("standing", agent))
+	for _, got := range []string{string(read), string(st)} {
+		if !strings.Contains(got, "I would report them.") || !strings.Contains(got, `"from_someone_else_passed_on_by_user":true`) ||
+			!strings.Contains(got, `"comments_from_others_not_shown":1`) || strings.Contains(got, `"state":"decided"`) {
+			t.Errorf("after Robin released one entry: %s", got)
+		}
+	}
+	robin.ok("POST", "/api/v1/items/"+task+"/comments/"+plain+"/release", map[string]any{"off": true}, nil)
+	if read, _ = json.Marshal(m.ok("get_item", map[string]any{"id": task})); strings.Contains(string(read), "would report") {
+		t.Errorf("taken back, and still shown: %s", read)
+	}
 	if code, body := ops(robin, comment(task, "Report", map[string]string{"topic": "retry", "status": core.Decided})); code != 200 {
 		t.Fatal(body)
 	}

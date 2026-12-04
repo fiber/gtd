@@ -857,6 +857,8 @@ class Note extends View {
           ${c.viewer && c.topic ? html`<span class="chip waits">${c.status === 'decided' ? t('share.proposes_answer') : t('share.proposes_ask')}</span>` : nothing}
           ${c.status && !c.viewer ? html`<span class="chip agent-status" data-status=${c.status}>${t('agents.status.' + c.status)}</span>` : nothing}
           ${c.viewer && c.topic && !c.deleted && !this.item.read_only ? html`<button class="link" title=${t('share.use_hint')} @click=${(e) => this.useProposal(e, c)}>${t('share.use')}</button>` : nothing}
+          ${c.viewer && !c.deleted && !this.item.read_only ? html`<button class="chip agent-sees ${(this.item.agent_sees || []).includes(c.id) ? 'on' : ''}" aria-pressed=${(this.item.agent_sees || []).includes(c.id) ? 'true' : 'false'}
+            title=${t((this.item.agent_sees || []).includes(c.id) ? 'share.agent_sees_hint' : 'share.agent_blind_hint')} @click=${() => this.showToAgents(c)}>${t((this.item.agent_sees || []).includes(c.id) ? 'share.agent_sees' : 'share.agent_blind')}</button>` : nothing}
           ${c.deleted || this.item.read_only ? nothing : html`<button class="link" @click=${() => this.makeAction(c)}>${t('thread.make_action')}</button>`}
           ${c.deleted || !c.markdown ? nothing : copyButton(c.markdown, 'small')}</div>
         ${c.deleted ? html`<p class="empty">${t('thread.deleted')}</p>` : html`<div class="body" .innerHTML=${c.body_html}></div>`}
@@ -924,6 +926,13 @@ class Note extends View {
   // What someone the item is shared with proposed under a decision is put
   // into that decision's field: the owner sends it, as it is or reworded,
   // as a question back or as the verdict.
+  // An entry of someone the item is shared with is shown to agents only
+  // when the owner says so, entry by entry.
+  async showToAgents(c) {
+    const on = (this.item.agent_sees || []).includes(c.id);
+    if (await this.run(async () => { await store.showToAgents(this.item.id, c.id, on); return true; })) this.reload();
+  }
+
   useProposal(e, c) {
     const input = e.target.closest('details')?.querySelector('form textarea');
     if (!input) return;

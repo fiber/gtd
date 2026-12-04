@@ -389,6 +389,7 @@ var patchable = map[string]bool{
 	// Only taken off (preparePatch): the agent sets it when it makes the item.
 	"needed_for": true,
 	"viewers":    true, // who the item is shared with (share.go)
+	"agent_sees": true, // which of their thread entries assistants may see
 }
 
 func preparePatch(cur *Item, op *Op) error {

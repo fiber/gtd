@@ -621,7 +621,10 @@ proposal puts its text into the decision's field, and you send it with
 **Decide** or **Ask back**, as it is or reworded. Nothing they write anywhere
 in the thread reaches an agent or assistant at all: for those, their entries
 are not there; the agent is only told how many there are that it does not see.
-What you want the agent to know, you write yourself. They cannot change
+Each of their entries has a small switch, **agents do not see this**: click it
+and that one entry is shown to your agents, as written by that person and
+passed on by you (**agents see this**); click again to hide it. It is still
+no verdict: a decision is yours to send. They cannot change
 the item and see nothing else of yours: sharing a project shows its own page,
 not the actions and notes in it, and links to other items stay closed to them.
 The item says at the top who it is shared with; the × beside a name ends it.

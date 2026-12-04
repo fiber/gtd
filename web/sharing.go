@@ -103,6 +103,53 @@ func (s *Server) shareItem(w http.ResponseWriter, r *http.Request, a actor) erro
 	return reply(w, map[string]any{"viewers": next})
 }
 
+// releaseEntry shows one thread entry of a viewer to assistants and agents, or
+// takes that back. Only someone of the item's space does this.
+//
+//	POST /items/{id}/comments/{comment}/release {off}
+func (s *Server) releaseEntry(w http.ResponseWriter, r *http.Request, a actor) error {
+	var in struct {
+		Off bool `json:"off"`
+	}
+	if err := body(r, &in); err != nil {
+		return err
+	}
+	v, err := s.st.View(a.user)
+	if err != nil {
+		return err
+	}
+	it, err := v.Find(r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	thread, err := v.Comments(it.Space, it.ID)
+	if err != nil {
+		return err
+	}
+	id := r.PathValue("comment")
+	if !slices.ContainsFunc(thread, func(c *core.Comment) bool { return c.ID == id && c.Viewer && !c.Deleted }) {
+		return fmt.Errorf("%w: item %s has no entry %s written by someone it is shared with", core.ErrNotFound, it.ID, id)
+	}
+	next := slices.DeleteFunc(slices.Clone(it.AgentSees), func(x string) bool { return x == id })
+	if !in.Off {
+		next = append(next, id)
+	}
+	if slices.Equal(next, it.AgentSees) {
+		return reply(w, map[string]any{"agent_sees": it.AgentSees})
+	}
+	c := core.FieldChange{Field: "agent_sees", Old: jsonOf(it.AgentSees)}
+	if len(it.AgentSees) == 0 {
+		c.Old = nil
+	}
+	if len(next) > 0 {
+		c.New = jsonOf(next)
+	}
+	if _, err := v.Apply(it.Space, core.Op{Via: "web", Type: core.OpPatch, Item: it.ID, BaseRev: it.Rev, Changes: []core.FieldChange{c}}); err != nil {
+		return err
+	}
+	return reply(w, map[string]any{"agent_sees": next})
+}
+
 // sharedOps takes thread entries for items that were shared with the user,
 // when the ops name a space they are not in. ok is false when the space is
 // theirs: then the ops go the usual way.

@@ -142,7 +142,11 @@ type Item struct {
 	NeededFor string `json:"needed_for,omitempty"`
 	// Viewers are the users this one item is shared with (share.go): they
 	// see it and write in its thread, and need not be members of its space.
-	Viewers   []string `json:"viewers,omitempty"`
+	Viewers []string `json:"viewers,omitempty"`
+	// AgentSees names the thread entries of viewers that someone of the
+	// space released for assistants and agents (share.go). Without that, no
+	// assistant is shown what a viewer wrote.
+	AgentSees []string `json:"agent_sees,omitempty"`
 	Generated bool     `json:"generated,omitempty"`
 	// Confidential: a note whose text is shown only after the reader has
 	// unlocked it, and never to a machine (search, similarity, AI, MCP see

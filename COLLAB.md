@@ -53,7 +53,11 @@ change them."
   (`mcpThread`): not `standing`, not `report`'s answer, not `get_item`, so a
   program that waits for news on the item is not woken by it either. Their number
   is told (`comments_from_others_not_shown`, on `get_item` and in the standing), so
-  that the agent knows something was said that it does not see. Someone of the space sends it on with a comment of their own. Every
+  that the agent knows something was said that it does not see. Someone of the
+  space can release single entries (`agent_sees` on the item, `POST
+  /items/{id}/comments/{comment}/release {off}`, `core.AgentMaySee`): a released
+  entry is shown through MCP as that person's, marked as passed on by the user,
+  and stays what it is for everything else: no verdict, no answer. Someone of the space sends it on with a comment of their own. Every
   other op is refused as if the space did not exist.
 - Sharing a project shares the project's own page, not what is in it (owner: "Only
   the project page").

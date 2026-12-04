@@ -36,8 +36,27 @@ func CanView(st *State, it *Item, user string) bool {
 		it.State != StTrashed && !Locked(st, it) && Effective(st, it).Allows(ExitShare)
 }
 
+// MaxReleased is how many thread entries of viewers one item can release
+// for assistants.
+const MaxReleased = 200
+
+// AgentMaySee says whether an assistant or agent is shown a thread entry:
+// everything but what a viewer wrote, unless someone of the space released
+// that entry (Item.AgentSees).
+func AgentMaySee(it *Item, c *Comment) bool {
+	return !c.Viewer || slices.Contains(it.AgentSees, c.ID)
+}
+
 // validViewers checks the list an item carries.
 func validViewers(it *Item) error {
+	if len(it.AgentSees) > MaxReleased {
+		return fmt.Errorf("%d thread entries released for assistants, at most %d", len(it.AgentSees), MaxReleased)
+	}
+	for i, id := range it.AgentSees {
+		if id == "" || len(id) > 64 || slices.Contains(it.AgentSees[:i], id) {
+			return fmt.Errorf("agent_sees: %q is no comment id, or is named twice", id)
+		}
+	}
 	if len(it.Viewers) == 0 {
 		return nil
 	}

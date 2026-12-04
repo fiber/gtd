@@ -81,6 +81,7 @@ type itemFM struct {
 	DerivedFrom  []string          `yaml:"derived_from,omitempty" json:"derived_from,omitempty"`
 	NeededFor    string            `yaml:"needed_for,omitempty" json:"needed_for,omitempty"`
 	Viewers      []string          `yaml:"viewers,omitempty" json:"viewers,omitempty"`
+	AgentSees    []string          `yaml:"agent_sees,omitempty" json:"agent_sees,omitempty"`
 	Generated    bool              `yaml:"generated,omitempty" json:"generated,omitempty"`
 	Confidential bool              `yaml:"confidential,omitempty" json:"confidential,omitempty"`
 	Restrict     string            `yaml:"restrict,omitempty" json:"restrict,omitempty"`
@@ -97,7 +98,7 @@ var fmOrder = func() map[string]int {
 	keys := strings.Fields(`id space kind title state rev created updated updated_by original source ai_generated
 		area project parent more_areas also_for builds_on context owner delegated_by waiting_on contact blocked_by
 		defer_until defer_time target due energy time repeat
-		template fields attachments derived_from needed_for viewers generated confidential restrict tracked conflict imported
+		template fields attachments derived_from needed_for viewers agent_sees generated confidential restrict tracked conflict imported
 		via ref by sha256 name mime size
 		path hash file commit remote synced gone`)
 	m := map[string]int{}
