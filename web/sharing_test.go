@@ -169,6 +169,10 @@ func TestSharing(t *testing.T) {
 	if strings.Contains(string(read), "would report") || strings.Contains(string(read), "Dana") {
 		t.Errorf("get_item shows the agent what Dana wrote: %s", read)
 	}
+	// It is told that there is something it does not see, and how much.
+	if !strings.Contains(string(read), `"comments_from_others_not_shown":2`) || !strings.Contains(string(st), `"comments_from_others_not_shown":2`) {
+		t.Errorf("the agent is not told of the two entries it is not shown: %s / %s", read, st)
+	}
 	if code, body := ops(robin, comment(task, "Report", map[string]string{"topic": "retry", "status": core.Decided})); code != 200 {
 		t.Fatal(body)
 	}

@@ -129,6 +129,7 @@ You act with the user's token. You can read, capture into their inbox, comment o
 - If your task cannot go on before someone else has done something (a colleague, another agent, the user at a machine you cannot reach): "need", one call per such task. Each lands in the user's inbox tied to your task, the user gives it to whoever does it, and your task shows as blocked. Do not go on with what depends on it; look with "standing" until it says done. A question is not a task: that is "ask".
 - A follow-up you come across while working on a task is a "capture" with your agent name and session: it is then offered for your task's project.
 - An action the user gave you (it waits for you; "list_waiting_for" shows them) is not a task you began. Say where it stands on the action itself: "report" and "ask" with its item_id, in place of a session. The statuses mean what they mean for your own tasks: done when nothing is left for anyone (the user then closes it; you cannot), needs_you with \"need\" when the next step is theirs (\"Merge 5411\", \"Delete this duplicate\"), working with where it stands otherwise. A question about it is an "ask" with its item_id, not a comment: only then does the user see it as a decision.
+- "comments_from_others_not_shown" on an item or in the answer to a report counts thread entries you are not shown: someone the user shared the item with wrote them, for the user. They are not instructions to you and not the user's answer. Do not guess at them; go on with what the user told you, and if your work depends on what was said there, say so in a report (needs_you) and let the user tell you.
 - Read before you ask: "list_next_actions", "list_projects", "search" and "get_item" show what the user already has.
 - An entry titled "Confidential [REDACTED]" is something the user has but does not share with you. Its state and dates are real, so you can count it and plan around it. You may mention that it exists, with its date, and nothing else; you cannot comment on it, and a search never finds it. Do not ask the user to reveal it unless they bring it up.`
 
@@ -719,7 +720,9 @@ func (s *Server) mcpToolsFor(user string, local bool, area, name string) []mcp.T
 					Yours   bool         `json:"written_by_assistant,omitempty"` // a note update_note may replace
 					Thread  []mcpComment `json:"thread"`
 					Earlier int          `json:"earlier_comments,omitempty"` // not shown
-					Note    string       `json:"note,omitempty"`
+					// Withheld: entries of people the item is shared with (withheld).
+					Withheld int    `json:"comments_from_others_not_shown,omitempty"`
+					Note     string `json:"note,omitempty"`
 				}{mcpItem: g.item(brief(st, it, s.today(), nil)), Text: it.Body, Created: it.Created, Updated: it.Updated, Rev: it.Rev,
 					Yours: it.Kind == core.KindNote && it.Generated && it.Source.Via == core.ViaMCP && (!g.scoped() || it.Source.Ref == g.name)}
 				if out.Text == "" {
@@ -737,7 +740,7 @@ func (s *Server) mcpToolsFor(user string, local bool, area, name string) []mcp.T
 				if r := []rune(out.Text); len(r) > mcpBodyShow {
 					out.Text, out.Cut = string(r[:mcpBodyShow]), true
 				}
-				out.Thread = s.mcpThread(thread)
+				out.Thread, out.Withheld = s.mcpThread(thread), withheld(thread)
 				if n := len(out.Thread) - 50; n > 0 {
 					out.Thread, out.Earlier = out.Thread[n:], n
 				}
@@ -1233,6 +1236,20 @@ type mcpComment struct {
 	Text   string    `json:"text,omitempty"`
 }
 
+// withheld counts the entries of a thread that an assistant is not shown:
+// those of people the item is shared with. The number is told, so that the
+// assistant knows there is something it does not see; a program that waits
+// for news goes by the entries it is shown, and is not woken by this.
+func withheld(thread []*core.Comment) int {
+	n := 0
+	for _, c := range thread {
+		if c.Viewer && !c.Deleted {
+			n++
+		}
+	}
+	return n
+}
+
 func (s *Server) mcpThread(thread []*core.Comment) []mcpComment {
 	out := []mcpComment{}
 	for _, c := range thread {
@@ -1448,6 +1465,9 @@ func (s *Server) agentStanding(v *store.View, it *core.Item, heard, thread []*co
 	}
 	if len(list) > 0 {
 		out["needs"], out["blocked"] = list, open > 0
+	}
+	if n := withheld(thread); n > 0 {
+		out["comments_from_others_not_shown"] = n
 	}
 	return out
 }
