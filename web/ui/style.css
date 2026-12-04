@@ -1162,6 +1162,8 @@ a.att-shown { display: block; width: fit-content; max-width: 100%; }
 }
 .att-audio { display: block; width: 100%; max-width: 32rem; margin: .5rem 0; }
 .att-speech { margin: 0 0 .6rem; }
+.comment-head .iconbtn.copy.small { width: 26px; height: 26px; min-height: 0; padding: 0; border: 0; background: none; vertical-align: middle; }
+.comment-head .iconbtn.copy.small svg { width: 15px; height: 15px; }
 .original-box { position: relative; }
 .original-box .original-copy { position: absolute; top: 4px; right: 4px; z-index: 1; background: var(--surface-2); }
 .original-box .original { padding-right: 44px; }

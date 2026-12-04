@@ -781,7 +781,8 @@ class Note extends View {
         <div class="comment-head"><b>${c.agent || who(c.from) || c.author_name}</b>${c.agent ? html` <span class="chip agent-of">${t('comment.agent_of', { name: who(c.from) })}</span>` : nothing} <span>${fmtTime(c.ts)}</span>
           ${c.outcome ? html`<span class="chip unblocked">${t('link.outcome.' + c.outcome)}</span>` : nothing}
           ${c.status ? html`<span class="chip agent-status" data-status=${c.status}>${t('agents.status.' + c.status)}</span>` : nothing}
-          ${c.deleted ? nothing : html`<button class="link" @click=${() => this.makeAction(c)}>${t('thread.make_action')}</button>`}</div>
+          ${c.deleted ? nothing : html`<button class="link" @click=${() => this.makeAction(c)}>${t('thread.make_action')}</button>`}
+          ${c.deleted || !c.markdown ? nothing : copyButton(c.markdown, 'small')}</div>
         ${c.deleted ? html`<p class="empty">${t('thread.deleted')}</p>` : html`<div class="body" .innerHTML=${c.body_html}></div>`}
       </div>`;
   }

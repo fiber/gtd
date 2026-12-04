@@ -895,6 +895,8 @@ type commentView struct {
 	*core.Comment
 	AuthorName string `json:"author_name"`
 	BodyHTML   string `json:"body_html"`
+	// Markdown is the entry as text to paste elsewhere (portable).
+	Markdown string `json:"markdown,omitempty"`
 	// A comment that belongs to a decision of an agent's work (core.Decisions).
 	// The first one of each decision says where the decision stands.
 	InDecision bool          `json:"in_decision,omitempty"`
@@ -936,7 +938,7 @@ func (s *Server) comments(w http.ResponseWriter, r *http.Request, a actor) error
 		}
 	}
 	for _, c := range list {
-		cv := commentView{Comment: c, AuthorName: c.Author, BodyHTML: renderMarkdown(c.Body, tk), InDecision: part[c], Decision: first[c]}
+		cv := commentView{Comment: c, AuthorName: c.Author, BodyHTML: renderMarkdown(c.Body, tk), Markdown: portable(c.Body, tk), InDecision: part[c], Decision: first[c]}
 		if u := s.st.User(c.Author); u != nil {
 			cv.AuthorName = u.Name
 		}

@@ -230,6 +230,7 @@ fields are set. All of it can be set later on the item's page.
   written. On an item's page the same button, beside Edit, copies the item as
   Markdown: its title as a heading over its text. Links to other items, files
   and people become their names, because gtd's own marks mean nothing elsewhere.
+  Every entry of a thread has the button too, in its head line.
 - **Who does it** proposes the context: the one your actions mostly had when
   they waited for that person or assistant, or, for an assistant with no such
   actions yet, a context called like it. It is only a preselection: a context
