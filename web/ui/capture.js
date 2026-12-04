@@ -73,9 +73,15 @@ class Capture extends View {
         sr.onend = () => {
           v.said = (v.said + ' ' + (v.round || '')).trim();
           v.round = '';
-          if (this.voice === v) { try { listen(); } catch { /* the recording goes on without words */ } } else v.ended?.();
+          if (this.voice === v && !v.failed) { try { listen(); } catch { /* the recording goes on without words */ } } else v.ended?.();
         };
-        sr.onerror = () => {};
+        // A pause is no failure. Anything else is said, with the browser's
+        // own word for it, and it does not try again: the recording runs on.
+        sr.onerror = (e) => {
+          if (e.error === 'no-speech' || e.error === 'aborted') return;
+          v.failed = e.error || 'error';
+          this.requestUpdate();
+        };
         v.sr = sr;
         sr.start();
       };
@@ -327,14 +333,6 @@ class Capture extends View {
             <button class="primary" @click=${() => this.submit(false)}>${t('capture.one_item')}</button>
             <button @click=${() => this.submit(true)}>${t('capture.n_items', { n: this.split.length })}</button>
           </div>` : nothing}
-        ${this.voice ? html`
-          <div class="capture-recording" role="status">
-            <span class="rec-dot"></span>
-            <span class="rec-time">${Math.floor(this.voice.seconds / 60)}:${String(this.voice.seconds % 60).padStart(2, '0')}</span>
-            <span class="rec-note">${t(this.voice.sr ? 'capture.voice_listening' : 'capture.voice_recording')}</span>
-            <button class="primary" @click=${() => this.stopVoice(true)}>${t('capture.voice_stop')}</button>
-            <button class="iconbtn" title=${t('capture.voice_discard')} aria-label=${t('capture.voice_discard')} @click=${() => this.stopVoice(false)}>×</button>
-          </div>` : nothing}
         <div class="capture-bar">
           <label class="iconbtn" title=${t('capture.camera')}>${icon.camera}
             <input type="file" accept="image/*" capture hidden @change=${(e) => this.addFiles(e)}></label>
@@ -352,6 +350,18 @@ class Capture extends View {
           </span>
         </div>
       </section>
+      ${this.canRecord ? html`<p class="capture-speak ${this.voice ? 'on' : ''}">
+        <button ?disabled=${this.busy} aria-label=${t(this.voice ? 'capture.voice_stop' : 'capture.voice_start')}
+          @click=${() => (this.voice ? this.stopVoice(true) : this.startVoice())}>${this.voice ? html`<i></i>` : icon.mic}</button>
+        <span>${t(this.voice ? 'capture.voice_stop' : 'capture.voice_start')}</span></p>` : nothing}
+        ${this.voice ? html`
+          <div class="capture-recording" role="status">
+            <span class="rec-dot"></span>
+            <span class="rec-time">${Math.floor(this.voice.seconds / 60)}:${String(this.voice.seconds % 60).padStart(2, '0')}</span>
+            <span class="rec-note">${this.voice.failed ? t('capture.voice_failed', { why: this.voice.failed }) : t(this.voice.sr ? 'capture.voice_listening' : 'capture.voice_recording')}</span>
+            <button class="primary" @click=${() => this.stopVoice(true)}>${t('capture.voice_stop')}</button>
+            <button class="iconbtn" title=${t('capture.voice_discard')} aria-label=${t('capture.voice_discard')} @click=${() => this.stopVoice(false)}>×</button>
+          </div>` : nothing}
       <p class="capture-hint hint">${t(this.detail ? 'capture.hint_detail' : 'capture.hint')}</p>
       ${store.me?.new ? html`<p class="capture-new">${t('capture.new_here')} <a href="help?doc=intro">${t('help.intro')}</a></p>` : nothing}
       ${this.similar?.length ? html`

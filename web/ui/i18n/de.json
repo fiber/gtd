@@ -250,6 +250,7 @@
  "capture.voice": "Sprachnotiz",
  "capture.voice_denied": "gtd darf das Mikrofon nicht benutzen. In den Browser-Einstellungen für diese Seite erlauben.",
  "capture.voice_discard": "Aufnahme verwerfen",
+ "capture.voice_failed": "Aufnahme läuft. Der Sprachdienst dieses Browsers liefert keine Worte ({why}): erfasst wird die Aufnahme.",
  "capture.voice_hint": "Einen Gedanken sprechen: er wird aufgenommen, und die Aufnahme hängt an der Erfassung. Wo dieser Browser es kann, macht sein Sprachdienst aus dem Gesagten Text (auf dem Gerät oder beim Hersteller des Browsers).",
  "capture.voice_listening": "Aufnahme läuft. Die Worte erscheinen oben, wie dieser Browser sie versteht.",
  "capture.voice_recording": "Aufnahme läuft. Dieser Browser macht aus Sprache keinen Text: erfasst wird die Aufnahme.",

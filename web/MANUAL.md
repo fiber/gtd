@@ -128,13 +128,16 @@ always has it.
 - Shift+Enter adds a line. Pasting several lines asks whether that is one item or
   one per line.
 - **Speak** (the microphone): tap it, say the thought, tap **Stop and capture**.
+  On a phone it is the large round button under the field, and the same spot stops
+  and captures, so it can be hit without looking for it.
   The recording is attached to the capture and can be played on its page, so
   what you said is never lost. Where the browser can, its own speech service
   turns your words into text as you speak, and that text is the capture; it
   listens in the language gtd is set to. That service runs on the device or at
   the maker of the browser (Google for Chrome, Apple for Safari), not on the gtd
   server. Where the browser cannot, or understood nothing, the capture is the
-  recording, titled "Voice note" with the time. The cross throws the recording
+  recording, titled "Voice note" with the time. If the speech service refuses,
+  the line beside the clock says so, with the browser's word for the reason. The cross throws the recording
   away. The browser asks once for the microphone.
 - **Title + text** (the button with the lines, beside the paperclip) gives you two fields, for something you want to
   spell out: a title, and a text in which Enter is a new line and Markdown works.

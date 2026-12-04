@@ -250,6 +250,7 @@
  "capture.voice": "Voice note",
  "capture.voice_denied": "gtd may not use the microphone. Allow it for this site in the browser's settings.",
  "capture.voice_discard": "Throw the recording away",
+ "capture.voice_failed": "Recording. This browser's speech service gives no words ({why}): the recording is captured.",
  "capture.voice_hint": "Speak a thought: it is recorded, and the recording is attached to the capture. Where this browser can, its speech service turns what you say into text (on the device, or at the maker of the browser).",
  "capture.voice_listening": "Recording. The words appear above as this browser understands them.",
  "capture.voice_recording": "Recording. This browser does not turn speech into text: the recording is captured.",
