@@ -10,11 +10,13 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/fiber/gtd/core"
 	"github.com/fiber/gtd/mcp"
@@ -720,6 +722,8 @@ func (s *Server) mcpToolsFor(user string, local bool, area, name string) []mcp.T
 					Yours   bool         `json:"written_by_assistant,omitempty"` // a note update_note may replace
 					Thread  []mcpComment `json:"thread"`
 					Earlier int          `json:"earlier_comments,omitempty"` // not shown
+					// Files: what is attached, to read with get_attachment.
+					Files []mcpFile `json:"attachments,omitempty"`
 					// Withheld: entries of people the item is shared with (withheld).
 					Withheld int    `json:"comments_from_others_not_shown,omitempty"`
 					Note     string `json:"note,omitempty"`
@@ -740,11 +744,44 @@ func (s *Server) mcpToolsFor(user string, local bool, area, name string) []mcp.T
 				if r := []rune(out.Text); len(r) > mcpBodyShow {
 					out.Text, out.Cut = string(r[:mcpBodyShow]), true
 				}
+				if out.Restricted == "" && !it.Confidential {
+					for _, a := range it.Attachments {
+						out.Files = append(out.Files, mcpFile{a.Name, a.MIME, a.Size})
+					}
+				}
 				out.Thread, out.Withheld = s.mcpThread(it, thread), withheld(it, thread)
 				if n := len(out.Thread) - 50; n > 0 {
 					out.Thread, out.Earlier = out.Thread[n:], n
 				}
 				return out, nil
+			},
+		},
+		{
+			Name:        "get_attachment",
+			Description: "Look at a file attached to an item: a picture (you see it), a text file or the text of a PDF. get_item lists an item's attachments. A photo or screenshot the user captured is often the whole content of the item: look at it before you ask what it is.",
+			Schema: schema(`"id":{"type":"string","description":"The item's id."},`+
+				`"name":{"type":"string","description":"The attachment's name as get_item lists it. Not needed when the item has one attachment."}`, "id"),
+			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var in struct{ ID, Name string }
+				if err := mcp.Args(raw, &in); err != nil {
+					return nil, err
+				}
+				v, err := view()
+				if err != nil {
+					return nil, err
+				}
+				it, err := v.Find(in.ID)
+				if err != nil {
+					return nil, err
+				}
+				if g.outside(it.Space, it.ID) {
+					return nil, gone(in.ID)
+				}
+				// The files of an item go where its text goes, and no further.
+				if g.withheld(it.Space, it.ID) != "" || it.Confidential {
+					return nil, fmt.Errorf("the user has not shared this item's content with assistants of your kind")
+				}
+				return s.attachmentFor(it, in.Name)
 			},
 		},
 		{
@@ -1237,6 +1274,69 @@ type mcpComment struct {
 	// Shared: written by someone the user shared the item with, and passed
 	// on to assistants by the user. For information; it decides nothing.
 	Shared bool `json:"from_someone_else_passed_on_by_user,omitempty"`
+}
+
+// mcpFile is an attachment as an assistant is told of it.
+type mcpFile struct {
+	Name string `json:"name"`
+	Type string `json:"type,omitempty"`
+	Size int64  `json:"bytes"`
+}
+
+// What get_attachment hands to a model: pictures up to mcpImageMax bytes,
+// and text up to mcpBodyShow characters.
+const mcpImageMax = 5 << 20
+
+var mcpImages = []string{"image/png", "image/jpeg", "image/gif", "image/webp"}
+
+// attachmentFor returns one attachment of an item for a model to look at:
+// a picture as a picture, a text file or the text of a PDF as text.
+func (s *Server) attachmentFor(it *core.Item, name string) (any, error) {
+	var att *core.Attachment
+	for i := range it.Attachments {
+		if a := &it.Attachments[i]; a.Name == name || a.SHA256 == name || name == "" && len(it.Attachments) == 1 {
+			att = a
+			break
+		}
+	}
+	if att == nil {
+		return nil, fmt.Errorf("%w: item %s has no attachment %q (get_item lists them)", mcp.ErrArgs, it.ID, name)
+	}
+	what := fmt.Sprintf("%s (%s, %d bytes), attached to %q", att.Name, att.MIME, att.Size, it.Title)
+	switch {
+	case slices.Contains(mcpImages, att.MIME):
+		if att.Size > mcpImageMax {
+			return nil, fmt.Errorf("%s is too large to show: at most %d bytes", what, mcpImageMax)
+		}
+		data, err := os.ReadFile(s.st.BlobPath(att.SHA256))
+		if err != nil {
+			return nil, fmt.Errorf("attachment %s: %w", att.SHA256, err)
+		}
+		return mcp.Image{MIME: att.MIME, Data: data, Text: what}, nil
+	case att.MIME == "application/pdf":
+		text, ok := s.st.PDFText(att.SHA256)
+		if !ok || strings.TrimSpace(text) == "" {
+			return nil, fmt.Errorf("%s: its text was not extracted (a scan, or pdftotext is not installed on the server)", what)
+		}
+		if r := []rune(text); len(r) > mcpBodyShow {
+			text = string(r[:mcpBodyShow]) + "\n[cut]"
+		}
+		return what + "\n\n" + text, nil
+	case strings.HasPrefix(att.MIME, "text/") || att.MIME == "application/json":
+		if att.Size > 1<<20 {
+			return nil, fmt.Errorf("%s is too large to show", what)
+		}
+		data, err := os.ReadFile(s.st.BlobPath(att.SHA256))
+		if err != nil || !utf8.Valid(data) {
+			return nil, fmt.Errorf("%s is not readable text", what)
+		}
+		text := string(data)
+		if r := []rune(text); len(r) > mcpBodyShow {
+			text = string(r[:mcpBodyShow]) + "\n[cut]"
+		}
+		return what + "\n\n" + text, nil
+	}
+	return nil, fmt.Errorf("%s cannot be shown to you: pictures (png, jpeg, gif, webp), text files and PDFs with text can", what)
 }
 
 // withheld counts the entries of a thread that an assistant is not shown:

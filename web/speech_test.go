@@ -2,7 +2,9 @@ package web
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
+	"github.com/fiber/gtd/store"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -160,5 +162,63 @@ func TestPortable(t *testing.T) {
 		if got := portableItem(&c.it, tk); got != c.want {
 			t.Errorf("%s %q: %q, want %q", c.it.Kind, c.it.Title, got, c.want)
 		}
+	}
+}
+
+// TestAttachmentForAgents: an assistant is told what is attached to an item
+// and can look at it: a picture as a picture, a text file as text; not
+// where the item's content is kept from it.
+func TestAttachmentForAgents(t *testing.T) {
+	s := newSite(t)
+	robin := s.login("robin")
+	local, cloud := s.mcp("robin", store.ScopeMCP), s.cloudMCP("robin")
+	upload := func(name, mime, content string) string {
+		var buf bytes.Buffer
+		mw := multipart.NewWriter(&buf)
+		mw.WriteField("text", "")
+		h := make(map[string][]string)
+		h["Content-Disposition"] = []string{`form-data; name="file"; filename="` + name + `"`}
+		h["Content-Type"] = []string{mime}
+		part, _ := mw.CreatePart(h)
+		part.Write([]byte(content))
+		mw.Close()
+		res, err := robin.http.Post(s.url+"/api/v1/capture", mw.FormDataContentType(), &buf)
+		if err != nil || res.StatusCode != 200 {
+			t.Fatalf("capture: %v %v", err, res.Status)
+		}
+		var out struct{ ID string }
+		json.NewDecoder(res.Body).Decode(&out)
+		res.Body.Close()
+		return out.ID
+	}
+	photo, notes, other := upload("screen.png", "image/png", "\x89PNG picture bytes"), upload("log.txt", "text/plain", "line one\nline two"), upload("data.bin", "application/octet-stream", "\x00\x01")
+	item, _ := json.Marshal(local.ok("get_item", map[string]any{"id": photo}))
+	if !strings.Contains(string(item), `"attachments":[{"bytes":18,"name":"screen.png","type":"image/png"}]`) {
+		t.Errorf("get_item does not list the attachment: %s", item)
+	}
+	_, res := local.post("tools/call", map[string]any{"name": "get_attachment", "arguments": map[string]any{"id": photo}})
+	content, _ := res["result"].(map[string]any)["content"].([]any)
+	if len(content) != 2 {
+		t.Fatalf("the picture: %+v", res)
+	}
+	img := content[1].(map[string]any)
+	raw, _ := base64.StdEncoding.DecodeString(img["data"].(string))
+	if img["type"] != "image" || img["mimeType"] != "image/png" || string(raw) != "\x89PNG picture bytes" || !strings.Contains(content[0].(map[string]any)["text"].(string), "screen.png") {
+		t.Errorf("the picture's blocks: %+v", content)
+	}
+	if _, text, failed, _ := local.call("get_attachment", map[string]any{"id": notes, "name": "log.txt"}); failed || !strings.Contains(text, "line one\nline two") {
+		t.Errorf("a text file: %q", text)
+	}
+	if _, text, failed, _ := local.call("get_attachment", map[string]any{"id": other}); !failed || !strings.Contains(text, "cannot be shown") {
+		t.Errorf("a file that is neither: %q", text)
+	}
+	if _, _, _, code := local.call("get_attachment", map[string]any{"id": photo, "name": "nope.png"}); code != -32602 {
+		t.Errorf("a name the item does not have: %v", code)
+	}
+	// A cloud assistant gets nothing of a space that is for local models only.
+	item, _ = json.Marshal(cloud.ok("get_item", map[string]any{"id": photo}))
+	_, text, failed, _ := cloud.call("get_attachment", map[string]any{"id": photo})
+	if strings.Contains(string(item), "screen.png") || !failed || strings.Contains(text, "PNG") {
+		t.Errorf("a cloud assistant: %s / %q", item, text)
 	}
 }

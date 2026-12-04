@@ -16,6 +16,7 @@ package mcp
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -29,6 +30,14 @@ import (
 var Versions = []string{"2025-06-18", "2025-03-26", "2024-11-05"}
 
 // Tool is one thing a client can call.
+// Image is a tool result that is a picture: the model that called the tool
+// sees it. Text says what it is.
+type Image struct {
+	MIME string
+	Data []byte
+	Text string
+}
+
 type Tool struct {
 	Name        string
 	Description string
@@ -196,6 +205,13 @@ func handle(ctx context.Context, req request, info Info, tools []Tool) (any, *rp
 		case err != nil:
 			// The tool ran and failed: that is a result the model should see.
 			return map[string]any{"content": []map[string]string{{"type": "text", "text": err.Error()}}, "isError": true}, nil
+		}
+		if img, ok := out.(Image); ok {
+			// A picture for the model to look at, with a line that says what it is.
+			return map[string]any{"content": []map[string]string{
+				{"type": "text", "text": img.Text},
+				{"type": "image", "data": base64.StdEncoding.EncodeToString(img.Data), "mimeType": img.MIME},
+			}}, nil
 		}
 		text, ok := out.(string)
 		if !ok {

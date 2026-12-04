@@ -991,6 +991,9 @@ Claude Desktop and other MCP clients take the same three things.
 - `add_note` and `update_note`: it writes a note, such as a spec, and keeps it
   current. It can only replace notes an assistant wrote, and never over an edit of
   yours it has not read.
+- `get_attachment`: it looks at a file attached to an item: a photo or
+  screenshot as a picture, a text file or a PDF's text as text. Files go to an
+  assistant only where the item's text may.
 - `capture` and `comment`: a thing for your inbox; a line in an item's thread.
   A capture from an agent that is at work on a task is offered, in Clarify, for
   the project that task belongs to (as the first suggestion; nothing is chosen
