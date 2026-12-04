@@ -965,10 +965,16 @@ class Note extends View {
   async makeAction(c) {
     const it = this.item;
     const project = it.kind === 'project' ? it.id : it.project || '';
-    await this.run(async () => {
-      await store.create(it.space, { kind: 'action', title: c.body.split('\n')[0].slice(0, 200), project, derived_from: [it.id] });
-      toast(t('thread.action_created'));
-    });
+    // The entry's first line is the title, to be reworded; the whole entry
+    // is the action's text, so that whoever does it has what was said. The
+    // new action is opened: it still needs its wording and who does it.
+    const body = c.body.trim();
+    const title = body.split('\n')[0].replace(/^[#>*\-\s]+/, '').slice(0, 200);
+    const res = await this.run(() => store.create(it.space, { kind: 'action', title, body: body === title ? '' : body, project, derived_from: [it.id] }));
+    const made = res?.ops?.[0]?.item;
+    if (!made) return;
+    toast(t('thread.action_created'));
+    go('/i/' + made);
   }
 
   // ---- rendering ----

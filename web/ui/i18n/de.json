@@ -1355,7 +1355,7 @@
  "thin.title": "Dünne Notizen",
  "thin.trash": "In den Papierkorb ({n})",
  "thin.trashed": "{n} Notizen in den Papierkorb gelegt.",
- "thread.action_created": "Schritt angelegt.",
+ "thread.action_created": "Schritt angelegt, mit dem Eintrag als Text. Gib ihm seinen Wortlaut und sag, wer ihn macht.",
  "thread.add": "Zum Verlauf hinzufügen…",
  "thread.ai_wait": "{model} antwortet. Du kannst die Seite verlassen: Die Antwort steht dann im Verlauf und unter „Von anderen“.",
  "thread.ask_ai": "KI fragen",

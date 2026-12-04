@@ -317,6 +317,11 @@ Open any action to see and change everything about it.
   open your notes; a note marked No sharing or confidential stays behind, and their
   copy says that one did. Projects have the same button.
 - **Details** on the right holds every field. Changes are stored as you make them.
+- **Make this an action** on a thread entry makes an action of it, in the same
+  project, and opens it: the entry's first line is its title, the whole entry
+  its text, and **Created from** leads back. Reword the title and say who does
+  it. The entry and any decision it belongs to stay as they are; the answer
+  does not flow back by itself.
 - **Thread**: lines you add over time. A line somebody else or an agent writes
   shows by itself within a few seconds while the page is open. **Tell me when an
   answer comes** below the box is for when you do not want to wait there: at the

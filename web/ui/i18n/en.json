@@ -1355,7 +1355,7 @@
  "thin.title": "Thin notes",
  "thin.trash": "Trash ({n})",
  "thin.trashed": "{n} notes moved to the trash.",
- "thread.action_created": "Action created.",
+ "thread.action_created": "Action created, with the entry as its text. Give it its wording and say who does it.",
  "thread.add": "Add to the thread…",
  "thread.ai_wait": "{model} is answering. You can leave the page: the answer will be in the thread and under From others.",
  "thread.ask_ai": "Ask AI",
