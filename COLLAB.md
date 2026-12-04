@@ -217,6 +217,17 @@ Built (2026-11-23), `mcp/` and `web/mcp.go`:
   are open. The answers of `ask` and `report` list each decision with
   `waiting_for_user`, `user_asked_back` (and what was written) or `decided` (and the
   verdict); `user_wrote` holds only what the user wrote outside the decisions.
+- **Needed tasks** (owner's decision of 2026-12-04). `need(agent, session, task,
+  details?, title?)` puts a task that someone else has to do into the user's inbox:
+  a capture with `needed_for` = the session's task (`source.ref = need:<agent>`),
+  and a line "Waits for: …" in that task's thread. Only this tool sets
+  `needed_for`; a patch can only take it off. `core.Needs` reads the tie: such an
+  item is `open` until it is `done`; `dropped` or `trashed` is `dropped`. While one
+  is open and the agent's last word was not a request to the user, the task counts
+  as `blocked` in the Agents list. `standing(agent, session)` answers what `report`
+  answers, without writing; both list `needs` (id, title, state, with, result) and
+  `blocked`. `capture` takes `agent` and `session`: the capture, like a needed
+  task, is then offered in Clarify for the project of that task.
 - **`update_note(id, rev, text, title?)`** replaces the text of a note an assistant
   wrote: `generated`, `source.via = mcp` (set by `add_note` from now on), and for a
   token bound to an area `source.ref` equal to its label. `rev` must be the note's

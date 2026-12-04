@@ -22,8 +22,12 @@ const ViaMCP = "mcp"
 const (
 	AgentWorking  = "working"
 	AgentNeedsYou = "needs_you" // it cannot go on without the user
-	AgentDone     = "done"      // finished: the user looks at the result
-	AgentFailed   = "failed"
+	// AgentBlocked is never reported: the work is blocked while tasks the
+	// agent put into the user's inbox for it are open (Needs), and nothing
+	// else is asked of the user on the task itself.
+	AgentBlocked = "blocked"
+	AgentDone    = "done" // finished: the user looks at the result
+	AgentFailed  = "failed"
 )
 
 // A decision an agent's work needs from the user (Decisions). The agent
@@ -325,7 +329,7 @@ func firstLine(s string) string {
 	return string(r)
 }
 
-var agentRank = []string{AgentNeedsYou, AgentFailed, AgentDone, AgentWorking}
+var agentRank = []string{AgentNeedsYou, AgentFailed, AgentDone, AgentBlocked, AgentWorking}
 
 // SortAgentRuns orders agent work by what it asks of the user: questions
 // first, then failures, then finished work to look at, each oldest first,
@@ -344,4 +348,49 @@ func SortAgentRuns(runs []AgentRun) {
 		}
 		return a.Item.ID < b.Item.ID
 	})
+}
+
+// Need is one task an agent's work waits for: an item the agent put into
+// the user's inbox with NeededFor, wherever the user has filed it since.
+type Need struct {
+	Item *Item
+	// State is how it stands for the agent: NeedOpen while it is still to
+	// be done, NeedDone, or NeedDropped when the user dropped or trashed it:
+	// then it will not happen, and the agent has to do without.
+	State string
+}
+
+const (
+	NeedOpen    = "open"
+	NeedDone    = "done"
+	NeedDropped = "dropped"
+)
+
+// NeedState says how an item stands for the agent that waits for it. A
+// capture, a note or anything else that is not finished is open.
+func NeedState(it *Item) string {
+	switch it.State {
+	case StDone:
+		return NeedDone
+	case StDropped, StTrashed:
+		return NeedDropped
+	}
+	return NeedOpen
+}
+
+// Needs picks from items those that an agent's task waits for, oldest
+// first (ids are ordered by time), and says how many are still open.
+func Needs(task string, items []*Item) (needs []Need, open int) {
+	for _, it := range items {
+		if it.NeededFor != task || task == "" {
+			continue
+		}
+		n := Need{Item: it, State: NeedState(it)}
+		if n.State == NeedOpen {
+			open++
+		}
+		needs = append(needs, n)
+	}
+	sort.Slice(needs, func(i, j int) bool { return needs[i].Item.ID < needs[j].Item.ID })
+	return needs, open
 }

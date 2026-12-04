@@ -801,6 +801,24 @@ class Note extends View {
     return (this.comments || []).filter((c) => c.decision && c.decision.open && c.decision.waits).length;
   }
 
+  // The tasks an agent put into the inbox because this work cannot go on
+  // before them: where each stands, and with whom.
+  needs() {
+    const list = this.item.needs || [];
+    if (!list.length) return nothing;
+    const open = list.filter((n) => n.need === 'open').length;
+    return html`
+      <section class="needs">
+        <h2>${t('needs.title')} <span class="count">${open ? t('needs.open', { n: open, of: list.length }) : t('needs.none_open')}</span></h2>
+        ${list.map((n) => html`
+          <div class="row">
+            <span class="mark" data-kind=${n.kind} data-state=${n.state}></span>
+            <a class="row-main" href=${'i/' + n.id}><span class="title">${n.title}</span>
+              <span class="meta"><span class="chip ${n.need === 'open' ? 'waits' : 'finished'}">${n.need === 'done' ? t('needs.state.done') : n.need === 'dropped' ? t('needs.state.dropped') : t('needs.state.open')}</span>${stateChip(n.state)}${n.owner ? html`<span class="chip">${who(n.owner)}</span>` : nothing}</span></a>
+          </div>`)}
+      </section>`;
+  }
+
   decisions() {
     const all = this.comments || [];
     const heads = all.filter((c) => c.decision);
@@ -1259,6 +1277,9 @@ class Note extends View {
         ${(it.shared_with || []).length ? html`<p class="notice from-others">
           <span>${t('join.shared', { name: it.shared_with.map((n) => who(n)).join(', ') })}</span>
           <button @click=${async () => { if (await this.run(() => store.unjoin(it.id))) { toast(t('join.stopped')); this.reload(); } }}>${t('join.stop')}</button></p>` : nothing}
+        ${it.needed_for_item && !['done', 'dropped', 'trashed'].includes(it.state) ? html`<p class="notice from-others">
+          <span>${t('needs.for', { agent: it.needed_by || t('needs.an_agent') })} <a href=${'i/' + it.needed_for_item.id}>${it.needed_for_item.title}</a></span>
+          <button title=${t('needs.untie_hint')} @click=${async () => { if (await this.set('needed_for', '')) { toast(t('needs.untied')); this.reload(); } }}>${t('needs.untie')}</button></p>` : nothing}
         ${it.from_link && !it.hand_back ? html`<p class="notice">${t(it.taken_back ? 'item.taken_from_you' : 'item.delegated_to_you', { name: who(it.from_link) })}</p>` : nothing}
         ${(it.notices || []).slice(-1).filter((n) => !(it.back && n.type.startsWith('agent_'))).map((n) => html`<p class="notice from-others">
           <span><b>${t('notification.' + n.type)}</b>${n.from ? ' · ' + who(n.from) : ''} · ${fmtTime(n.ts)}${
@@ -1392,6 +1413,7 @@ class Note extends View {
 
         <gtd-nudge .item=${it}></gtd-nudge>
         ${this.decisions()}
+        ${this.needs()}
         <section class="thread">
           <h2>${t('thread.title')}</h2>
           ${(this.comments || []).filter((c) => !c.in_decision).map((c) => this.comment(c))}

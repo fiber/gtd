@@ -143,7 +143,26 @@ type Standing struct {
 	Closed    bool       `json:"closed_by_user"` // they are done with it: no need to go on
 	UserWrote []Comment  `json:"user_wrote"`     // their lines since the agent's last report
 	Decisions []Decision `json:"decisions"`      // every decision of the task
+	Needs     []Needed   `json:"needs"`          // the tasks it waits for (Need)
+	Blocked   bool       `json:"blocked"`        // one of them is still open
 }
+
+// Needed is one task the work waits for: something the agent put into the
+// user's inbox with Need, wherever the user has filed it since.
+type Needed struct {
+	ID     string `json:"id"`
+	Title  string `json:"title"`
+	State  string `json:"state"`  // NeedOpen, NeedDone or NeedDropped
+	With   string `json:"with"`   // who it is with, if the user gave it to someone
+	Result string `json:"result"` // the last word in its thread
+}
+
+// How a needed task stands.
+const (
+	NeedOpen    = "open"
+	NeedDone    = "done"    // go on
+	NeedDropped = "dropped" // it will not happen: do without, or say so
+)
 
 // Where a decision stands.
 const (
@@ -204,6 +223,32 @@ func (c *Client) Ask(ctx context.Context, t Task, q Question) (*Standing, error)
 	}
 	var out Standing
 	if err := c.Call(ctx, "ask", args, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// Need puts a task that someone else has to do before the work can go on
+// into the user's inbox, tied to this task: what is to be done as one line,
+// and what whoever does it has to know. The user does it, gives it to a
+// colleague or another agent, or drops it; meanwhile the task shows as
+// blocked. Asked again with the same line while that task is open, it adds
+// nothing. Look with Where until Blocked is false.
+func (c *Client) Need(ctx context.Context, t Task, task, details string) (*Standing, error) {
+	var out Standing
+	err := c.Call(ctx, "need", map[string]string{"agent": t.Agent, "session": t.Session, "title": t.Title,
+		"task": task, "details": details}, &out)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// Where looks where a task stands without writing anything: what Report
+// would answer.
+func (c *Client) Where(ctx context.Context, t Task) (*Standing, error) {
+	var out Standing
+	if err := c.Call(ctx, "standing", map[string]string{"agent": t.Agent, "session": t.Session}, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

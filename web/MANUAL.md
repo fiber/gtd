@@ -929,10 +929,23 @@ Claude Desktop and other MCP clients take the same three things.
   choose. On the task's page these are under **Decisions**. **Ask back** keeps one
   open and the agent answers there; **Decide** makes what you wrote the verdict.
   Only you can decide.
+- `need`: a task someone else has to do before it can go on (a colleague,
+  another agent, you at a machine it cannot reach). It lands in your inbox like
+  any capture, and says at the top which agent's task waits for it. You clarify
+  it as usual: do it, give it to someone, hand it to another agent, or trash it.
+  The agent's task lists these under **Waits for these tasks** and stands under
+  **Blocked** in Engage › Agents while one is open. Done lets the agent go on;
+  dropped or trashed tells it that this will not happen. **Not needed for it**
+  on such a task takes it off the agent's list and keeps the task.
+- `standing`: it looks where its task stands (your answers, the decisions,
+  the tasks it waits for) without writing anything.
 - `add_note` and `update_note`: it writes a note, such as a spec, and keeps it
   current. It can only replace notes an assistant wrote, and never over an edit of
   yours it has not read.
 - `capture` and `comment`: a thing for your inbox; a line in an item's thread.
+  A capture from an agent that is at work on a task is offered, in Clarify, for
+  the project that task belongs to (as the first suggestion; nothing is chosen
+  for you). So are the tasks it needs.
 - Reading: `list_inbox`, `list_next_actions`, `list_waiting_for`, `list_projects`,
   `list_notes`, `list_events`, `get_item`, `get_project`, `search`,
   `list_agent_work`.

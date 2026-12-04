@@ -2038,6 +2038,16 @@ func (s *Server) wizardStart(w http.ResponseWriter, r *http.Request, a actor) er
 		for _, h := range s.Embed.Projects(v, it, 3) {
 			ws.projects = append(ws.projects, h.ID)
 		}
+		// From an agent at work on a task: that task's project comes first
+		// among the suggestions, and the panel opens with the project's space.
+		if hint := s.projectHint(a.user, it.ID); hint != "" {
+			if p, err := v.Find(hint); err == nil && p.Kind == core.KindProject && (p.State == core.StActive || p.State == core.StSomeday) {
+				ws.projects = append([]string{p.ID}, slices.DeleteFunc(ws.projects, func(id string) bool { return id == p.ID })...)
+				if p.Space != ws.space {
+					ws.space, ws.clarify.Values["space"] = p.Space, p.Space
+				}
+			}
+		}
 	case "note":
 		if it, err = v.Find(in.Item); err != nil {
 			return err

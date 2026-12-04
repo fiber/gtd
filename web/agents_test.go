@@ -391,3 +391,147 @@ func TestTrashIsEmptied(t *testing.T) {
 		t.Errorf("recent: %d %s", code, body)
 	}
 }
+
+// TestAgentNeeds: an agent at work on a task puts tasks it cannot do itself
+// into the user's inbox; its own task is blocked until they are done, and
+// Clarify offers the task's project for them.
+func TestAgentNeeds(t *testing.T) {
+	s := newSite(t)
+	anyAI(t, s, "robin")
+	robin := s.login("robin")
+	m := s.mcp("robin", store.ScopeMCP)
+	me := map[string]any{"agent": "builder", "session": "run-7"}
+	with := func(kv map[string]any) map[string]any {
+		for k, v := range me {
+			kv[k] = v
+		}
+		return kv
+	}
+	task := m.ok("report", with(map[string]any{"title": "Ship the exporter", "status": "working", "message": "Started."}))["item_id"].(string)
+	// The user files the task under a project.
+	var proj struct{ ID string }
+	robin.ok("POST", "/api/v1/capture", map[string]any{"text": "Exporter shipped"}, &proj)
+	ops := func(list ...map[string]any) {
+		t.Helper()
+		robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": list}, nil)
+	}
+	become := func(id, kind, state string) {
+		t.Helper()
+		var iv ItemView
+		robin.ok("GET", "/api/v1/items/"+id, nil, &iv)
+		ops(map[string]any{"type": "transition", "item": id, "base_rev": iv.Rev, "changes": []map[string]any{{"field": "kind", "new": kind}, {"field": "state", "new": state}}})
+	}
+	become(proj.ID, "project", "active")
+	become(task, "action", "next")
+	var tv ItemView
+	robin.ok("GET", "/api/v1/items/"+task, nil, &tv)
+	ops(map[string]any{"type": "patch", "item": task, "base_rev": tv.Rev, "changes": []map[string]any{{"field": "project", "new": proj.ID}}})
+
+	type need struct{ ID, Title, State, With, Result string }
+	type standing struct {
+		ItemID  string `json:"item_id"`
+		Needs   []need
+		Blocked bool
+	}
+	call := func(tool string, args map[string]any) standing {
+		t.Helper()
+		var st standing
+		b, _ := json.Marshal(m.ok(tool, args))
+		if err := json.Unmarshal(b, &st); err != nil {
+			t.Fatal(err)
+		}
+		return st
+	}
+	st := call("need", with(map[string]any{"task": "Open port 8443 on the staging firewall", "details": "The exporter listens there.\nI check with a connect."}))
+	st = call("need", with(map[string]any{"task": "Create the bucket exports-staging"}))
+	st = call("need", with(map[string]any{"task": "Open port 8443 on the staging firewall"})) // asked twice
+	if st.ItemID != task || len(st.Needs) != 2 || !st.Blocked || st.Needs[0].State != "open" || st.Needs[0].Title != "Open port 8443 on the staging firewall" {
+		t.Fatalf("after need: %+v", st)
+	}
+	port, bucket := st.Needs[0].ID, st.Needs[1].ID
+
+	// They are captures in the inbox, tied to the task; the task says what it waits for.
+	var in struct{ Captures []struct{ ID string } }
+	robin.ok("GET", "/api/v1/inbox", nil, &in)
+	found := 0
+	for _, c := range in.Captures {
+		if c.ID == port || c.ID == bucket {
+			found++
+		}
+	}
+	var pv ItemView
+	robin.ok("GET", "/api/v1/items/"+port, nil, &pv)
+	robin.ok("GET", "/api/v1/items/"+task, nil, &tv)
+	if found != 2 || pv.Kind != core.KindCapture || pv.NeededFor == nil || pv.NeededFor.ID != task || pv.NeededBy != "builder" || !strings.Contains(pv.Body, "connect") {
+		t.Errorf("the needed task: in inbox %d, %+v by %q, body %q", found, pv.NeededFor, pv.NeededBy, pv.Body)
+	}
+	if len(tv.Needs) != 2 || tv.Needs[0].Need != "open" {
+		t.Errorf("the task's page: %+v", tv.Needs)
+	}
+	var runs struct {
+		Runs []struct {
+			ID, Status string
+			Needs      int
+			NeedsOpen  int `json:"needs_open"`
+		}
+	}
+	robin.ok("GET", "/api/v1/agents", nil, &runs)
+	if len(runs.Runs) != 1 || runs.Runs[0].Status != core.AgentBlocked || runs.Runs[0].Needs != 2 || runs.Runs[0].NeedsOpen != 2 {
+		t.Errorf("the agents list: %+v", runs.Runs)
+	}
+
+	// Clarify offers the task's project first.
+	var wz struct {
+		Step struct {
+			Fields []struct {
+				Key     string
+				Suggest []struct{ Value string }
+			}
+		}
+	}
+	robin.ok("POST", "/api/v1/wizard/clarify/start", map[string]any{"item": port}, &wz)
+	offered := ""
+	for _, f := range wz.Step.Fields {
+		if f.Key == "project" && len(f.Suggest) > 0 {
+			offered = f.Suggest[0].Value
+		}
+	}
+	if offered != proj.ID {
+		t.Errorf("Clarify offers project %q, want %q (%+v)", offered, proj.ID, wz.Step.Fields)
+	}
+
+	// One is done (with a word on the outcome), the other dropped: the agent can go on.
+	become(port, "action", "next")
+	ops(map[string]any{"type": "comment", "item": port, "payload": map[string]string{"body": "Open since 14:00."}})
+	if st = call("standing", me); !st.Blocked {
+		t.Errorf("one open, and not blocked: %+v", st)
+	}
+	become(port, "action", "done")
+	become(bucket, "capture", "trashed")
+	st = call("standing", me)
+	if st.Blocked || st.Needs[0].State != "done" || st.Needs[0].Result != "Open since 14:00." || st.Needs[1].State != "dropped" {
+		t.Errorf("at the end: %+v", st)
+	}
+	robin.ok("GET", "/api/v1/agents", nil, &runs)
+	if runs.Runs[0].Status != core.AgentWorking {
+		t.Errorf("the agents list at the end: %+v", runs.Runs)
+	}
+	// Nobody adds such a tie by hand; the user can take it off.
+	robin.ok("GET", "/api/v1/items/"+proj.ID, nil, &tv)
+	if code, _ := robin.do("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{
+		{"type": "patch", "item": proj.ID, "base_rev": tv.Rev, "changes": []map[string]any{{"field": "needed_for", "new": task}}}}}, nil); code == 200 {
+		t.Error("needed_for was set by a patch")
+	}
+	// A plain capture of the agent is offered for the project too.
+	id := m.ok("capture", with(map[string]any{"text": "Document the exporter's flags"}))["id"].(string)
+	robin.ok("POST", "/api/v1/wizard/clarify/start", map[string]any{"item": id}, &wz)
+	offered = ""
+	for _, f := range wz.Step.Fields {
+		if f.Key == "project" && len(f.Suggest) > 0 {
+			offered = f.Suggest[0].Value
+		}
+	}
+	if offered != proj.ID {
+		t.Errorf("a capture of the agent: project %q offered", offered)
+	}
+}

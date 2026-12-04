@@ -338,6 +338,13 @@ type ItemView struct {
 	// NoticeHolds: one of them says an agent needs the user. It is not to
 	// be dismissed; it goes when the item no longer needs them.
 	NoticeHolds bool `json:"notice_holds,omitempty"`
+	// Needs are the tasks an agent put into the inbox because this work
+	// cannot go on before them, each with how it stands for the agent
+	// (open, done, dropped). NeededFor is the other side: the agent's task
+	// that waits for this item, and NeededBy the agent.
+	Needs     []Need `json:"needs,omitempty"`
+	NeededFor *Named `json:"needed_for_item,omitempty"`
+	NeededBy  string `json:"needed_by,omitempty"`
 	// Markdown is the item as text to paste elsewhere (portableItem): the
 	// page's copy button. Empty behind a lock.
 	Markdown string `json:"markdown,omitempty"`
@@ -543,6 +550,12 @@ func (s *Server) docFinder(v *store.View) func(string) (string, string, bool) {
 	}
 }
 
+// Need is one task an agent's work waits for, as its page lists it.
+type Need struct {
+	Named
+	Need string `json:"need"` // open, done, dropped
+}
+
 func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open bool) (*ItemView, error) {
 	st, err := v.State(it.Space)
 	if err != nil {
@@ -734,6 +747,21 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 	}
 	if !locked {
 		iv.Markdown = portableItem(it, tk)
+	}
+	if all, _ := needsOf(v, it.ID); len(all) > 0 {
+		for _, n := range all {
+			with := n.Item.WaitingOn
+			if with == "" && n.Item.Owner != v.User() {
+				with = n.Item.Owner
+			}
+			iv.Needs = append(iv.Needs, Need{Named{n.Item.ID, n.Item.Title, n.Item.State, with, n.Item.Kind}, n.State})
+		}
+	}
+	if it.NeededFor != "" {
+		if x, err := v.Find(it.NeededFor); err == nil {
+			iv.NeededFor = &Named{x.ID, x.Title, x.State, x.Owner, x.Kind}
+			iv.NeededBy = core.AgentOf(x.Source)
+		}
 	}
 	if at := core.ExpungeAt(it); !at.IsZero() {
 		iv.Expunges = at.In(s.st.Now().Location()).Format(time.DateOnly)

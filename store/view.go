@@ -974,6 +974,16 @@ func (v *View) Capture(text, fallbackTitle string, src core.Source, atts []core.
 // CaptureOnce is Capture with an op ID chosen by the sender. A capture sent
 // again with the same op ID is not created again: the answer is then nil.
 func (v *View) CaptureOnce(opID, text, fallbackTitle string, src core.Source, atts []core.Attachment) (*core.Item, error) {
+	return v.captureFor(opID, text, fallbackTitle, src, atts, "")
+}
+
+// CaptureNeed is Capture for a task an agent's work waits for: the capture
+// names that work's item (core.Item.NeededFor).
+func (v *View) CaptureNeed(text string, src core.Source, neededFor string) (*core.Item, error) {
+	return v.captureFor("", text, "", src, nil, neededFor)
+}
+
+func (v *View) captureFor(opID, text, fallbackTitle string, src core.Source, atts []core.Attachment, neededFor string) (*core.Item, error) {
 	text = strings.TrimSpace(text)
 	title, _, multi := strings.Cut(text, "\n")
 	if title = strings.TrimSpace(title); title == "" {
@@ -983,7 +993,7 @@ func (v *View) CaptureOnce(opID, text, fallbackTitle string, src core.Source, at
 		title = atts[0].Name
 	}
 	it := core.Item{ID: v.s.NewID(), Kind: core.KindCapture, State: core.StInbox, Title: title,
-		Original: text, Source: src, Attachments: atts}
+		Original: text, Source: src, Attachments: atts, NeededFor: neededFor}
 	if multi {
 		// A headline, an empty line and a text (what "Title + text" on the
 		// capture page, a mail or a hand-over sends): the text is the notes,

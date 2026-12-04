@@ -456,7 +456,7 @@ func TestIsolation(t *testing.T) {
 		},
 	}
 	// Methods that take no space: they must only ever return the user's own data.
-	unscoped := []string{"User", "Spaces", "Grep", "Notifications", "Capture", "CaptureOnce", "Find", "Blob", "Dismiss",
+	unscoped := []string{"User", "Spaces", "Grep", "Notifications", "Capture", "CaptureOnce", "CaptureNeed", "Find", "Blob", "Dismiss",
 		"DocSources", "DocEntries", "RemoveDocs", // a user's own sources, found through the spaces they are a member of
 		"ExportArea",      // an area found like Find finds it: in the user's spaces only
 		"ImportArea",      // always into the user's own personal space

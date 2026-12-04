@@ -21,6 +21,7 @@ class Agents extends View {
           ${r.line ? html`<span class="line">${r.line}</span>` : nothing}
           <span class="meta"><span class="chip agent">${r.agent}</span>
             ${r.open_decisions ? html`<span class="chip waiting">${t('decisions.open', { n: r.open_decisions })}</span>` : nothing}
+            ${r.needs_open ? html`<span class="chip waiting">${t('needs.open', { n: r.needs_open, of: r.needs })}</span>` : nothing}
             <span class="chip">${fmtAgo(r.at || r.since)}</span>${meta(r, { state: true })}</span>
         </a>
       </div>`;
@@ -29,7 +30,7 @@ class Agents extends View {
   render() {
     const d = this.data;
     if (!d) return nothing;
-    const groups = ['needs_you', 'failed', 'done', 'working'].map((s) => [s, d.runs.filter((r) => r.status === s)]);
+    const groups = ['needs_you', 'failed', 'done', 'blocked', 'working'].map((s) => [s, d.runs.filter((r) => r.status === s)]);
     return html`
       ${this.hasAttribute('embedded') ? nothing : html`<header class="bar"><h1>${t('nav.agents')}</h1></header>`}
       ${d.runs.length ? nothing : html`<p class="empty">${t('agents.empty')}</p><p class="notice">${t('agents.how')}</p>`}

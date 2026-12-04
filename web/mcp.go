@@ -126,6 +126,8 @@ You act with the user's token. You can read, capture into their inbox, comment o
 - Something the user should do, decide or remember later: "capture" it, one thing per capture, in the user's language.
 - A decision you need from the user while working on a task: "ask", one call per decision, under a short key. They can ask you back under it and give a verdict; the answer to "ask" and "report" says where each decision stands.
 - If you are an agent working on a task for the user, tell them where it stands with "report": when you start, when you need something from them (status needs_you, with \"need\": one line that says what they are to do or answer), and when you are done or failed. "done" means the whole task is finished and nothing is left for anyone: for a change that goes through review, that is after it is merged. While the next step is the user's (to push, to review, to decide) that is needs_you; while it is a reviewer's, working, with where it stands. A needs_you report is a request, not a summary: \"need\" names the one thing that gets you going again (\"Push 2fd93a9 and b9d9289 to Gerrit\", \"Say whether the old API may go\"), and the message says what stands behind it. If you need several things, name the first and put each decision through \"ask\". Use the same agent name and session for the whole task. The answer to a report lists what the user wrote back.
+- If your task cannot go on before someone else has done something (a colleague, another agent, the user at a machine you cannot reach): "need", one call per such task. Each lands in the user's inbox tied to your task, the user gives it to whoever does it, and your task shows as blocked. Do not go on with what depends on it; look with "standing" until it says done. A question is not a task: that is "ask".
+- A follow-up you come across while working on a task is a "capture" with your agent name and session: it is then offered for your task's project.
 - Read before you ask: "list_next_actions", "list_projects", "search" and "get_item" show what the user already has.
 - An entry titled "Confidential [REDACTED]" is something the user has but does not share with you. Its state and dates are real, so you can count it and plan around it. You may mention that it exists, with its date, and nothing else; you cannot comment on it, and a search never finds it. Do not ask the user to reveal it unless they bring it up.`
 
@@ -265,12 +267,16 @@ func (s *Server) mcpToolsFor(user string, local bool, area, name string) []mcp.T
 			Description: "Put something into the user's inbox: a thing to do, decide or remember. One thing per capture. The user decides later what it becomes; nothing else changes.",
 			Schema: schema(`"text":{"type":"string","description":"What to capture. The first line becomes the title."},`+
 				`"space":{"type":"string","description":"The shared space it probably belongs to (its id). The capture still lands in the user's own inbox; this is offered when they process it."},`+
-				`"source_ref":{"type":"string","description":"Where it comes from, such as a conversation link or a file path."}`, "text"),
+				`"source_ref":{"type":"string","description":"Where it comes from, such as a conversation link or a file path."},`+
+				`"agent":{"type":"string","description":"If you are an agent working on a task: your name as in report. With session, the capture is offered for the project your task belongs to."},`+
+				`"session":{"type":"string","description":"With agent: the id of your piece of work as in report."}`, "text"),
 			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
 				var in struct {
 					Text      string `json:"text"`
 					Space     string `json:"space"`
 					SourceRef string `json:"source_ref"`
+					Agent     string `json:"agent"`
+					Session   string `json:"session"`
 				}
 				if err := mcp.Args(raw, &in); err != nil {
 					return nil, err
@@ -301,6 +307,16 @@ func (s *Server) mcpToolsFor(user string, local bool, area, name string) []mcp.T
 				if g.scoped() {
 					if v, err := view(); err == nil {
 						s.hint(v, user, "capture-area", out.ID, g.area)
+					}
+					in.Agent = g.name
+				}
+				// From an agent at work on a task: the task's project is what
+				// Clarify offers first.
+				if in.Agent != "" && strings.TrimSpace(in.Session) != "" {
+					if v, err := view(); err == nil {
+						if task := agentTask(v, user, core.AgentRef(in.Agent, strings.TrimSpace(in.Session))); task != nil {
+							s.hintProject(v, user, out.ID, task)
+						}
 					}
 				}
 				return map[string]string{"id": out.ID, "captured": "in the user's inbox"}, nil
@@ -391,6 +407,58 @@ func (s *Server) mcpToolsFor(user string, local bool, area, name string) []mcp.T
 					}
 				}
 				return s.agentReport(user, in.Agent, in.Session, in.Status, in.Message, in.Title, "")
+			},
+		},
+		{
+			Name: "need",
+			Description: "For an agent working on a task for the user: put a task that someone else has to do before you can go on into the user's inbox, tied to your task. One call per task. " +
+				"The user decides what becomes of it: they do it, give it to a colleague or to another agent, or drop it. Your own task shows as blocked while any such task is open. " +
+				"Then stop working on what depends on it, and look with \"standing\" from time to time. The answer, like that of standing, lists every task you wait for: open, done (go on) or dropped (it will not happen: do without, or say so with report).",
+			Schema: schema(`"agent":{"type":"string","description":"Your name, as in report."},`+
+				`"session":{"type":"string","description":"The same id of this piece of work as in report."},`+
+				`"task":{"type":"string","description":"What is to be done, as one line that stands for itself in a to-do list: \"Open port 8443 on the staging firewall\"."},`+
+				`"details":{"type":"string","description":"What whoever does it has to know: why it is needed, what exactly, how you will see that it is done. Markdown allowed."},`+
+				`"title":{"type":"string","description":"What your own task is, in a few words. Used if this is the session's first call."}`, "agent", "session", "task"),
+			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var in struct {
+					Agent, Session, Task, Details, Title string
+				}
+				if err := mcp.Args(raw, &in); err != nil {
+					return nil, err
+				}
+				if g.scoped() {
+					in.Agent = g.name
+				}
+				return s.agentNeed(user, in.Agent, in.Session, in.Task, in.Details, in.Title)
+			},
+		},
+		{
+			Name: "standing",
+			Description: "For an agent working on a task for the user: look where the task stands, without writing anything. " +
+				"The answer is that of report: what the user wrote since your last report, where each decision stands, and the tasks you wait for (need) with whether you are still blocked. Use it to see whether you can go on; not more often than every few minutes.",
+			Schema: schema(`"agent":{"type":"string","description":"Your name, as in report."},`+
+				`"session":{"type":"string","description":"The same id of this piece of work as in report."}`, "agent", "session"),
+			Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var in struct{ Agent, Session string }
+				if err := mcp.Args(raw, &in); err != nil {
+					return nil, err
+				}
+				if g.scoped() {
+					in.Agent = g.name
+				}
+				v, err := view()
+				if err != nil {
+					return nil, err
+				}
+				it := agentTask(v, user, core.AgentRef(in.Agent, strings.TrimSpace(in.Session)))
+				if it == nil {
+					return nil, fmt.Errorf("%w: no task of agent %q with session %q: report starts one", mcp.ErrArgs, in.Agent, in.Session)
+				}
+				thread, err := v.Comments(it.Space, it.ID)
+				if err != nil {
+					return nil, err
+				}
+				return s.agentStanding(v, it, thread, thread, false), nil
 			},
 		},
 		{
@@ -1198,17 +1266,7 @@ func (s *Server) agentReport(user, agent, session, status, message, title, topic
 		return nil, err
 	}
 	ref := core.AgentRef(agent, session)
-	find := func() *core.Item {
-		for _, sp := range v.Spaces() {
-			found, err := v.Items(sp.ID, func(it *core.Item) bool {
-				return it.Source.Via == core.ViaMCP && it.Source.Ref == ref && it.Source.By == user
-			})
-			if err == nil && len(found) > 0 {
-				return found[0]
-			}
-		}
-		return nil
-	}
+	find := func() *core.Item { return agentTask(v, user, ref) }
 	it, started := find(), false
 	if it == nil {
 		// The session's capture. Its op ID is the same on every attempt, so
@@ -1237,10 +1295,43 @@ func (s *Server) agentReport(user, agent, session, status, message, title, topic
 	if thread, err = v.Comments(it.Space, it.ID); err != nil {
 		return nil, err
 	}
+	return s.agentStanding(v, it, before, thread, started), nil
+}
+
+// agentTask finds the item of an agent's session among the user's spaces.
+func agentTask(v *store.View, user, ref string) *core.Item {
+	for _, sp := range v.Spaces() {
+		found, err := v.Items(sp.ID, func(it *core.Item) bool {
+			return it.Source.Via == core.ViaMCP && it.Source.Ref == ref && it.Source.By == user
+		})
+		if err == nil && len(found) > 0 {
+			return found[0]
+		}
+	}
+	return nil
+}
+
+// needsOf lists what an agent's task waits for, across the user's spaces
+// (the user may have filed a needed task anywhere), and how many are open.
+func needsOf(v *store.View, task string) ([]core.Need, int) {
+	var all []*core.Item
+	for _, sp := range v.Spaces() {
+		found, err := v.Items(sp.ID, func(it *core.Item) bool { return it.NeededFor == task })
+		if err == nil {
+			all = append(all, found...)
+		}
+	}
+	return core.Needs(task, all)
+}
+
+// agentStanding is what an agent is told about its task: what the user
+// wrote since its last word (heard is the thread up to there), where each
+// decision stands, and the tasks it waits for.
+func (s *Server) agentStanding(v *store.View, it *core.Item, heard, thread []*core.Comment, started bool) map[string]any {
 	// What the user wrote since this agent's last report.
 	replies := []mcpComment{}
 	var plain []*core.Comment
-	for _, c := range before {
+	for _, c := range heard {
 		if c.Topic == "" { // what belongs to a decision is told with it
 			plain = append(plain, c)
 		}
@@ -1288,5 +1379,107 @@ func (s *Server) agentReport(user, agent, session, status, message, title, topic
 	if it.State == core.StDone || it.State == core.StDropped || it.State == core.StTrashed {
 		out["closed_by_user"] = true // they are done with it: no need to report further
 	}
-	return out, nil
+	// The tasks the agent put into the inbox for this work, and whether
+	// any is still to be done.
+	type need struct {
+		ID     string `json:"id"`
+		Title  string `json:"title"`
+		State  string `json:"state"`            // open, done, dropped
+		With   string `json:"with,omitempty"`   // who it is with: its owner, or who it waits for
+		Result string `json:"result,omitempty"` // the last word in its thread
+	}
+	needs, open := needsOf(v, it.ID)
+	var list []need
+	for _, n := range needs {
+		x := need{ID: n.Item.ID, Title: n.Item.Title, State: n.State, With: n.Item.WaitingOn}
+		if x.With == "" && n.Item.Owner != "" && n.Item.Owner != v.User() {
+			x.With = n.Item.Owner
+		}
+		if th, err := v.Comments(n.Item.Space, n.Item.ID); err == nil {
+			for i := len(th) - 1; i >= 0; i-- {
+				if !th[i].Deleted && strings.TrimSpace(th[i].Body) != "" {
+					x.Result = oneLineOf(th[i].Body, 500)
+					break
+				}
+			}
+		}
+		list = append(list, x)
+	}
+	if len(list) > 0 {
+		out["needs"], out["blocked"] = list, open > 0
+	}
+	return out
+}
+
+// agentNeed puts a task an agent's work waits for into the user's inbox
+// (the tool "need"). Asked again for a task that is already there and
+// open, it adds nothing.
+func (s *Server) agentNeed(user, agent, session, task, details, title string) (any, error) {
+	if !core.ValidAgentName(agent) {
+		return nil, fmt.Errorf("%w: agent is a short name without a colon", mcp.ErrArgs)
+	}
+	if task = strings.Join(strings.Fields(task), " "); task == "" || len([]rune(task)) > 200 {
+		return nil, fmt.Errorf("%w: task is one line of up to 200 characters: what is to be done", mcp.ErrArgs)
+	}
+	text := task
+	if details = strings.TrimSpace(details); details != "" {
+		var err error
+		if details, err = mcpText("need", details); err != nil {
+			return nil, err
+		}
+		text += "\n\n" + details
+	}
+	v, err := s.st.View(user)
+	if err != nil {
+		return nil, err
+	}
+	standing := func(it *core.Item) (any, error) {
+		thread, err := v.Comments(it.Space, it.ID)
+		if err != nil {
+			return nil, err
+		}
+		return s.agentStanding(v, it, thread, thread, false), nil
+	}
+	if it := agentTask(v, user, core.AgentRef(agent, strings.TrimSpace(session))); it != nil {
+		needs, open := needsOf(v, it.ID)
+		for _, n := range needs {
+			if n.State == core.NeedOpen && n.Item.Title == task {
+				return standing(it) // asked twice: it is there
+			}
+		}
+		if open >= maxNeeds {
+			return nil, fmt.Errorf("%w: this task already waits for %d open tasks", mcp.ErrArgs, open)
+		}
+	}
+	// The line in the task's thread says what it now waits for; the first
+	// call of a session also makes the task.
+	out, err := s.agentReport(user, agent, session, core.AgentWorking, "Waits for: "+task, title, "")
+	if err != nil {
+		return nil, err
+	}
+	it, err := v.Find(out.(map[string]any)["item_id"].(string))
+	if err != nil {
+		return nil, err
+	}
+	made, err := v.CaptureNeed(text, core.Source{Via: core.ViaMCP, Ref: "need:" + agent}, it.ID)
+	if err != nil {
+		return nil, err
+	}
+	s.hintProject(v, user, made.ID, it)
+	return standing(it)
+}
+
+// maxNeeds is how many open tasks one piece of agent work may wait for.
+const maxNeeds = 20
+
+// hintProject remembers for a capture the project of the agent's task it
+// came from: Clarify then offers that project first.
+func (s *Server) hintProject(v *store.View, user, capture string, task *core.Item) {
+	project := task.Project
+	if task.Kind == core.KindProject {
+		project = task.ID
+	}
+	if project != "" {
+		s.hint(v, user, "capture-project", capture, project)
+	}
 }

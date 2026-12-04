@@ -136,7 +136,11 @@ type Item struct {
 	Fields      map[string]string `json:"fields,omitempty"`
 	Attachments []Attachment      `json:"attachments,omitempty"`
 	DerivedFrom []string          `json:"derived_from,omitempty"`
-	Generated   bool              `json:"generated,omitempty"`
+	// NeededFor is the task of an agent that waits for this item: the
+	// agent put it into the inbox because it cannot go on before it is
+	// done (core.Needs). The user can take the tie off; nobody adds one.
+	NeededFor string `json:"needed_for,omitempty"`
+	Generated bool   `json:"generated,omitempty"`
 	// Confidential: a note whose text is shown only after the reader has
 	// unlocked it, and never to a machine (search, similarity, AI, MCP see
 	// its title only). It is discretion, not encryption.

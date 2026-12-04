@@ -31,6 +31,10 @@ type agentRun struct {
 	Since  time.Time `json:"since"`            // since when it is in this status
 	Handed bool      `json:"handed,omitempty"` // handed over to an agent's link
 	Open   int       `json:"open_decisions,omitempty"`
+	// Needs is how many tasks the agent put into the inbox for this work,
+	// NeedsOpen how many of them are still to be done.
+	Needs     int `json:"needs,omitempty"`
+	NeedsOpen int `json:"needs_open,omitempty"`
 }
 
 // markAgentLink notes that a link is collected by an agent's runner.
@@ -57,6 +61,7 @@ func (s *Server) agentRuns(v *store.View, user string) ([]agentRun, error) {
 	var runs []core.AgentRun
 	states := map[string]*core.State{}
 	isHanded := map[string]bool{}
+	needs := map[string][2]int{}
 	for _, sp := range v.Spaces() {
 		st, err := v.State(sp.ID)
 		if err != nil {
@@ -78,6 +83,12 @@ func (s *Server) agentRuns(v *store.View, user string) ([]agentRun, error) {
 				link = handed[it.ID]
 			}
 			if run, ok := core.AgentState(it, thread, link); ok {
+				// Blocked: it waits for tasks it put into the inbox, and
+				// asks nothing else of the user on the task itself.
+				all, open := needsOf(v, it.ID)
+				if needs[it.ID] = [2]int{len(all), open}; open > 0 && run.Status == core.AgentWorking {
+					run.Status = core.AgentBlocked
+				}
 				runs = append(runs, run)
 				states[it.ID], isHanded[it.ID] = st, link != ""
 			}
@@ -87,7 +98,8 @@ func (s *Server) agentRuns(v *store.View, user string) ([]agentRun, error) {
 	out := []agentRun{}
 	for _, r := range runs {
 		out = append(out, agentRun{Brief: brief(states[r.Item.ID], r.Item, today, nil), Agent: r.Agent, Status: r.Status,
-			Line: r.Line, At: r.At, Since: r.Since, Handed: isHanded[r.Item.ID], Open: r.Open})
+			Line: r.Line, At: r.At, Since: r.Since, Handed: isHanded[r.Item.ID], Open: r.Open,
+			Needs: needs[r.Item.ID][0], NeedsOpen: needs[r.Item.ID][1]})
 	}
 	return out, nil
 }

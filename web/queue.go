@@ -93,8 +93,9 @@ func (s *Server) hintSpace(v *store.View, user, item, space string) error {
 }
 
 // hint remembers something proposed for a capture until it leaves the
-// inbox: the space picked for it ("capture-space"), or the area of the
-// token that made it ("capture-area").
+// inbox: the space picked for it ("capture-space"), the area of the
+// token that made it ("capture-area"), or the project of the agent's task
+// it came from ("capture-project").
 func (s *Server) hint(v *store.View, user, key, item, value string) error {
 	hints := map[string]string{}
 	s.st.GetUserState(user, key, &hints)
@@ -109,6 +110,13 @@ func (s *Server) hint(v *store.View, user, key, item, value string) error {
 	maps.DeleteFunc(hints, func(id, _ string) bool { return !waiting[id] }) // forget what left the inbox
 	hints[item] = value
 	return s.st.PutUserState(user, key, hints)
+}
+
+// projectHint is the project of the agent's task a capture came from, or "".
+func (s *Server) projectHint(user, item string) string {
+	hints := map[string]string{}
+	s.st.GetUserState(user, "capture-project", &hints)
+	return hints[item]
 }
 
 // areaHint is the area of the bound token that made a capture, or "".

@@ -383,6 +383,8 @@ var patchable = map[string]bool{
 	"more_areas": true, "also_for": true, "builds_on": true,
 	"restrict": true,
 	"tracked":  true, // by a sync only (followsOnly)
+	// Only taken off (preparePatch): the agent sets it when it makes the item.
+	"needed_for": true,
 }
 
 func preparePatch(cur *Item, op *Op) error {
@@ -395,6 +397,9 @@ func preparePatch(cur *Item, op *Op) error {
 	for _, c := range op.Changes {
 		if !patchable[c.Field] {
 			return fmt.Errorf("%w: field %q cannot be patched", ErrInvalid, c.Field)
+		}
+		if c.Field == "needed_for" && len(c.New) > 0 && string(c.New) != `""` {
+			return fmt.Errorf("%w: item %s: needed_for can only be taken off", ErrInvalid, cur.ID)
 		}
 	}
 	if err := followsOnly(cur, op); err != nil {

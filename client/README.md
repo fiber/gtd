@@ -181,6 +181,36 @@ case client.WaitingForUser:
 Do not act on your own recommendation while a decision is open, and do not ask
 the same thing under a new key because the answer takes long.
 
+### Waiting for someone else's work
+
+When the work cannot go on before somebody has done something (opened a port,
+approved an order, finished their own part), put that into the user's inbox
+with `Need`, one call per task:
+
+```go
+st, err := c.Need(ctx, task, "Open port 8443 on the staging firewall",
+	"The exporter listens there. I check with a connect from the build host.")
+```
+
+The user clarifies it like any capture: does it, gives it to a colleague or to
+another agent, or drops it. The task shows as blocked meanwhile. Look without
+writing:
+
+```go
+st, err = c.Where(ctx, task)
+if !st.Blocked {
+	for _, n := range st.Needs {
+		switch n.State {
+		case client.NeedDone:    // n.Result is the last word in its thread
+		case client.NeedDropped: // it will not happen: do without, or Report why you cannot
+		}
+	}
+}
+```
+
+Do not go on with what depends on an open task, and do not look more often than
+every few minutes. A question to the user is `Ask`, not `Need`.
+
 ## Waiting for the user
 
 `Waiter` tells you when the user has something for your program, so you need not
