@@ -225,6 +225,12 @@ fields are set. All of it can be set later on the item's page.
 
 - **Save and next** (Enter) saves and shows the next capture.
 - **Done in 2 minutes** is for what you just did instead of filing it.
+- **Who does it** proposes the context: the one your actions mostly had when
+  they waited for that person or assistant, or, for an assistant with no such
+  actions yet, a context called like it. It is only a preselection: a context
+  you chose yourself stays, and you can change the proposed one.
+- Lists of projects to choose from (here, in Sweep and on a note) begin with the
+  five projects you last worked on, the latest first; the others follow by title.
 - **Trash** throws it away. **Later** puts it three places back.
 - What is in the trash can be restored for 30 days. After that it is removed for
   good: the item, its thread, its history and its files, a voice recording

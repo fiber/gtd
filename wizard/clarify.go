@@ -445,6 +445,14 @@ func (c Clarify) Next(env Env, in Input, newID func() string) (next Clarify, ops
 		if p, ok := env.project(c.Values["project"]); ok && c.kind() == "project" && p.ID != prev {
 			c.Values["area"] = p.Area
 		}
+		// Who does it says where: the context that went with them so far
+		// is proposed, while the user has not chosen one of their own (none,
+		// or the one proposed for whoever was named before).
+		if who := c.Values["who"]; who != old.Values["who"] {
+			if ctx := c.Values["context"]; ctx == "" || ctx == env.whoContext(old.Values["who"]) {
+				c.Values["context"] = env.whoContext(who)
+			}
+		}
 		return c, nil, false, nil
 	}
 	step := c.Step(env)

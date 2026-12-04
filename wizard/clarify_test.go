@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/fiber/gtd/core"
 )
@@ -337,13 +338,13 @@ func TestClarifyPanel(t *testing.T) {
 		}
 		return next
 	}
-	// Open projects only, by title, led by "new project".
+	// Open projects only, the one last worked on first, led by "new project".
 	cl := change(start, "kind", "project")
 	var projects []string
 	for _, o := range fieldOf(t, cl.Step(env), "project").Options {
 		projects = append(projects, o.Value+"="+o.Text+o.Label)
 	}
-	if want := []string{"=option.new_project", "p1=Boat engine handles resets", "p2=Example API integrated"}; !slices.Equal(projects, want) {
+	if want := []string{"=option.new_project", "p2=Example API integrated", "p1=Boat engine handles resets"}; !slices.Equal(projects, want) {
 		t.Errorf("project options = %v", projects)
 	}
 	// Adding to a project preselects its area. The user's own choice stays
@@ -853,5 +854,73 @@ func TestClarifyIntoProject(t *testing.T) {
 	}
 	if _, _, _, err := StartClarify(w.st.Items["c"]).Next(env, panel("title", "x", "project", "no-such-project"), w.newID); err == nil {
 		t.Error("a project that does not exist is accepted")
+	}
+}
+
+// TestRecentProjectsFirst: the list of projects to choose from begins with
+// the ones last worked on, the latest first; the others follow by title.
+func TestRecentProjectsFirst(t *testing.T) {
+	day := func(d int) time.Time { return time.Date(2026, 12, d, 9, 0, 0, 0, time.UTC) }
+	items := map[string]*core.Item{}
+	add := func(it core.Item) { it.Space = "s"; items[it.ID] = &it }
+	for i, title := range []string{"Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf"} {
+		add(core.Item{ID: "p" + title[:1], Kind: core.KindProject, State: core.StActive, Title: title, Updated: day(1 + i%2)})
+	}
+	// Golf was touched through an action in it, Charlie through one that also counts for it.
+	add(core.Item{ID: "a1", Kind: core.KindAction, State: core.StNext, Project: "pG", Updated: day(20)})
+	add(core.Item{ID: "a2", Kind: core.KindAction, State: core.StNext, Project: "pA", AlsoFor: []string{"pC"}, Updated: day(10)})
+	add(core.Item{ID: "pZ", Kind: core.KindProject, State: core.StDone, Title: "Zulu", Updated: day(25)})
+	env := NewEnv(&core.State{Space: &core.Space{ID: "s"}, Items: items}, "robin", "2026-12-26")
+	var got []string
+	for _, p := range env.Projects {
+		got = append(got, p.Title)
+	}
+	// Golf (20th), Alpha and Charlie (10th, by title), then two of the 2nd by title; the rest by title.
+	want := []string{"Golf", "Alpha", "Charlie", "Bravo", "Delta", "Echo", "Foxtrot"}
+	if !slices.Equal(got, want) {
+		t.Errorf("projects: %v, want %v", got, want)
+	}
+}
+
+// TestWhoProposesContext: naming who does it proposes the context that went
+// with them so far, and leaves a context the user chose alone.
+func TestWhoProposesContext(t *testing.T) {
+	w := newWorld(t)
+	w.st.PersonalContexts = []string{"boat", "Claude"}
+	past := func(id, waiting, context string, day int) {
+		w.st.Items[id] = &core.Item{ID: id, Space: "robin", Kind: core.KindAction, State: core.StWaiting, Owner: "robin",
+			WaitingOn: waiting, Context: context, Updated: time.Date(2026, 12, day, 9, 0, 0, 0, time.UTC)}
+	}
+	past("w1", "Eric Example", "office", 1)
+	past("w2", "Eric Example", "office", 2)
+	past("w3", "Eric Example", "calls", 3)
+	past("w4", "Dana Demo", "calls", 1)
+	past("w5", "Dana Demo", "home", 2) // level: the later one
+	env := NewEnv(w.st, "robin", today)
+	env.Colleagues = []Ref{{ID: "eric", Title: "Eric Example"}, {ID: "dana", Title: "Dana Demo"}, {ID: "kim", Title: "Kim New"}}
+	env.Agents = []string{"claude-code", "nis-agent"}
+	cl := StartClarify(w.st.Items["c"])
+	context := ""
+	for _, c := range []struct{ who, chosen, want string }{
+		{"user:eric", "", "office"},         // used most with him
+		{"user:dana", "", "home"},           // replaces what was proposed for Eric
+		{"agent:claude-code", "", "Claude"}, // no history: the context called like it
+		{"agent:nis-agent", "", ""},         // nothing goes with it: the proposal is taken back
+		{"user:kim", "", ""},                // someone new
+		{"user:eric", "", "office"},         //
+		{"user:dana", "errands", "errands"}, // the user's own choice stays
+		{"me", "", "errands"},               //
+	} {
+		if c.chosen != "" {
+			context = c.chosen
+		}
+		next, _, _, err := cl.Next(env, in(ChoiceChange, "kind", "action", "who", c.who, "context", context), w.newID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cl, context = next, next.Values["context"]
+		if context != c.want {
+			t.Errorf("who %s: context %q, want %q", c.who, context, c.want)
+		}
 	}
 }

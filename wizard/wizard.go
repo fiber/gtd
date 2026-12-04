@@ -118,13 +118,17 @@ type Env struct {
 	User     string
 	Today    string // YYYY-MM-DD
 	Space    *core.Space
-	Projects []Ref // open projects, by title
+	Projects []Ref // open projects: the RecentProjects last worked on first, then the others by title
 	Areas    []Ref // active areas, by title
 	// DefaultArea is the area the user named as theirs for what gets no
 	// other place (an id among Areas, or it does not count).
 	DefaultArea string
 	Contexts    []string
 	Templates   []core.Template
+	// contextWith is the context the space's actions mostly have when they
+	// wait for someone (by that name) or are someone's to do (by "owner:" and
+	// their id): what "who does it" proposes as the context (whoContext).
+	contextWith map[string]string
 
 	// Similar and SuggestProjects come from the embedding index, if there is
 	// one. The wizard works the same without them.
@@ -168,8 +172,108 @@ func NewEnv(st *core.State, user, today string) Env {
 			return refs[i].ID < refs[j].ID
 		})
 	}
+	// The projects last worked on come first, the latest at the top: what
+	// is clarified now mostly belongs to what is going on now. A project
+	// was worked on when it, or something in it, last changed.
+	last := map[string]time.Time{}
+	touch := func(id string, at time.Time) {
+		if at.After(last[id]) {
+			last[id] = at
+		}
+	}
+	st.Each(func(it *core.Item) {
+		if it.Kind == core.KindProject {
+			touch(it.ID, it.Updated)
+		}
+		touch(it.Project, it.Updated)
+		for _, p := range it.AlsoFor {
+			touch(p, it.Updated)
+		}
+	})
+	// Which context goes with whom, as the actions so far say: the one used
+	// most with that name, the later one where two are level.
+	type tally struct {
+		n    int
+		last time.Time
+	}
+	seen := map[string]map[string]*tally{}
+	count := func(who string, it *core.Item) {
+		if seen[who] == nil {
+			seen[who] = map[string]*tally{}
+		}
+		t := seen[who][it.Context]
+		if t == nil {
+			t = &tally{}
+			seen[who][it.Context] = t
+		}
+		t.n++
+		if it.Updated.After(t.last) {
+			t.last = it.Updated
+		}
+	}
+	st.Each(func(it *core.Item) {
+		if it.Kind != core.KindAction || it.Context == "" || it.State == core.StTrashed || !slices.Contains(env.Contexts, it.Context) {
+			return
+		}
+		if it.WaitingOn != "" {
+			count(it.WaitingOn, it)
+		}
+		if it.Owner != "" && it.Owner != user {
+			count("owner:"+it.Owner, it)
+		}
+	})
+	env.contextWith = map[string]string{}
+	for who, by := range seen {
+		best := ""
+		for ctx, t := range by {
+			if b := by[best]; b == nil || t.n > b.n || t.n == b.n && (t.last.After(b.last) || t.last.Equal(b.last) && ctx < best) {
+				best = ctx
+			}
+		}
+		env.contextWith[who] = best
+	}
+	recent := slices.Clone(env.Projects)
+	sort.SliceStable(recent, func(i, j int) bool { return last[recent[i].ID].After(last[recent[j].ID]) })
+	recent = recent[:min(len(recent), RecentProjects)]
+	first := func(r Ref) bool { return slices.ContainsFunc(recent, func(x Ref) bool { return x.ID == r.ID }) }
+	env.Projects = append(recent, slices.DeleteFunc(env.Projects, first)...)
 	return env
 }
+
+// whoContext is the context "who does it" proposes for an answer (one of
+// Clarify's who options): the one that went with that person or assistant
+// so far, else, for an assistant or a linked server, a context that is
+// called like it ("Claude" for the assistant "claude-code"). Empty when
+// there is none: then nothing is proposed.
+func (e Env) whoContext(who string) string {
+	kind, name, _ := strings.Cut(who, ":")
+	switch kind {
+	case "member":
+		return e.contextWith["owner:"+name]
+	case "user":
+		for _, u := range e.Colleagues {
+			if u.ID == name {
+				return e.contextWith[u.Title]
+			}
+		}
+		return ""
+	case "link", "agent":
+		if c := e.contextWith[name]; c != "" {
+			return c
+		}
+		low := strings.ToLower(name)
+		for _, c := range e.Contexts {
+			if own := strings.ToLower(c); !strings.Contains(c, ":") && len(own) >= 3 && (strings.Contains(low, own) || strings.Contains(own, low)) {
+				return c
+			}
+		}
+	}
+	return ""
+}
+
+// RecentProjects is how many projects a list of projects to choose from
+// puts first because they were worked on last.
+const RecentProjects = 5
 
 // defaultArea returns the user's default area if it is one of the areas
 // to choose from, with its title.
