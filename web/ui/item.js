@@ -742,8 +742,7 @@ class Note extends View {
     return html`<div class="notice sharing">
       ${viewers.length ? html`<p><span>${t('share.with')}</span>
         ${viewers.map((u) => html`<span class="chip">${who('@' + u)} <button class="x" title=${t('share.stop', { name: who('@' + u) })} aria-label=${t('share.stop', { name: who('@' + u) })} @click=${() => this.shareWith(u, true)}>×</button></span>`)}
-        <small>${t('share.what')}</small>
-        ${this.sharing ? nothing : html`<button class="link" @click=${() => { this.sharing = true; this.requestUpdate(); }}>${t('share.more')}</button>`}</p>` : nothing}
+        <small>${t('share.what')}</small></p>` : nothing}
       ${this.sharing ? html`<p><span>${t('share.pick')}</span>
         ${people.length ? chips(people.map((p) => ({ value: p.id, text: p.name })), [], (u) => this.shareWith(u, false)) : html`<span class="empty">${t('share.nobody')}</span>`}
         <button class="link" @click=${() => { this.sharing = false; this.requestUpdate(); }}>${t('action.cancel')}</button>
