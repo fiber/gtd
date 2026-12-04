@@ -43,6 +43,23 @@ class Capture extends View {
   // they are understood. Stop captures both; the cross throws both away.
   get canRecord() { return !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder); }
 
+  // The language the speech service listens in: gtd's own, unless this
+  // device was told otherwise on the recording line (kept in this browser).
+  get speechLang() {
+    let own = '';
+    try { own = localStorage.getItem('gtd-speech-lang') || ''; } catch { /* no storage: gtd's language */ }
+    return ['de', 'en'].includes(own) ? own : store.me?.lang || 'en';
+  }
+
+  // otherLang switches it while recording: what was understood so far
+  // stays, and the service listens again in the other language.
+  otherLang() {
+    const to = this.speechLang === 'de' ? 'en' : 'de';
+    try { localStorage.setItem('gtd-speech-lang', to); } catch { /* it holds for this recording only */ }
+    try { this.voice?.sr?.stop(); } catch { /* it had stopped: the next round uses it */ }
+    this.requestUpdate();
+  }
+
   async startVoice() {
     if (this.voice || this.busy) return;
     let stream;
@@ -53,9 +70,9 @@ class Capture extends View {
     rec.start();
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (SR) {
-      const lang = store.me?.lang || 'en';
       const listen = () => {
         const sr = new SR();
+        const lang = this.speechLang;
         sr.lang = (navigator.language || '').toLowerCase().startsWith(lang) ? navigator.language : { de: 'de-DE', en: 'en-US' }[lang] || lang;
         sr.continuous = true;
         sr.interimResults = true;
@@ -359,6 +376,7 @@ class Capture extends View {
             <span class="rec-dot"></span>
             <span class="rec-time">${Math.floor(this.voice.seconds / 60)}:${String(this.voice.seconds % 60).padStart(2, '0')}</span>
             <span class="rec-note">${this.voice.failed ? t('capture.voice_failed', { why: this.voice.failed }) : t(this.voice.sr ? 'capture.voice_listening' : 'capture.voice_recording')}</span>
+            ${this.voice.sr && !this.voice.failed ? html`<button class="rec-lang" title=${t('capture.voice_lang_hint')} @click=${() => this.otherLang()}>${this.speechLang === 'de' ? t('capture.voice_lang_de') : t('capture.voice_lang_en')}</button>` : nothing}
             <button class="primary" @click=${() => this.stopVoice(true)}>${t('capture.voice_stop')}</button>
             <button class="iconbtn" title=${t('capture.voice_discard')} aria-label=${t('capture.voice_discard')} @click=${() => this.stopVoice(false)}>×</button>
           </div>` : nothing}

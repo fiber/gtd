@@ -135,7 +135,9 @@ always has it.
   The recording is attached to the capture and can be played on its page, so
   what you said is never lost. Where the browser can, its own speech service
   turns your words into text as you speak, and that text is the capture; it
-  listens in the language gtd is set to. That service runs on the device or at
+  listens in the language gtd is set to, and the button with the language's
+  name on the recording line switches between German and English (this device
+  remembers it). The service understands one language at a time. That service runs on the device or at
   the maker of the browser (Google for Chrome, Apple for Safari), not on the gtd
   server. Where the browser cannot, or understood nothing, the capture is the
   recording, titled "Voice note" with the time. If the speech service refuses,
