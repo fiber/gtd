@@ -335,6 +335,9 @@ type ItemView struct {
 	// Notices are the user's undismissed "From others" lines about this item:
 	// its page can dismiss them too.
 	Notices []core.Notification `json:"notices,omitempty"`
+	// NoticeHolds: one of them says an agent needs the user. It is not to
+	// be dismissed; it goes when the item no longer needs them.
+	NoticeHolds bool `json:"notice_holds,omitempty"`
 	// For an area or a project: what is open in it (core.AreaOpen,
 	// core.ProjectOpen).
 	AreaProjects []Brief         `json:"area_projects,omitempty"`
@@ -724,10 +727,11 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 			iv.AreaActions = append(iv.AreaActions, brief(st, x, today, nil))
 		}
 	}
-	if all, err := v.Notifications(); err == nil {
+	if all, err := s.notices(v); err == nil {
 		for _, n := range all {
-			if n.Item == it.ID && !n.Dismissed {
+			if n.Item == it.ID {
 				iv.Notices = append(iv.Notices, n)
+				iv.NoticeHolds = iv.NoticeHolds || n.Type == core.NoteAgentNeedsYou
 			}
 		}
 	}

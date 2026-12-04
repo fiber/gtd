@@ -1044,6 +1044,41 @@ type notice struct {
 	Title string   `json:"title"`
 	N     int      `json:"n"`
 	Seqs  []uint64 `json:"seqs"`
+	Holds bool     `json:"holds,omitempty"` // an agent still needs the user: not to be dismissed
+}
+
+// notices returns the user's undismissed notifications. "An agent needs
+// you" is not for the user to dismiss: it is a thing to do. It is settled
+// here instead, once the item no longer needs them (they answered, decided
+// or closed it, or the agent said more).
+func (s *Server) notices(v *store.View) ([]core.Notification, error) {
+	all, err := v.Notifications()
+	if err != nil {
+		return nil, err
+	}
+	var out []core.Notification
+	for _, n := range all {
+		if n.Dismissed {
+			continue
+		}
+		if n.Type == core.NoteAgentNeedsYou && !s.needsUser(v, n.Item) {
+			if err := v.Dismiss(n.Seq); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		out = append(out, n)
+	}
+	return out, nil
+}
+
+func (s *Server) needsUser(v *store.View, id string) bool {
+	it, err := v.Find(id)
+	if err != nil {
+		return false
+	}
+	thread, err := v.Comments(it.Space, it.ID)
+	return err == nil && core.NeedsUser(it, thread)
 }
 
 func (s *Server) inbox(w http.ResponseWriter, r *http.Request, a actor) error {
@@ -1059,22 +1094,20 @@ func (s *Server) inbox(w http.ResponseWriter, r *http.Request, a actor) error {
 	if err != nil {
 		return err
 	}
-	all, err := v.Notifications()
+	all, err := s.notices(v)
 	if err != nil {
 		return err
 	}
 	notes := []notice{}
 	for _, n := range all {
-		if n.Dismissed {
-			continue
-		}
 		// One line per item: a later notice about the same item replaces
 		// the earlier one where that stood, and counts.
 		if at := slices.IndexFunc(notes, func(x notice) bool { return n.Item != "" && x.Item == n.Item }); at >= 0 {
 			notes[at].Notification, notes[at].N, notes[at].Seqs = n, notes[at].N+1, append(notes[at].Seqs, n.Seq)
+			notes[at].Holds = notes[at].Holds || n.Type == core.NoteAgentNeedsYou
 			continue
 		}
-		nt := notice{Notification: n, N: 1, Seqs: []uint64{n.Seq}}
+		nt := notice{Notification: n, N: 1, Seqs: []uint64{n.Seq}, Holds: n.Type == core.NoteAgentNeedsYou}
 		if it, err := v.Find(n.Item); err == nil {
 			nt.Title = it.Title
 		}
@@ -2357,15 +2390,11 @@ func (s *Server) reviewEnv(r *http.Request, v *store.View) (wizard.ReviewEnv, er
 			})
 		}
 	}
-	notes, err := v.Notifications()
+	notes, err := s.notices(v)
 	if err != nil {
 		return env, err
 	}
-	for _, n := range notes {
-		if !n.Dismissed {
-			env.FromOthers++
-		}
-	}
+	env.FromOthers += len(notes)
 	return env, nil
 }
 

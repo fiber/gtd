@@ -128,6 +128,8 @@ always has it.
 - Shift+Enter adds a line. Pasting several lines asks whether that is one item or
   one per line.
 - **Speak** (the microphone): tap it, say the thought, tap **Stop and capture**.
+  On a wide screen there is also a microphone beside **+ Capture** in the title
+  bar: it opens Capture and starts recording.
   On a phone it is the large round button under the field, and the same spot stops
   and captures, so it can be hit without looking for it.
   The recording is attached to the capture and can be played on its page, so
@@ -620,7 +622,10 @@ What comes back from them (a comment, done, dropped, handed back, open again) ap
 Several lines about the same action are one entry, with their number and the latest
 of them. **Dismiss** in either place removes them all from both; on the page it
 also takes you back to the list you came from. Dismissing only clears the
-notice: the action and the thread are untouched.
+notice: the action and the thread are untouched. One line has no **Dismiss**:
+*an agent needs you*. It is something for you to do, so it stays until you have
+answered in the thread, made the decision it waits for or closed the action, or
+until the agent goes on by itself.
 
 Something given to you says so at the top of its page, with **Hand back** and a
 field for the reason.
@@ -883,7 +888,8 @@ Claude Desktop and other MCP clients take the same three things.
   appears under **Engage › Agents**, ordered by what it needs from you. With
   "needs you" the agent names in one line what you are to do or answer. The
   task's page shows that line at the top, with who said it and how many
-  decisions wait for your word; **Dismiss** there clears the notice.
+  decisions wait for your word. It cannot be dismissed: it stays, there and
+  under **From others**, until you have answered or decided, or closed the task.
 - `ask`: one decision it needs, under a short key, with options and what it would
   choose. On the task's page these are under **Decisions**. **Ask back** keeps one
   open and the agent answers there; **Decide** makes what you wrote the verdict.

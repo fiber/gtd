@@ -311,3 +311,42 @@ func TestAgentNeed(t *testing.T) {
 		t.Errorf("a need of 201 characters: %v", code)
 	}
 }
+
+// "An agent needs you" is not dismissed by hand: it stays under From others
+// until the user has answered, and then goes by itself.
+func TestNeedHolds(t *testing.T) {
+	s := newSite(t)
+	anyAI(t, s, "robin")
+	robin := s.login("robin")
+	m := s.mcp("robin", store.ScopeMCP)
+	id := m.ok("report", map[string]any{"agent": "builder", "session": "run-3", "title": "Ship the exporter", "status": "needs_you", "need": "Pick the format", "message": "Two ways."})["item_id"].(string)
+	type inbox struct {
+		Notifications []struct {
+			Item, Type string
+			Holds      bool
+		}
+	}
+	var in inbox
+	robin.ok("GET", "/api/v1/inbox", nil, &in)
+	if len(in.Notifications) != 1 || in.Notifications[0].Item != id || !in.Notifications[0].Holds {
+		t.Fatalf("the notice: %+v", in.Notifications)
+	}
+	var iv ItemView
+	robin.ok("GET", "/api/v1/items/"+id, nil, &iv)
+	if !iv.NoticeHolds || len(iv.Notices) != 1 {
+		t.Errorf("the page: holds %v, %d notices", iv.NoticeHolds, len(iv.Notices))
+	}
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "comment", "item": id, "payload": map[string]string{"body": "The second."}}}}, nil)
+	in = inbox{}
+	robin.ok("GET", "/api/v1/inbox", nil, &in)
+	if len(in.Notifications) != 0 {
+		t.Errorf("answered, and the notice is still there: %+v", in.Notifications)
+	}
+	// Done is news, not a thing to do: it can be dismissed.
+	m.ok("report", map[string]any{"agent": "builder", "session": "run-3", "title": "Ship the exporter", "status": "done", "message": "Shipped."})
+	in = inbox{}
+	robin.ok("GET", "/api/v1/inbox", nil, &in)
+	if len(in.Notifications) != 1 || in.Notifications[0].Holds {
+		t.Errorf("after done: %+v", in.Notifications)
+	}
+}

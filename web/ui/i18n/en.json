@@ -548,6 +548,8 @@
  "inbox.captures": "Captures",
  "inbox.clarify": "Clarify",
  "inbox.from_others": "From others",
+ "inbox.holds": "Answer it",
+ "inbox.holds_hint": "An agent waits for you here. This line goes away when you have answered, decided or closed the item, or when the agent goes on.",
  "inbox.note_from": "from {space}",
  "inbox.nothing_from_others": "Nothing from others.",
  "inbox.notices": "{n} notices about this",

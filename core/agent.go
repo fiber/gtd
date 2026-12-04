@@ -185,6 +185,25 @@ func CameBack(thread []*Comment) (what string, at time.Time) {
 	return what, at
 }
 
+// NeedsUser says whether an agent still waits for the user on this item, as
+// its thread (oldest first) tells it: its last word was a question or a
+// hand-back and the user has not written since, or a decision it waits for
+// is open. A closed or trashed item needs nobody.
+func NeedsUser(it *Item, thread []*Comment) bool {
+	if resolved(it.State) || it.State == StTrashed {
+		return false
+	}
+	if what, _ := CameBack(thread); what == AgentNeedsYou {
+		return true
+	}
+	for _, d := range Decisions(thread) {
+		if d.Open() && d.Waits {
+			return true
+		}
+	}
+	return false
+}
+
 // agentComment checks a comment that came through MCP: it may name the
 // agent that wrote it, and with that carry one of the known statuses.
 func agentComment(c *Comment) bool {

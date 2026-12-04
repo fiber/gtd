@@ -98,7 +98,7 @@ class Inbox extends View {
             <span class="meta">${n.n > 1 ? html`<span class="chip count" title=${t('inbox.notices', { n: n.n })}>${n.n}</span>` : nothing}<span class="chip unblocked">${t('notification.' + n.type)}</span>
               ${n.from ? html`<span class="chip">${who(n.from)}</span>` : nothing}<span class="chip">${fmtTime(n.ts)}</span></span>
           </a>
-          <span class="row-actions"><button @click=${() => this.run(async () => { for (const seq of n.seqs || [n.seq]) await store.dismiss(seq); })}>${t('action.dismiss')}</button></span>
+          <span class="row-actions">${n.holds ? html`<span class="hint" title=${t('inbox.holds_hint')}>${t('inbox.holds')}</span>` : html`<button @click=${() => this.run(async () => { for (const seq of n.seqs || [n.seq]) await store.dismiss(seq); })}>${t('action.dismiss')}</button>`}</span>
         </div>`) : html`<p class="empty">${t('inbox.nothing_from_others')}</p>`}`;
   }
 }

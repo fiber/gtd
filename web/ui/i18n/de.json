@@ -548,6 +548,8 @@
  "inbox.captures": "Erfasstes",
  "inbox.clarify": "Klären",
  "inbox.from_others": "Von anderen",
+ "inbox.holds": "Antworten",
+ "inbox.holds_hint": "Hier wartet ein Agent auf dich. Die Zeile verschwindet, wenn du geantwortet, entschieden oder den Eintrag geschlossen hast oder der Agent weitermacht.",
  "inbox.note_from": "aus {space}",
  "inbox.nothing_from_others": "Nichts von anderen.",
  "inbox.notices": "{n} Hinweise dazu",

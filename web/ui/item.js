@@ -1251,12 +1251,12 @@ class Note extends View {
           <span><b>${t('notification.' + n.type)}</b>${n.from ? ' · ' + who(n.from) : ''} · ${fmtTime(n.ts)}${
             it.notices.length > 1 ? ' · ' + t('inbox.notices', { n: it.notices.length }) : ''}${
             n.type.startsWith('agent_') && this.said(n.comment) ? html`<span class="back-line">${this.said(n.comment)}</span>` : nothing}</span>
-          <button @click=${async () => { await this.run(async () => { for (const x of it.notices) await store.dismiss(x.seq); }); back('/inbox'); }}>${t('action.dismiss')}</button></p>`)}
+          ${it.notice_holds ? nothing : html`<button @click=${async () => { await this.run(async () => { for (const x of it.notices) await store.dismiss(x.seq); }); back('/inbox'); }}>${t('action.dismiss')}</button>`}</p>`)}
         ${it.back ? html`<p class="notice came-back back-${it.back}">
           <span><b>${t('back.' + it.back)}</b>${it.back_from ? ' · ' + who(it.back_from) : ''} · ${fmtTime(it.back_line_at || it.back_at)}
             ${it.back_line ? html`<span class="back-line">${it.back_line}</span>` : nothing}
             <span class="back-note">${t('back_note.' + it.back)}${this.verdicts() ? html` <a href="#" @click=${(e) => { e.preventDefault(); this.renderRoot.querySelector('.decisions')?.scrollIntoView({ behavior: 'smooth' }); }}>${t('back.decisions', { n: this.verdicts() })}</a>` : nothing}</span></span>
-          ${(it.notices || []).some((n) => n.type.startsWith('agent_')) ? html`<button @click=${async () => { await this.run(async () => { for (const x of it.notices) await store.dismiss(x.seq); }); this.reload(); }}>${t('action.dismiss')}</button>` : nothing}</p>` : nothing}
+          ${!it.notice_holds && (it.notices || []).some((n) => n.type.startsWith('agent_')) ? html`<button @click=${async () => { await this.run(async () => { for (const x of it.notices) await store.dismiss(x.seq); }); this.reload(); }}>${t('action.dismiss')}</button>` : nothing}</p>` : nothing}
         ${it.handed_to && ['done', 'dropped', 'trashed'].includes(it.state) ? html`<p class="notice">${t('item.delegated_closed', { name: who(it.handed_to) })}</p>` : nothing}
         ${it.handed_to && !this.taking && !['done', 'dropped', 'trashed'].includes(it.state) ? html`<p class="notice from-others">
           <span>${t('item.delegated_by_you', { name: who(it.handed_to) })} ${t('item.handover_thread')}</span>

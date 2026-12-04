@@ -106,6 +106,7 @@ nav {
 .nav-more .nav-item:hover { background: color-mix(in srgb, var(--on-ink) 9%, transparent); }
 .nav-gap { display: none; }
 .scrim { position: fixed; inset: 0; z-index: 15; }
+.nav-item.speak { display: none; }
 
 @media (min-width: 860px) {
   html { font-size: 14px; }
@@ -126,6 +127,8 @@ nav {
   nav > a.nav-item[href="./"] { order: 9; margin-left: 10px; padding: 0 16px 0 12px; background: var(--accent); color: var(--on-accent); font-weight: 700; }
   nav > a.nav-item[href="./"]:hover { background: var(--accent-strong); }
   nav > a.nav-item[href="./"] svg { display: block; width: 17px; height: 17px; color: var(--on-accent); }
+  nav > .nav-item.speak { display: flex; order: 10; margin-left: 6px; background: var(--accent-soft); color: var(--accent-strong); }
+  nav > .nav-item.speak:hover { background: color-mix(in srgb, var(--accent-soft) 85%, var(--accent)); }
   .nav-item.more, .scrim { display: none; }
   main { padding: calc(var(--top) + 22px) 28px 40px; max-width: 1240px; }
 }
@@ -1149,7 +1152,7 @@ a.att-shown { display: block; width: fit-content; max-width: 100%; }
 .capture-speak { display: none; }
 @media (max-width: 859px) {
   .capture-speak { display: flex; flex-direction: column; align-items: center; gap: .6rem; margin: 28px auto 0; color: var(--muted); font-weight: 600; }
-  .capture-speak button { width: 9rem; height: 9rem; min-height: 0; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 35%, transparent); touch-action: manipulation; }
+  .capture-speak button { width: 9rem; height: 9rem; min-height: 0; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-strong); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); touch-action: manipulation; }
   .capture-speak button:active { transform: scale(.96); }
   .capture-speak svg { width: 4.25rem !important; height: 4.25rem !important; }
   .capture-speak.on button { background: var(--bad); box-shadow: 0 0 0 .6rem color-mix(in srgb, var(--bad) 22%, transparent); animation: rec-blink 1.6s infinite; }

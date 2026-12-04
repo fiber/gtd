@@ -79,6 +79,14 @@ class App extends LitElement {
     this.private = privacy.on;
   }
 
+  // speak opens Capture and starts recording there: the microphone in the
+  // title bar.
+  async speak() {
+    if (this.path !== '/') go('/');
+    for (let i = 0; i < 20 && !this.querySelector('gtd-capture'); i++) await new Promise((r) => setTimeout(r, 25));
+    this.querySelector('gtd-capture')?.startVoice();
+  }
+
   async connectedCallback() {
     super.connectedCallback();
     // The app restores scroll positions itself: the browser would try before the list is there.
@@ -436,6 +444,8 @@ class App extends LitElement {
         <a class="brand" href="./" title=${store.me.server || ''}>${logo(26)}gtd${store.me.look?.bar && store.me.server ? html`<span class="server">${store.me.server}</span>` : nothing}</a>
         ${(store.me.switch || []).map((sw) => html`<a class="switch" href=${sw.url} title=${t('links.switch', { name: sw.name })}>⇄ ${sw.name}${sw.next ? html`<span class="n" title=${t('flags.link_next', { name: sw.name })}>${sw.next}</span>` : nothing}${sw.inbox ? html`<span class="n in" title=${t('flags.link_inbox_only', { name: sw.name })}>${sw.inbox}</span>` : nothing}</a>`)}
         ${NAV.slice(0, BAR).map(item)}
+        ${navigator.mediaDevices?.getUserMedia && window.MediaRecorder ? html`<button class="nav-item tool speak" title=${t('capture.voice_hint')} aria-label=${t('capture.voice_start')}
+          @click=${() => this.speak()}>${icon.mic}</button>` : nothing}
         <div class="nav-more ${this.menu ? 'open' : ''}">
           ${NAV.slice(BAR, -1).map(item)}
           <span class="nav-gap"></span>
