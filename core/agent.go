@@ -82,6 +82,15 @@ func Decisions(thread []*Comment) []Decision {
 			continue
 		}
 		i, known := at[c.Topic]
+		if c.Viewer {
+			// A proposal of someone the item is shared with: listed under
+			// the decision, and it neither decides nor asks back. That is
+			// for someone of the space to send.
+			if known {
+				out[i].Entries = append(out[i].Entries, c)
+			}
+			continue
+		}
 		agent := c.From != ""
 		if !known {
 			if !agent {
@@ -169,7 +178,7 @@ func CameBack(thread []*Comment) (what string, at time.Time) {
 	}
 	for _, c := range thread {
 		switch {
-		case c.Deleted:
+		case c.Deleted, c.Viewer:
 		case c.Outcome != "":
 			set(map[string]string{OutcomeDone: AgentDone, OutcomeDropped: AgentFailed, OutcomeHandedBack: AgentNeedsYou}[c.Outcome], c, true)
 		case c.From == "":
@@ -278,7 +287,7 @@ func AgentState(it *Item, thread []*Comment, link string) (run AgentRun, ok bool
 		}
 	}
 	for _, c := range thread {
-		if c.Deleted {
+		if c.Deleted || c.Viewer {
 			continue
 		}
 		status := ""
@@ -409,7 +418,7 @@ func AgentGiven(it *Item, thread []*Comment, agent string) AgentRun {
 	run := AgentRun{Item: it, Agent: agent, Status: AgentQueued, Since: it.Updated}
 	for _, c := range thread {
 		switch {
-		case c.Deleted:
+		case c.Deleted, c.Viewer:
 		case c.From == "":
 			if !run.At.IsZero() && run.Status != AgentWorking {
 				run.Status, run.Since = AgentWorking, c.TS

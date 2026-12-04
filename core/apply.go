@@ -596,6 +596,7 @@ func prepareComment(ws *State, op *Op, newID func() string) error {
 	if c.ID == "" {
 		c.ID = newID()
 	}
+	c.Viewer = op.Actor != System && !ws.Space.HasMember(op.Actor)
 	if !linkComment(&c, op.Via) {
 		return fmt.Errorf("%w: a comment from a linked server names the link, and a known outcome or none (%q); one from an agent names the agent, and a known status or none (%q)", ErrInvalid, c.Outcome, c.Status)
 	}

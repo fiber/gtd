@@ -1231,6 +1231,9 @@ type mcpComment struct {
 	Key    string    `json:"key,omitempty"`    // the decision it belongs to (ask)
 	At     time.Time `json:"at"`
 	Text   string    `json:"text,omitempty"`
+	// Viewer: written by someone the item is shared with. Not the user's
+	// word: a proposal to them, which they send on or not.
+	Viewer bool `json:"from_someone_it_is_shared_with,omitempty"`
 }
 
 func (s *Server) mcpThread(thread []*core.Comment) []mcpComment {
@@ -1239,7 +1242,10 @@ func (s *Server) mcpThread(thread []*core.Comment) []mcpComment {
 		if c.Deleted {
 			continue
 		}
-		m := mcpComment{By: c.Author, At: c.TS, Text: c.Body, Status: c.Status, Key: c.Topic}
+		m := mcpComment{By: c.Author, At: c.TS, Text: c.Body, Status: c.Status, Key: c.Topic, Viewer: c.Viewer}
+		if c.Viewer {
+			m.Status = "" // their "decided" is a proposal, not a verdict
+		}
 		if u := s.st.User(c.Author); u != nil && u.Name != "" {
 			m.By = u.Name
 		}
@@ -1369,7 +1375,7 @@ func (s *Server) agentStanding(v *store.View, it *core.Item, heard, thread []*co
 	replies := []mcpComment{}
 	var plain []*core.Comment
 	for _, c := range heard {
-		if c.Topic == "" { // what belongs to a decision is told with it
+		if c.Topic == "" && !c.Viewer { // what belongs to a decision is told with it; what a viewer wrote is for the user
 			plain = append(plain, c)
 		}
 	}
@@ -1404,7 +1410,7 @@ func (s *Server) agentStanding(v *store.View, it *core.Item, heard, thread []*co
 				since = i + 1
 			}
 		}
-		x.Said = s.mcpThread(d.Entries[since:])
+		x.Said = slices.DeleteFunc(s.mcpThread(d.Entries[since:]), func(c mcpComment) bool { return c.Viewer })
 		if len(x.Said) == 0 || !d.Open() {
 			x.Said = nil
 		}

@@ -613,8 +613,13 @@ before.
 **Sharing one item.** When someone should only read along and have a say, not
 take the work: **Share with…** behind **⋯** on an action, a project or a note, and
 pick the person. They are told, find it under **Shared with you** in their inbox,
-and can read the item, its files and its thread and write in the thread,
-including the answer to a decision an agent asked you for. They cannot change
+and can read the item, its files and its thread and write in the thread.
+Under a decision an agent asked you for they can **propose** an answer or a
+question back. A proposal is for you: it is marked as theirs, the decision
+keeps waiting for you, and the agent hears nothing of it. **Use this** on a
+proposal puts its text into the decision's field, and you send it with
+**Decide** or **Ask back**, as it is or reworded. Nothing they write anywhere
+in the thread reaches the agent as your answer. They cannot change
 the item and see nothing else of yours: sharing a project shows its own page,
 not the actions and notes in it, and links to other items stay closed to them.
 The item says at the top who it is shared with; the × beside a name ends it.

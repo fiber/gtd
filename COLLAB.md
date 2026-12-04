@@ -43,9 +43,15 @@ change them."
   thread; its files; and **Shared with you** in their inbox. Links in the text to
   other items show as unavailable.
 - A viewer writes one thing: a thread entry (a comment op in the item's space, with
-  them as actor; `core.Apply` allows exactly that). This includes asking back and
-  giving the verdict on a decision an agent asked for (owner: "Yes, they can
-  decide"). Every other op is refused as if the space did not exist.
+  them as actor; `core.Apply` allows exactly that), and `Apply` marks it
+  `viewer`. Such an entry is for the people of the space. Under a decision an
+  agent asked for it is a proposal (owner, 2026-12-04, taking back "Yes, they can
+  decide" on Eric's suggestion: "he should only propose an answer/ask, but it would
+  be the task owner who sends that decision to the agent"): `core.Decisions` lists
+  it and lets it neither decide nor ask back; `CameBack`, `AgentState` and
+  `AgentGiven` pass over it; the agent's `standing` leaves it out, and `get_item`
+  marks it. Someone of the space sends it on with a comment of their own. Every
+  other op is refused as if the space did not exist.
 - Sharing a project shares the project's own page, not what is in it (owner: "Only
   the project page").
 - Notices: `shared` to whoever it was just shared with; `shared_comment` to the

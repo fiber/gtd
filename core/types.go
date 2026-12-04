@@ -258,7 +258,11 @@ type Comment struct {
 	Status      string            `json:"status,omitempty"`  // an agent's report: where its work stands (agent.go)
 	Topic       string            `json:"topic,omitempty"`   // the decision it belongs to, by its key (agent.go, Decisions)
 	Proposals   []json.RawMessage `json:"proposals,omitempty"`
-	Deleted     bool              `json:"deleted,omitempty"`
+	// Viewer: written by someone the item is shared with, who is not in its
+	// space (share.go). Set by Apply, never by the sender. Such an entry is
+	// for the people of the space: it answers no agent and decides nothing.
+	Viewer  bool `json:"viewer,omitempty"`
+	Deleted bool `json:"deleted,omitempty"`
 }
 
 // Notification is one entry of a user's "From others" inbox.

@@ -76,7 +76,8 @@ Read before writing any code, in this order:
    the acting user is not a member of. One exception, by the owner (DECISIONS
    2026-12-04): **one item shared by name.** A member can share a single action,
    project or note with named users (`viewers`). Such a user reads that item, its
-   files and its thread and may add thread entries, through paths that ask
+   files and its thread and may add thread entries (marked as theirs: they decide
+   nothing and answer no agent), through paths that ask
    `core.CanView` for exactly that item (`store/share.go`, `web/sharing.go`). They
    change nothing else and reach nothing else of the space: not what a shared
    project holds, not what the item links to, not search, AI or MCP.

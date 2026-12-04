@@ -854,7 +854,9 @@ class Note extends View {
       <div class="comment ${c.ai ? 'by-ai' : ''} ${c.new ? 'is-new' : ''}">
         <div class="comment-head"><b>${c.agent || who(c.from) || c.author_name}</b>${c.agent ? html` <span class="chip agent-of">${t('comment.agent_of', { name: who(c.from) })}</span>` : nothing} <span>${fmtTime(c.ts)}</span>
           ${c.outcome ? html`<span class="chip unblocked">${t('link.outcome.' + c.outcome)}</span>` : nothing}
-          ${c.status ? html`<span class="chip agent-status" data-status=${c.status}>${t('agents.status.' + c.status)}</span>` : nothing}
+          ${c.viewer && c.topic ? html`<span class="chip waits">${c.status === 'decided' ? t('share.proposes_answer') : t('share.proposes_ask')}</span>` : nothing}
+          ${c.status && !c.viewer ? html`<span class="chip agent-status" data-status=${c.status}>${t('agents.status.' + c.status)}</span>` : nothing}
+          ${c.viewer && c.topic && !c.deleted && !this.item.read_only ? html`<button class="link" title=${t('share.use_hint')} @click=${(e) => this.useProposal(e, c)}>${t('share.use')}</button>` : nothing}
           ${c.deleted || this.item.read_only ? nothing : html`<button class="link" @click=${() => this.makeAction(c)}>${t('thread.make_action')}</button>`}
           ${c.deleted || !c.markdown ? nothing : copyButton(c.markdown, 'small')}</div>
         ${c.deleted ? html`<p class="empty">${t('thread.deleted')}</p>` : html`<div class="body" .innerHTML=${c.body_html}></div>`}
@@ -907,16 +909,26 @@ class Note extends View {
           return html`
             <details class="decision ${d.open ? 'open' : 'decided'} ${entries.some((c) => c.new) ? 'has-new' : ''}" ?open=${d.open || entries.some((c) => c.new)}>
               <summary><b>${d.key}</b>
-                <span class="chip ${d.open ? (d.waits ? 'waiting' : '') : 'unblocked'}">${d.open ? (d.waits ? t('decisions.yours') : t('decisions.theirs')) : t('agents.status.decided')}</span></summary>
+                <span class="chip ${d.open ? (d.waits ? 'waiting' : '') : 'unblocked'}">${d.open ? (this.item.read_only ? t('share.waits_owner', { name: who('@' + this.item.shared_by) }) : d.waits ? t('decisions.yours') : t('decisions.theirs')) : t('agents.status.decided')}</span></summary>
               ${entries.map((c) => this.comment(c))}
               ${d.open ? html`<form class="inline decide" @submit=${(e) => e.preventDefault()}>
-                <textarea rows="1" placeholder=${t('decisions.say')} aria-label=${t('decisions.say')}></textarea>
-                <button type="button" title=${t('decisions.ask_hint')} @click=${(e) => this.sayOn(e, d.key, false)}>${t('decisions.ask')}</button>
-                <button type="button" class="primary" title=${t('decisions.decide_hint')} @click=${(e) => this.sayOn(e, d.key, true)}>${t('decisions.decide')}</button>
+                <textarea rows="1" placeholder=${t(this.item.read_only ? 'share.propose_say' : 'decisions.say')} aria-label=${t(this.item.read_only ? 'share.propose_say' : 'decisions.say')}></textarea>
+                <button type="button" title=${t(this.item.read_only ? 'share.propose_hint' : 'decisions.ask_hint')} @click=${(e) => this.sayOn(e, d.key, false)}>${t(this.item.read_only ? 'share.propose_ask' : 'decisions.ask')}</button>
+                <button type="button" class="primary" title=${t(this.item.read_only ? 'share.propose_hint' : 'decisions.decide_hint')} @click=${(e) => this.sayOn(e, d.key, true)}>${t(this.item.read_only ? 'share.propose_answer' : 'decisions.decide')}</button>
               </form>` : nothing}
             </details>`;
         })}
       </section>`;
+  }
+
+  // What someone the item is shared with proposed under a decision is put
+  // into that decision's field: the owner sends it, as it is or reworded,
+  // as a question back or as the verdict.
+  useProposal(e, c) {
+    const input = e.target.closest('details')?.querySelector('form textarea');
+    if (!input) return;
+    input.value = c.body;
+    input.focus();
   }
 
   async sayOn(e, key, verdict) {

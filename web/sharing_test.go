@@ -10,7 +10,8 @@ import (
 )
 
 // TestSharing: one item is shared with someone outside its space. They
-// read it and write in its thread, also a verdict; they change nothing and
+// read it and write in its thread, and propose an answer to an agent's
+// question, which its owner sends; they change nothing and
 // see nothing else; and it ends when the sharing ends.
 func TestSharing(t *testing.T) {
 	s := newSite(t)
@@ -97,7 +98,7 @@ func TestSharing(t *testing.T) {
 	if code, _ := jo.do("GET", "/api/v1/items/"+task, nil, nil); code != 404 {
 		t.Errorf("a third person: %d", code)
 	}
-	// She writes in the thread, and gives the verdict; she changes nothing.
+	// She writes in the thread, and proposes an answer; she changes nothing.
 	if code, body := ops(dana, comment(task, "I would report them.", nil), comment(task, "Report", map[string]string{"topic": "retry", "status": core.Decided})); code != 200 {
 		t.Fatalf("Dana's thread entries: %d %s", code, body)
 	}
@@ -141,9 +142,33 @@ func TestSharing(t *testing.T) {
 	if !told {
 		t.Errorf("Robin is not told of Dana's entry: %+v", in.Notifications)
 	}
+	// What Dana wrote is a proposal to Robin: the agent hears nothing of it,
+	// and the decision still waits for Robin. He sends it, in his own name.
 	st, _ := json.Marshal(m.ok("standing", agent))
+	if strings.Contains(string(st), `"state":"decided"`) || strings.Contains(string(st), "would report") || !strings.Contains(string(st), `"state":"waiting_for_user"`) {
+		t.Errorf("the agent's standing after Dana's proposal: %s", st)
+	}
+	var run struct{ Runs []struct{ Status string } }
+	robin.ok("GET", "/api/v1/agents", nil, &run)
+	if len(run.Runs) != 1 || run.Runs[0].Status != core.AgentNeedsYou {
+		t.Errorf("the task after Dana's proposal: %+v", run.Runs)
+	}
+	var theirs []struct {
+		Author string
+		Viewer bool
+	}
+	robin.ok("GET", "/api/v1/items/"+task+"/comments", nil, &theirs)
+	for _, c := range theirs {
+		if c.Viewer != (c.Author == "dana") {
+			t.Errorf("an entry of %s is marked as a viewer's: %v", c.Author, c.Viewer)
+		}
+	}
+	if code, body := ops(robin, comment(task, "Report", map[string]string{"topic": "retry", "status": core.Decided})); code != 200 {
+		t.Fatal(body)
+	}
+	st, _ = json.Marshal(m.ok("standing", agent))
 	if !strings.Contains(string(st), `"state":"decided"`) || !strings.Contains(string(st), `"verdict":"Report"`) {
-		t.Errorf("the agent's standing: %s", st)
+		t.Errorf("the agent's standing after Robin sent it: %s", st)
 	}
 	// What cannot be shared: a capture, and with someone twice it is once.
 	var cap struct{ ID string }
