@@ -516,6 +516,7 @@ class Settings extends View {
             window.gtdTheme(), (v) => { window.gtdTheme(v); document.querySelector('gtd-app').theme = v; })}</div>
         <gtd-offline></gtd-offline>
         <gtd-push></gtd-push>
+        <p class="hint">${t('settings.version', { v: store.me.version || '' })}</p>
         </details>
         <details class="group" id="set-ai" ?open=${this.isOpen('ai')} @toggle=${(e) => this.toggled('ai', e)}>
           <summary>${t('settings.g_ai')}</summary>

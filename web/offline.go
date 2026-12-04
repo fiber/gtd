@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"runtime/debug"
 	"sort"
 	"strconv"
 	"strings"
@@ -36,6 +37,16 @@ import (
 const noKeepHeader = "X-Gtd-Keep"
 
 func noKeep(w http.ResponseWriter) { w.Header().Set(noKeepHeader, "no") }
+
+// Version is the version of this binary as the Go tool stamped it: the
+// tag it was built at, or a pseudo-version between tags ("+dirty" with
+// uncommitted changes). "dev" where there is none, as under go test.
+func Version() string {
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" && info.Main.Version != "(devel)" {
+		return info.Main.Version
+	}
+	return "dev"
+}
 
 // buildOf names the set of UI files: a hash over their paths and contents.
 func buildOf(assets map[string]asset) string {

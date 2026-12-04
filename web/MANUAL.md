@@ -1196,6 +1196,8 @@ remembered on the device. For an admin, **Administration** is at the top right.
   works only after gtd was added to the Home Screen (Share › Add to Home
   Screen) and opened from there. The text travels encrypted for your device:
   the browser maker's push service passes it on and cannot read it.
+- **Which version runs** is the last line under This device, and small at the
+  foot of the Capture page ("gtd v0.92.0").
 - **AI and what may leave**: your model, and the default for what may go to it (off, local
   only, any). Protected terms raise whatever mentions them to a stricter tier.
 - **Calendars** and **Contacts**.

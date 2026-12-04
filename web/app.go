@@ -684,6 +684,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request, a actor) error {
 		"review":   s.reviewInfo(a.user),
 		"presets":  wizard.DatePresets(s.today()),
 		"server":   s.st.Server().Name,
+		"version":  Version(),
 		"look":     s.Look, // this server's own colours, if it has any
 		"sso":      map[string]any{"on": s.ProxyAuth.Header != "", "logout": s.ProxyAuth.Logout, "password": u.PasswordHash != ""},
 		"links":    linkNames(s.userLinks(a.user)),

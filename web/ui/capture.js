@@ -381,6 +381,7 @@ class Capture extends View {
             <button class="iconbtn" title=${t('capture.voice_discard')} aria-label=${t('capture.voice_discard')} @click=${() => this.stopVoice(false)}>×</button>
           </div>` : nothing}
       <p class="capture-hint hint">${t(this.detail ? 'capture.hint_detail' : 'capture.hint')}</p>
+      ${store.me?.version ? html`<p class="capture-version">gtd ${store.me.version}</p>` : nothing}
       ${store.me?.new ? html`<p class="capture-new">${t('capture.new_here')} <a href="help?doc=intro">${t('help.intro')}</a></p>` : nothing}
       ${this.similar?.length ? html`
         <section class="capture-similar">

@@ -1207,6 +1207,7 @@
  "settings.sso_with_password": "Du bist über die Anmeldung dieser Site angemeldet. Dein gtd-Passwort wird dort noch einmal verlangt, wo etwas einen zweiten Blick braucht, etwa in der Verwaltung.",
  "settings.templates": "Vorlagen",
  "settings.templates_hint": "YAML: eine Liste „templates“ mit key, kind (project, note, action), label, fields (text, number, date, enum) und body.",
+ "settings.version": "Auf diesem Server läuft gtd {v}.",
  "share.done": "In deinen Eingang geteilt.",
  "share.failed": "Das Geteilte konnte nicht erfasst werden. Versuch es noch einmal oder füge es hier ein.",
  "state.active": "Aktiv",
