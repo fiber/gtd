@@ -41,7 +41,48 @@ class Capture extends View {
   // browser can turn speech into text (its own speech service does that, on
   // the device or at the browser's maker), the words appear in the field as
   // they are understood. Stop captures both; the cross throws both away.
-  get canRecord() { return !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder); }
+  get canRecord() { return !!((navigator.mediaDevices?.getUserMedia && window.MediaRecorder) || window.SpeechRecognition || window.webkitSpeechRecognition); }
+
+  // Some phones give the microphone to one listener only: while gtd
+  // records, the speech service hears nothing. A device where that showed
+  // (sound came in, no word came back) is remembered in this browser and
+  // from then on only listens: the words are the capture, without a
+  // recording.
+  get wordsOnly() {
+    try { return localStorage.getItem('gtd-voice-words') === '1'; } catch { return false; }
+  }
+
+  setWordsOnly(on) {
+    try { if (on) localStorage.setItem('gtd-voice-words', '1'); else localStorage.removeItem('gtd-voice-words'); } catch { /* it holds for this recording */ }
+  }
+
+  // toWords gives the microphone up in the middle of a recording, so that
+  // the speech service gets it.
+  toWords(v) {
+    v.words = true;
+    this.setWordsOnly(true);
+    this.release(v);
+    try { v.sr?.abort(); } catch { /* it listens again when it ends */ }
+    this.requestUpdate();
+  }
+
+  release(v) {
+    clearInterval(v.meter);
+    if (v.rec) v.rec.ondataavailable = null;
+    try { v.rec?.stop(); } catch { /* it had not started */ }
+    for (const track of v.stream?.getTracks() || []) track.stop();
+    try { v.audio?.close(); } catch { /* closed */ }
+    v.rec = v.stream = v.audio = null;
+    v.chunks = [];
+  }
+
+  // recordToo goes back to recording, for a device that was taken for one
+  // of those phones by mistake.
+  async recordToo() {
+    this.setWordsOnly(false);
+    await this.stopVoice(false);
+    this.startVoice();
+  }
 
   // The language the speech service listens in: gtd's own, unless this
   // device was told otherwise on the recording line (kept in this browser).
@@ -62,13 +103,39 @@ class Capture extends View {
 
   async startVoice() {
     if (this.voice || this.busy) return;
-    let stream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { toast(t('capture.voice_denied')); return; }
-    const rec = new MediaRecorder(stream);
-    const v = { stream, rec, chunks: [], before: this.field.value.trim(), said: '', seconds: 0, sr: null, heard: false };
-    rec.ondataavailable = (e) => { if (e.data.size) v.chunks.push(e.data); };
-    rec.start();
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const canTape = !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+    const v = { stream: null, rec: null, chunks: [], before: this.field.value.trim(), said: '', seconds: 0, sr: null, heard: false, words: !!SR && (this.wordsOnly || !canTape), loud: 0 };
+    if (!v.words) {
+      try { v.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { toast(t('capture.voice_denied')); return; }
+      v.rec = new MediaRecorder(v.stream);
+      v.rec.ondataavailable = (e) => { if (e.data.size) v.chunks.push(e.data); };
+      v.rec.start();
+      if (SR) {
+        // Is there sound while no word comes back? Two seconds of it, and
+        // the microphone goes to the speech service alone.
+        try {
+          v.audio = new AudioContext();
+          v.audio.resume?.().catch(() => {});
+          const an = v.audio.createAnalyser();
+          v.audio.createMediaStreamSource(v.stream).connect(an);
+          const buf = new Uint8Array(an.fftSize);
+          v.meter = setInterval(() => {
+            if (v.heard || this.voice !== v) { clearInterval(v.meter); return; }
+            // A browser that will not let the meter run gets twice the
+            // time instead: four seconds without a word.
+            if (v.audio.state !== 'running') v.loud += 50;
+            else {
+              an.getByteTimeDomainData(buf);
+              let sum = 0;
+              for (const x of buf) sum += (x - 128) ** 2;
+              if (Math.sqrt(sum / buf.length) / 128 > 0.05) v.loud += 100;
+            }
+            if (v.loud >= 2000) this.toWords(v);
+          }, 100);
+        } catch { /* no meter: it records, with or without words */ }
+      }
+    }
     if (SR) {
       const listen = () => {
         const sr = new SR();
@@ -115,8 +182,9 @@ class Capture extends View {
     if (!v) return;
     this.voice = null;
     clearInterval(v.timer);
-    const recorded = new Promise((done) => { v.rec.onstop = done; });
-    try { v.rec.stop(); } catch { /* it had not started */ }
+    clearInterval(v.meter);
+    const recorded = v.rec ? new Promise((done) => { v.rec.onstop = done; setTimeout(done, 2000); }) : null;
+    try { v.rec?.stop(); } catch { /* it had not started */ }
     if (v.sr) {
       // The last words arrive a moment after the stop.
       const last = new Promise((done) => { v.ended = done; setTimeout(done, 1500); });
@@ -124,18 +192,21 @@ class Capture extends View {
       await last;
     }
     await recorded;
-    for (const track of v.stream.getTracks()) track.stop();
+    const chunks = v.chunks;
+    const mime = v.rec?.mimeType;
+    this.release(v);
     if (!keep) {
       this.field.value = v.before;
       this.grow();
       return;
     }
-    const type = (v.rec.mimeType || v.chunks[0]?.type || 'audio/webm').split(';')[0];
+    if (!chunks.length && !this.field.value.trim() && !this.files.length) { toast(t('capture.voice_nothing')); return; }
+    const type = (mime || chunks[0]?.type || 'audio/webm').split(';')[0];
     const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
     const d = new Date();
     const two = (n) => String(n).padStart(2, '0');
     const stamp = `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}`;
-    if (v.chunks.length) this.files = [...this.files, new File(v.chunks, `voice-${stamp}.${ext}`, { type })];
+    if (chunks.length) this.files = [...this.files, new File(chunks, `voice-${stamp}.${ext}`, { type })];
     await this.submit();
   }
 
@@ -375,7 +446,8 @@ class Capture extends View {
           <div class="capture-recording" role="status">
             <span class="rec-dot"></span>
             <span class="rec-time">${Math.floor(this.voice.seconds / 60)}:${String(this.voice.seconds % 60).padStart(2, '0')}</span>
-            <span class="rec-note">${this.voice.failed ? t('capture.voice_failed', { why: this.voice.failed }) : t(this.voice.sr ? 'capture.voice_listening' : 'capture.voice_recording')}</span>
+            <span class="rec-note">${this.voice.failed ? t('capture.voice_failed', { why: this.voice.failed }) : t(this.voice.words ? 'capture.voice_words' : this.voice.sr ? 'capture.voice_listening' : 'capture.voice_recording')}</span>
+            ${this.voice.words && navigator.mediaDevices?.getUserMedia && window.MediaRecorder ? html`<button class="rec-lang" title=${t('capture.voice_tape_hint')} @click=${() => this.recordToo()}>${t('capture.voice_tape')}</button>` : nothing}
             ${this.voice.sr && !this.voice.failed ? html`<button class="rec-lang" title=${t('capture.voice_lang_hint')} @click=${() => this.otherLang()}>${this.speechLang === 'de' ? t('capture.voice_lang_de') : t('capture.voice_lang_en')}</button>` : nothing}
             <button class="primary" @click=${() => this.stopVoice(true)}>${t('capture.voice_stop')}</button>
             <button class="iconbtn" title=${t('capture.voice_discard')} aria-label=${t('capture.voice_discard')} @click=${() => this.stopVoice(false)}>×</button>

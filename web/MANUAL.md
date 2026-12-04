@@ -140,7 +140,12 @@ always has it.
   remembers it). The service understands one language at a time. That service runs on the device or at
   the maker of the browser (Google for Chrome, Apple for Safari), not on the gtd
   server. Where the browser cannot, or understood nothing, the capture is the
-  recording, titled "Voice note" with the time. If the speech service refuses,
+  recording, titled "Voice note" with the time. Some phones give the microphone
+  to one listener only: while gtd records, the speech service hears nothing.
+  When gtd notices that (sound comes in and no word comes back for two
+  seconds; four seconds where the browser does not let it measure the sound), it stops recording and only listens; that device then captures the
+  words without a recording from then on. **Record too** on the recording line
+  goes back. If the speech service refuses,
   the line beside the clock says so, with the browser's word for the reason. The cross throws the recording
   away. The browser asks once for the microphone.
 - **Title + text** (the button with the lines, beside the paperclip) gives you two fields, for something you want to
