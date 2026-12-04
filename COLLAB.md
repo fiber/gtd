@@ -49,8 +49,9 @@ change them."
   decide" on Eric's suggestion: "he should only propose an answer/ask, but it would
   be the task owner who sends that decision to the agent"): `core.Decisions` lists
   it and lets it neither decide nor ask back; `CameBack`, `AgentState` and
-  `AgentGiven` pass over it; the agent's `standing` leaves it out, and `get_item`
-  marks it. Someone of the space sends it on with a comment of their own. Every
+  `AgentGiven` pass over it; and nothing an assistant or agent reads through MCP shows it
+  (`mcpThread`): not `standing`, not `report`'s answer, not `get_item`, so a
+  program that waits for news on the item is not woken by it either. Someone of the space sends it on with a comment of their own. Every
   other op is refused as if the space did not exist.
 - Sharing a project shares the project's own page, not what is in it (owner: "Only
   the project page").

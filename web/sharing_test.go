@@ -163,6 +163,12 @@ func TestSharing(t *testing.T) {
 			t.Errorf("an entry of %s is marked as a viewer's: %v", c.Author, c.Viewer)
 		}
 	}
+	// Nor does the agent find it by reading the item: through the assistants'
+	// door Dana's entries do not exist, so a waiting program sees no news.
+	read, _ := json.Marshal(m.ok("get_item", map[string]any{"id": task}))
+	if strings.Contains(string(read), "would report") || strings.Contains(string(read), "Dana") {
+		t.Errorf("get_item shows the agent what Dana wrote: %s", read)
+	}
 	if code, body := ops(robin, comment(task, "Report", map[string]string{"topic": "retry", "status": core.Decided})); code != 200 {
 		t.Fatal(body)
 	}

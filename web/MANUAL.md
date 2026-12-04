@@ -619,7 +619,8 @@ question back. A proposal is for you: it is marked as theirs, the decision
 keeps waiting for you, and the agent hears nothing of it. **Use this** on a
 proposal puts its text into the decision's field, and you send it with
 **Decide** or **Ask back**, as it is or reworded. Nothing they write anywhere
-in the thread reaches the agent as your answer. They cannot change
+in the thread reaches an agent or assistant at all: for those, their entries
+are not there. What you want the agent to know, you write yourself. They cannot change
 the item and see nothing else of yours: sharing a project shows its own page,
 not the actions and notes in it, and links to other items stay closed to them.
 The item says at the top who it is shared with; the × beside a name ends it.
