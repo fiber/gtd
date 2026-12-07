@@ -1077,8 +1077,10 @@ func TestInstallable(t *testing.T) {
 		t.Errorf("service worker: %d %s", res.StatusCode, res.Header.Get("Content-Type"))
 	}
 	_, shell := get("/")
-	if !bytes.Contains(shell, []byte(`<link rel="manifest" href="ui/manifest.webmanifest">`)) {
-		t.Error("the shell does not link the manifest")
+	// With the session's cookie: behind a web server's sign-in the manifest
+	// is otherwise answered with the sign-in page, and nothing installs.
+	if !bytes.Contains(shell, []byte(`<link rel="manifest" href="ui/manifest.webmanifest" crossorigin="use-credentials">`)) {
+		t.Error("the shell does not link the manifest, or not with credentials")
 	}
 }
 

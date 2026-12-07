@@ -431,6 +431,21 @@ class Note extends View {
     return this.withMentions(text);
   }
 
+  // "[[A title]]" written or pasted without picking becomes the link it
+  // looks like, where exactly one item has that title. Anything else stays
+  // as written.
+  async linked(text) {
+    const names = [...new Set([...text.matchAll(/\[\[([^[\]|\n]{2,200})\]\]/g)].map((m) => m[1]))]
+      .filter((n) => !/^[0-9A-Za-z_-]{1,40}$/.test(n) && !n.startsWith('att:'));
+    for (const name of names) {
+      let found;
+      try { found = await store.pick(name.slice(0, 60)); } catch { continue; }
+      const same = (found || []).filter((x) => x.title === name && x.id !== this.item.id);
+      if (same.length === 1) text = text.replaceAll(`[[${name}]]`, `[[${same[0].id}]]`);
+    }
+    return text;
+  }
+
   // "@Name" written out for someone with an account here becomes that
   // person's token, as if picked: their full name, their first name where
   // only one person has it, or their id. The server says who is told.
@@ -1019,9 +1034,12 @@ class Note extends View {
     if (!input.value.trim()) return;
     if (/^@ai\b/i.test(input.value.trim()) && store.me.ai?.on) return this.askAI(input);
     await this.run(async () => {
-      this.afterComment(await store.comment(this.item, this.commentText(input)));
-      input.value = '';
+      // What was picked belongs to this entry: taken now, so that a link
+      // picked for the next one while this is on its way is not lost.
+      const text = await this.linked(this.commentText(input));
       this.crefs = null;
+      this.afterComment(await store.comment(this.item, text));
+      input.value = '';
     });
   }
 

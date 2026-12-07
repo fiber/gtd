@@ -324,6 +324,9 @@ Open any action to see and change everything about it.
   its text, and **Created from** leads back. Reword the title and say who does
   it. The entry and any decision it belongs to stay as they are; the answer
   does not flow back by itself.
+- A link in a thread entry: type `[[` and pick the item. A whole title written
+  out as `[[Title]]` becomes the link too when you add the entry, if exactly one
+  item has that title.
 - **Thread**: lines you add over time. A line somebody else or an agent writes
   shows by itself within a few seconds while the page is open. **Tell me when an
   answer comes** below the box is for when you do not want to wait there: at the
