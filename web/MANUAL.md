@@ -38,6 +38,7 @@ and buttons are the English ones; German is in Settings.
 | give an action to someone | **Delegate…** on the action. See *Delegating*. |
 | know what "talk to Megan" was about | Open it: **From the project** shows the project's text and notes. |
 | prepare a meeting | Tag the appointment, then **People › the person**. See *Calendar* and *People*. |
+| tie a briefing note or a preparation task to an appointment | The "…" on the appointment: **Prepare**, **Notes**, or **Or use one you have**. See *Calendar*. |
 | keep what I wrote on an action as reference | **⋯** on the action, then **New note from this**. See *Notes*. |
 | say that a task I was given is one I track already | **This is already one of mine…** on the copy. See *Delegating*. |
 | have my action close when the other is done | **Close this when they are done** on the action you gave away. See *Delegating*. |
@@ -783,9 +784,13 @@ calendar on another server.
 - The title bar counts down to your next appointment.
 - The "…" on an appointment opens what only you see about it:
   - **Who it is with**: tap your people.
-  - **Project or area**: link it. The project's plan then lists it, with **Prepare**
-    (makes a preparation action dated to that day) and **Notes** (makes a note to
-    write in).
+  - **Project or area**: link it. The project's plan then lists it.
+  - **Prepare** makes a preparation action dated to that day, and **Notes** a
+    note to write in: in the linked project or area, or, without one, as your
+    own. **Or use one you have**: find an action (it becomes the preparation) or
+    a note (the notes, such as a briefing) and tie it to the appointment; the ×
+    beside a button takes the tie away and leaves the item. Today and Calendar
+    show both on the appointment's line, one click away.
   - **For information only**: for entries you only need to know about. It shows as
     **FYI** and the countdown looks past it. For this once, or every time it repeats.
 - An appointment shows your people as initials and everyone else as a count.

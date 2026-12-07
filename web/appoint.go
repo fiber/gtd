@@ -549,12 +549,13 @@ func (s *Server) makeFor(w http.ResponseWriter, r *http.Request, a actor) error 
 	if id := map[bool]string{true: e.Notes, false: e.Prep}[notes]; id != "" {
 		return reply(w, map[string]any{"id": id, "made": false})
 	}
-	if e.Project == "" {
-		return &keyError{http.StatusBadRequest, "err.appointment_project", "project"}
-	}
-	project, err := v.Find(e.Project)
-	if err != nil {
-		return err
+	// With a project or area it belongs there; without, it is the user's
+	// own, in their personal space, to be given a place like anything else.
+	project := &core.Item{Space: a.user}
+	if e.Project != "" {
+		if project, err = v.Find(e.Project); err != nil {
+			return err
+		}
 	}
 	lang := s.lang(r, a.user)
 	name := e.Title
@@ -568,6 +569,9 @@ func (s *Server) makeFor(w http.ResponseWriter, r *http.Request, a actor) error 
 	}
 	if notes {
 		it.Kind, it.State, it.Title = core.KindNote, core.StFiled, name+", "+day
+		if e.Project == "" {
+			it.State = core.StUnsorted // no place yet
+		}
 	} else {
 		// Preparing is the user's own work before the call, not something to
 		// raise in it: no agenda context, whoever the call is with.
@@ -593,6 +597,65 @@ func (s *Server) makeFor(w http.ResponseWriter, r *http.Request, a actor) error 
 		return err
 	}
 	return reply(w, map[string]any{"id": it.ID, "made": true})
+}
+
+// attachTo ties an action or note the user has already to an appointment,
+// in place of making one: an action as its preparation, a note as its
+// notes. An empty item takes the tie away; the item itself is untouched.
+//
+//	POST /appointments/attach {cal, uid, at, item}          → {prep, notes}
+//	POST /appointments/attach {cal, uid, at, item: "", as}  as: prep | notes
+func (s *Server) attachTo(w http.ResponseWriter, r *http.Request, a actor) error {
+	var in struct {
+		apptRef
+		Item string `json:"item"`
+		As   string `json:"as"`
+	}
+	if err := body(r, &in); err != nil {
+		return err
+	}
+	v, err := s.st.View(a.user)
+	if err != nil {
+		return err
+	}
+	e, err := s.occurrence(v, a.user, in.apptRef)
+	if err != nil {
+		return err
+	}
+	if in.Item != "" {
+		it, err := v.Find(in.Item)
+		if err != nil {
+			return err
+		}
+		switch {
+		case it.State == core.StTrashed:
+			return fmt.Errorf("%w: item %s is in the trash", core.ErrInvalid, it.ID)
+		case it.Kind == core.KindAction:
+			in.As = "prep"
+		case it.Kind == core.KindNote:
+			in.As = "notes"
+		default:
+			return fmt.Errorf("%w: item %s is a %s: an action is the preparation, a note the notes", core.ErrInvalid, it.ID, it.Kind)
+		}
+	} else if in.As != "prep" && in.As != "notes" {
+		return fmt.Errorf("%w: as is prep or notes", core.ErrInvalid)
+	}
+	key := occKey(e.Cal, e.UID, e.At)
+	s.linkMu.Lock()
+	tags := s.calTags(a.user)
+	made := tags.Made[key]
+	if in.As == "notes" {
+		made.Notes = in.Item
+	} else {
+		made.Prep = in.Item
+	}
+	tags.Made[key] = made
+	err = s.st.PutUserState(a.user, calTagsKey, tags)
+	s.linkMu.Unlock()
+	if err != nil {
+		return err
+	}
+	return reply(w, map[string]string{"prep": made.Prep, "notes": made.Notes})
 }
 
 // forProject are the appointments of the next two weeks that the user

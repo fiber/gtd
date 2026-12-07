@@ -258,8 +258,28 @@ func TestAppointmentsAndPeople(t *testing.T) {
 		ID   string
 		Made bool
 	}
-	if code, body := robin.do("POST", "/api/v1/appointments/prepare", ref(d["budget"]), nil); code != 400 || !strings.Contains(body, "err.appointment_project") {
-		t.Errorf("preparing what has no project: %d %s", code, body)
+	// Without a project the preparation is the user's own, in their space;
+	// and an action or note they have already can be tied to it instead.
+	robin.ok("POST", "/api/v1/appointments/prepare", ref(d["budget"]), &made)
+	var own ItemView
+	robin.ok("GET", "/api/v1/items/"+made.ID, nil, &own)
+	if !made.Made || own.Space != "robin" || own.Project != "" || own.Kind != core.KindAction || own.Target == "" {
+		t.Errorf("preparing what has no project: %+v", own.Item)
+	}
+	var brief struct{ ID string }
+	robin.ok("POST", "/api/v1/capture", map[string]any{"text": "Budget briefing"}, &brief)
+	if code, _ := robin.do("POST", "/api/v1/appointments/attach", map[string]any{"cal": d["budget"].Cal, "uid": d["budget"].UID, "at": d["budget"].At, "item": brief.ID}, nil); code != 400 {
+		t.Errorf("a capture was tied to an appointment: %d", code)
+	}
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{{"type": "transition", "item": brief.ID, "base_rev": 1,
+		"changes": []map[string]any{{"field": "kind", "new": "note"}, {"field": "state", "new": "unsorted"}}}}}, nil)
+	robin.ok("POST", "/api/v1/appointments/attach", map[string]any{"cal": d["budget"].Cal, "uid": d["budget"].UID, "at": d["budget"].At, "item": brief.ID}, nil)
+	if e := day(robin)["budget"]; e.Notes != brief.ID || e.Prep != made.ID {
+		t.Errorf("the appointment with a tied note: %+v", e)
+	}
+	robin.ok("POST", "/api/v1/appointments/attach", map[string]any{"cal": d["budget"].Cal, "uid": d["budget"].UID, "at": d["budget"].At, "item": "", "as": "notes"}, nil)
+	if e := day(robin)["budget"]; e.Notes != "" || e.Prep != made.ID {
+		t.Errorf("after the note was taken off: %+v", e)
 	}
 	weekly := day(robin)["weekly"]
 	robin.ok("POST", "/api/v1/appointments/prepare", ref(weekly), &made)

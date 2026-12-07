@@ -404,6 +404,11 @@ export const store = {
     if (res.made) changed({});
     return res;
   },
+  async attachToAppointment(ref, item, as) {
+    const res = await post('/appointments/attach', { ...ref, item, as });
+    changed({});
+    return res;
+  },
   proposeSteps: (project) => post(`/projects/${encodeURIComponent(project)}/steps`, {}),
   async addSteps(project, steps) {
     const res = await post(`/projects/${encodeURIComponent(project)}/steps`, { add: steps });

@@ -4,7 +4,7 @@
 // the counts and what is small are all decided by the server.
 import { store } from './store.js';
 import { t, fmtClock } from './i18n.js';
-import { View, html, nothing, go } from './widgets.js';
+import { View, html, nothing, go, toast } from './widgets.js';
 
 // whoChips: the people of an appointment as small chips. On a small call a
 // chip also says how much there is to raise with that person.
@@ -39,7 +39,24 @@ export const whenOf = (e) => (e.all_day ? dayOf(e.start) : `${dayOf(e.start)}, $
 // belongs to, for this one or for every time it repeats; and make what you
 // want to have for it. It lies over the page and goes away when done.
 class Appointment extends View {
-  static properties = { event: {}, projects: { state: true }, busy: { state: true }, known: { state: true }, picked: { state: true }, areas: { state: true } };
+  static properties = { event: {}, projects: { state: true }, busy: { state: true }, known: { state: true }, picked: { state: true }, areas: { state: true }, found: { state: true } };
+
+  // An action or note the user has already, in place of a new one.
+  async find(q) {
+    if (q.trim().length < 2) { this.found = []; return; }
+    const res = await this.run(() => store.pick(q.trim()));
+    this.found = (res || []).filter((x) => x.kind === 'action' || x.kind === 'note').slice(0, 6);
+  }
+
+  async attach(item, as) {
+    const res = await this.run(() => store.attachToAppointment(ref(this.event), item, as));
+    if (!res) return;
+    this.event = { ...this.event, prep: res.prep, notes: res.notes };
+    this.found = [];
+    const input = this.querySelector('input[name=find]');
+    if (input) input.value = '';
+    toast(t(item ? 'appoint.attached' : 'appoint.untied'));
+  }
 
   async reload() {
     const list = await this.run(() => store.projects());
@@ -133,10 +150,16 @@ class Appointment extends View {
             ${e.tagged ? html`<button type="button" ?disabled=${this.busy} @click=${() => this.clear()}>${t('appoint.clear')}</button>` : nothing}
             <button type="button" class="link" @click=${() => this.close()}>${t('action.cancel')}</button>
           </div>
-          ${e.project ? html`<div class="buttons made">
+          <div class="buttons made">
             <button type="button" @click=${() => openMade(this, e, false)}>${t(e.prep ? 'appoint.prep_open' : 'appoint.prep')}</button>
+            ${e.prep ? html`<button type="button" class="x" title=${t('appoint.untie')} aria-label=${t('appoint.untie')} @click=${() => this.attach('', 'prep')}>×</button>` : nothing}
             <button type="button" @click=${() => openMade(this, e, true)}>${t(e.notes ? 'appoint.notes_open' : 'appoint.notes')}</button>
-            <small>${t('appoint.made_hint')}</small></div>` : nothing}
+            ${e.notes ? html`<button type="button" class="x" title=${t('appoint.untie')} aria-label=${t('appoint.untie')} @click=${() => this.attach('', 'notes')}>×</button>` : nothing}
+            <small>${t(e.project ? 'appoint.made_hint' : 'appoint.made_hint_own')}</small></div>
+          <div class="field"><label>${t('appoint.attach')}</label>
+            <input type="text" name="find" autocomplete="off" placeholder=${t('appoint.attach_find')} @input=${(ev) => this.find(ev.target.value)}>
+            ${(this.found || []).map((x) => html`<button type="button" class="chip pick" @click=${() => this.attach(x.id)}>${t('kind.' + x.kind)}: ${x.title}</button>`)}
+            <small>${t('appoint.attach_hint')}</small></div>
         </form>
       </div>`;
   }

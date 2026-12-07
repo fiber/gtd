@@ -95,7 +95,9 @@ class Day extends View {
           <span class="title">${e.title || t('day.untitled')}</span>
           ${e.location ? html`<span class="place">${e.location}</span>` : nothing}
           ${whoChips(e)}
-          ${e.join ? html`<a class="chip link join" href=${e.join} target="_blank" rel="noopener">${t('day.join')}</a>` : nothing}`}
+          ${e.join ? html`<a class="chip link join" href=${e.join} target="_blank" rel="noopener">${t('day.join')}</a>` : nothing}
+          ${e.prep ? html`<a class="chip link" href=${'i/' + e.prep}>${t('appoint.prep')}</a>` : nothing}
+          ${e.notes ? html`<a class="chip link" href=${'i/' + e.notes}>${t('appoint.notes')}</a>` : nothing}`}
           ${e.free ? html`<span class="chip" title=${e.info ? t('appoint.info') : ''}>${t(e.info ? 'day.info' : 'day.free')}</span>` : nothing}
         </span>
         <span class="tail"><span class="chip calendar">${e.calendar}</span>${this.hidden_ ? nothing : editButton(e, (x) => { this.editing = x; })}</span>

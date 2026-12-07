@@ -259,6 +259,7 @@ func (s *Server) initApp() {
 	m.HandleFunc("PUT /api/v1/appointments/tag", s.user(s.tagAppointment))
 	m.HandleFunc("POST /api/v1/appointments/prepare", s.user(s.makeFor))
 	m.HandleFunc("POST /api/v1/appointments/notes", s.user(s.makeFor))
+	m.HandleFunc("POST /api/v1/appointments/attach", s.user(s.attachTo))
 	m.HandleFunc("GET /api/v1/me/contacts", s.user(s.contacts))
 	m.HandleFunc("POST /api/v1/me/contacts", s.user(s.contacts))
 	m.HandleFunc("DELETE /api/v1/me/contacts", s.user(s.contacts))
