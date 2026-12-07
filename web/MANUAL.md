@@ -14,6 +14,7 @@ and buttons are the English ones; German is in Settings.
 | paste a note or a capture into another program | The **copy** button (two sheets): on the captured text in Clarify, and beside Edit on an item's page. |
 | put off an agent's question that needs thought | **Follow up later** on its line under From others, or on the task. It becomes an action of yours under Engage. |
 | let a colleague read one task and answer in its thread | **⋯ › Share with…** on the task. See *Sharing one item*. |
+| see how my pile of work developed | **Statistics**, the button at the top of Engage. See *Statistics*. |
 | see what I threw away, or get it back | **Trash**, the bin in the title bar. See *The trash*. |
 | get rid of something for good | **Trash** it. After 30 days in the trash it is removed with its thread, history and files. See *Clarify*. |
 | get the words of a recording afterwards | **Transcribe** under the recording on its page, where a speech model is set up. See *Capture*. |
@@ -835,6 +836,24 @@ older than two days. **✦ Propose decisions** adds a proposal to each.
   finished it, and optionally what was dropped.
 - The day shown is the day it was finished, even if it was edited later.
 - **Copy as text** gives a status report.
+
+### Statistics
+
+**Statistics** at the top of Engage shows your pile of work over the last 30, 90
+or 365 days, read from the history. An action counts while it is a next action
+of yours that is not put off.
+
+- The tiles: how many there are now, the fewest and the most at a day's end, and
+  how long an action stays: half leave within so many days, 95 of 100 within so
+  many, and the longest stay.
+- **Next actions, day by day**: a line for the number at the end of each day,
+  over a band from the day's fewest to its most. Point at a day for its numbers.
+- **How long an action stays in Engage**: how many left after under a day, one
+  to two days, and so on. Leaving means done, dropped, waiting, put off or
+  given away.
+- **The numbers as a table** holds every day's figures.
+
+What was removed with the trash is no longer counted.
 
 ### The trash
 

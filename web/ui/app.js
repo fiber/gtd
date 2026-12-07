@@ -17,6 +17,7 @@ import './admin.js';
 import './done.js';
 import './recent.js';
 import './trash.js';
+import './stats.js';
 import './push.js';
 import './more.js';
 import './people.js';
@@ -394,6 +395,7 @@ class App extends LitElement {
     if (p === '/recent') return html`<gtd-recent></gtd-recent>`;
     if (p === '/agents') return html`<gtd-agents></gtd-agents>`;
     if (p === '/trash') return html`<gtd-trash></gtd-trash>`;
+    if (p === '/stats') return html`<gtd-stats></gtd-stats>`;
     if (p === '/sweep') return html`<gtd-sweep></gtd-sweep>`;
     if (p === '/help') return html`<gtd-help></gtd-help>`;
     if (p === '/board') return html`<gtd-board></gtd-board>`;

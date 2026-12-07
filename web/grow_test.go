@@ -263,3 +263,49 @@ func TestLinkCount(t *testing.T) {
 		t.Errorf("with nothing left at work: %+v", got)
 	}
 }
+
+// TestStats: the pile of work is counted from the history: what is among
+// the next actions now, the day's fewest and most, and how long what left
+// had stayed.
+func TestStats(t *testing.T) {
+	s := newSite(t)
+	robin := s.login("robin")
+	var ids []string
+	for _, title := range []string{"one", "two", "three"} {
+		ids = append(ids, robin.create("robin", map[string]any{"kind": "action", "title": title}))
+	}
+	note := robin.create("robin", map[string]any{"kind": "note", "title": "no action"})
+	_ = note
+	rev := func(id string) uint64 {
+		var iv ItemView
+		robin.ok("GET", "/api/v1/items/"+id, nil, &iv)
+		return iv.Rev
+	}
+	// One is done, one is put off: both leave; the third stays.
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{
+		{"type": "transition", "item": ids[0], "base_rev": rev(ids[0]), "changes": []map[string]any{{"field": "state", "new": "done"}}},
+		{"type": "patch", "item": ids[1], "base_rev": rev(ids[1]), "changes": []map[string]any{{"field": "defer_until", "new": "2099-01-01"}}}}}, nil)
+	var out struct {
+		Now  int
+		Days []struct {
+			Day                    string
+			Min, Max, End, In, Out int
+		}
+		Stayed  struct{ N int }
+		Open    struct{ N int }
+		Buckets []struct{ N int }
+		Range   int
+	}
+	robin.ok("GET", "/api/v1/stats?days=30", nil, &out)
+	today := out.Days[len(out.Days)-1]
+	if out.Now != 1 || out.Range != 30 || len(out.Days) != 30 || today.End != 1 || today.Max != 3 || today.Min != 0 || today.In != 3 || today.Out != 2 ||
+		out.Stayed.N != 2 || out.Open.N != 1 || out.Buckets[0].N != 2 || out.Days[0].End != 0 {
+		t.Errorf("stats: now %d, today %+v, stayed %d, open %d, buckets %+v", out.Now, today, out.Stayed.N, out.Open.N, out.Buckets)
+	}
+	// Another user's pile is their own.
+	var other struct{ Now int }
+	s.login("dana").ok("GET", "/api/v1/stats", nil, &other)
+	if other.Now != 0 {
+		t.Errorf("dana's pile: %d", other.Now)
+	}
+}

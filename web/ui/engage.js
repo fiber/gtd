@@ -203,7 +203,7 @@ class Engage extends View {
     const back = this.back;
     const shown = items; // the server cuts the next actions to the most pressing seven
     return html`
-      <header class="bar"><h1>${t('nav.engage')}</h1><a class="button" href="people">${t('people.title')}</a></header>
+      <header class="bar"><h1>${t('nav.engage')}</h1><a class="button" href="stats">${t('stats.title')}</a><a class="button" href="people">${t('people.title')}</a></header>
       <div class="tabs">${tabs.map(([k, label]) => html`
         <button class=${this.tab === k ? 'on' : ''} @click=${() => this.setTab(k)}>${t(label)}${k === 'waiting' && back ? html` <span class="count" title=${t('engage.back')}>${back}</span>` : nothing}</button>`)}</div>
       ${this.tab ? nothing : html`

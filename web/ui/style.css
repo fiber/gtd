@@ -17,6 +17,7 @@
   --line: #e4e2ec;
   --line-strong: #c9c6d6;
   --accent: #7c4dff;
+  --chart: #7c4dff; /* the one colour of a chart's marks: checked against this surface */
   --accent-strong: #6836f5;
   --accent-soft: #f2edff;
   --on-accent: #ffffff;
@@ -50,6 +51,7 @@
   --line: #262437;
   --line-strong: #3b3852;
   --accent: #9b7bff;
+  --chart: #8b68f5; /* a step darker than the accent: inside the lightness band on the dark surface */
   --accent-strong: #b39bff;
   --accent-soft: #1f1a3a;
   --on-accent: #0d0820;
@@ -1177,3 +1179,30 @@ section.needs h2 .count { font-weight: 500; color: var(--muted); font-size: .85e
 .original-box { position: relative; }
 .original-box .original-copy { position: absolute; top: 4px; right: 4px; z-index: 1; background: var(--surface-2); }
 .original-box .original { padding-right: 44px; }
+
+/* Statistics: tiles of single numbers, and charts drawn in SVG. Marks wear
+   --chart; everything else (grid, ticks, values) wears text and line tokens. */
+.stat-filter { margin: 4px 0 8px; }
+.stat-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; margin: 12px 0 20px; }
+.stat-tile { border: 1px solid var(--line); border-radius: var(--r-m); padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; background: var(--surface); }
+.stat-tile b { font-size: 1.9rem; font-weight: 750; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.stat-tile span { font-size: .84rem; font-weight: 600; }
+.stat-tile small { color: var(--muted); font-size: .76rem; }
+.chart { position: relative; margin: 6px 0 22px; }
+.chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart .value { fill: var(--text); font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.chart .band { fill: var(--chart); opacity: .1; }
+.chart .line { fill: none; stroke: var(--chart); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .dot { fill: var(--chart); stroke: var(--surface); stroke-width: 2; }
+.chart .cross { stroke: var(--line-strong); stroke-width: 1; }
+.chart .bar { fill: var(--chart); }
+.chart .bar.on { opacity: .8; }
+.chart .hit { fill: transparent; }
+.chart-tip { position: absolute; top: 4px; transform: translateX(-50%); pointer-events: none; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-m); padding: 6px 10px; font-size: .8rem; white-space: nowrap; box-shadow: 0 4px 14px rgba(0, 0, 0, .12); }
+.chart-tip b { font-size: 1rem; }
+.chart-tip span { color: var(--muted); }
+.stat-table table { border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; font-size: .86rem; }
+.stat-table th, .stat-table td { padding: 3px 14px 3px 0; text-align: right; border-bottom: 1px solid var(--line); }
+.stat-table th:first-child, .stat-table td:first-child { text-align: left; }
