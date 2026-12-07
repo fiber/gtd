@@ -604,6 +604,11 @@ func (s *Server) mcpToolsFor(user string, local bool, area, name string) []mcp.T
 				if err := s.asUser(ctx, user, "GET", "/api/v1/engage?tab=waiting", nil, &out); err != nil {
 					return nil, err
 				}
+				// "Not before" holds for whoever it waits for too: an action
+				// that is put off until a day is not there for an assistant
+				// until that day (and time), so that an agent given it does
+				// not start early. The tickler brings it back.
+				out.Items = slices.DeleteFunc(out.Items, func(b Brief) bool { return b.Deferred })
 				if in.On != "" {
 					// By name: a redacted entry is left out, or the list would
 					// say whom it waits for.

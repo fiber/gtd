@@ -903,7 +903,9 @@ or delete anything.
 agents need you. Work is grouped by where it stands: **Needs you**, **Failed**,
 **Done, to look at**, **Blocked** (it waits for tasks it put into your inbox),
 **Working**, and **Given to it, no word yet**: actions you set to wait for an
-agent on which it has not written a line. **Nudge** on a line of the last three
+agent on which it has not written a line. An action with a **Not before** day
+is not shown to the agent until that day and time, so it does not start early;
+you still see it here. **Nudge** on a line of the last three
 groups writes one line into that thread asking where it stands; an agent that
 is listening answers there. **Nudge all** does it for a whole group, after
 asking once more. Under **Done, to look at** each action has **Done**, and

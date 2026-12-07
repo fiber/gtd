@@ -553,6 +553,19 @@ func TestAgentQueue(t *testing.T) {
 			{"type": "patch", "item": c.ID, "base_rev": 2, "changes": []map[string]any{{"field": "waiting_on", "new": "Assistant"}}}}}, nil)
 		made[i] = c.ID
 	}
+	// One that is not to be started before a day: the agent is not shown
+	// it until then.
+	var later struct{ ID string }
+	robin.ok("POST", "/api/v1/capture", map[string]any{"text": "BUG 03: only next week"}, &later)
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{
+		{"type": "transition", "item": later.ID, "base_rev": 1, "changes": []map[string]any{{"field": "kind", "new": "action"}, {"field": "state", "new": "next"}}},
+		{"type": "patch", "item": later.ID, "base_rev": 2, "changes": []map[string]any{{"field": "waiting_on", "new": "Assistant"}, {"field": "defer_until", "new": "2099-01-01"}}}}}, nil)
+	waits, _ := json.Marshal(m.ok("list_waiting_for", map[string]any{"on": "assistant"}))
+	if strings.Contains(string(waits), "BUG 03") || !strings.Contains(string(waits), "BUG 01") {
+		t.Errorf("what waits for the agent: %s", waits)
+	}
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{
+		{"type": "transition", "item": later.ID, "base_rev": 3, "changes": []map[string]any{{"field": "state", "new": "trashed"}}}}}, nil)
 	type run struct{ ID, Status, Agent, Line string }
 	list := func() map[string]run {
 		var out struct{ Runs []run }
