@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"sort"
 
+	"github.com/cockroachdb/pebble/v2"
+
 	"github.com/fiber/gtd/core"
 )
 
@@ -114,4 +116,26 @@ func (s *Store) Holder(it *core.Item) string {
 		return core.Holder(sp.rec, it)
 	}
 	return ""
+}
+
+// EachOp calls f for every op of a space with a sequence number above
+// after, oldest first, with the op as stored. For readers that follow the
+// log and keep what they have read.
+func (v *View) EachOp(spaceID string, after uint64, f func(seq uint64, raw []byte) error) error {
+	if err := v.check(spaceID); err != nil {
+		return err
+	}
+	it, err := v.s.db.NewIter(&pebble.IterOptions{LowerBound: opKey(spaceID, after+1), UpperBound: prefixEnd(opPrefix(spaceID))})
+	if err != nil {
+		return err
+	}
+	defer it.Close()
+	seq := after
+	for ok := it.First(); ok; ok = it.Next() {
+		seq++
+		if err := f(seq, it.Value()); err != nil {
+			return err
+		}
+	}
+	return it.Error()
 }

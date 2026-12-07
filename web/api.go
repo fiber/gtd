@@ -49,6 +49,9 @@ type Server struct {
 	// only when a user presses a button, and only for spaces whose policy
 	// allows this backend.
 	AI ai.Provider
+	// What the statistics page has read of the logs so far (stats.go).
+	statMu   sync.Mutex
+	statLogs map[string]*statLog
 	// Speech turns recordings into text, where the operator set one up
 	// (config.yaml, speech:). Without it nothing offers to transcribe.
 	Speech *ai.Speech

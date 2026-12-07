@@ -424,6 +424,7 @@ func TestIsolation(t *testing.T) {
 		"State":         func(v *View, sp string) error { _, err := v.State(sp); return err },
 		"Ops":           func(v *View, sp string) error { _, err := v.Ops(sp, 10); return err },
 		"OpsSince":      func(v *View, sp string) error { _, err := v.OpsSince(sp, time.Time{}); return err },
+		"EachOp":        func(v *View, sp string) error { return v.EachOp(sp, 0, func(uint64, []byte) error { return nil }) },
 		"ImportEntries": func(v *View, sp string) error { _, err := v.ImportEntries(sp); return err },
 		"ImportReport":  func(v *View, sp string) error { _, err := v.ImportReport(sp); return err },
 		"ImportMark": func(v *View, sp string) error {

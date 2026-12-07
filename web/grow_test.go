@@ -302,6 +302,15 @@ func TestStats(t *testing.T) {
 		out.Stayed.N != 2 || out.Open.N != 1 || out.Buckets[0].N != 2 || out.Days[0].End != 0 {
 		t.Errorf("stats: now %d, today %+v, stayed %d, open %d, buckets %+v", out.Now, today, out.Stayed.N, out.Open.N, out.Buckets)
 	}
+	// Asked again, only what was added since is read, and the answer is the
+	// same picture plus the news: the third is done now.
+	robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{
+		{"type": "transition", "item": ids[2], "base_rev": rev(ids[2]), "changes": []map[string]any{{"field": "state", "new": "done"}}},
+		{"type": "comment", "item": ids[2], "payload": map[string]string{"body": "a line changes nothing"}}}}, nil)
+	robin.ok("GET", "/api/v1/stats?days=30", nil, &out)
+	if today = out.Days[len(out.Days)-1]; out.Now != 0 || today.Out != 3 || today.In != 3 || out.Stayed.N != 3 || out.Open.N != 0 {
+		t.Errorf("stats after more ops: now %d, today %+v, stayed %d", out.Now, today, out.Stayed.N)
+	}
 	// Another user's pile is their own.
 	var other struct{ Now int }
 	s.login("dana").ok("GET", "/api/v1/stats", nil, &other)

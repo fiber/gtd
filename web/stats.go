@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"math"
 	"net/http"
 	"sort"
@@ -8,6 +9,7 @@ import (
 	"time"
 
 	"github.com/fiber/gtd/core"
+	"github.com/fiber/gtd/store"
 )
 
 // Statistics of the pile of work: how many next actions the user had to
@@ -39,6 +41,119 @@ type statBucket struct {
 	N    int     `json:"n"`
 }
 
+// statLite is what the statistics follow of an item: enough to say whether
+// it is among the user's next actions.
+type statLite struct {
+	Kind       string `json:"kind"`
+	State      string `json:"state"`
+	Owner      string `json:"owner"`
+	DeferUntil string `json:"defer_until"`
+	DeferTime  string `json:"defer_time"`
+}
+
+type statChange struct {
+	at time.Time
+	d  int
+}
+
+type statStay struct {
+	end  time.Time
+	days float64
+}
+
+// statLog is what was read of one space's log for one user, kept so that
+// the next look reads only what was added since. The log is long (every
+// imported note is in it), and reading it again for every visit made the
+// page slow.
+type statLog struct {
+	seq     uint64
+	items   map[string]statLite
+	in      map[string]time.Time // since when each action is in Engage
+	changes []statChange
+	stays   []statStay
+}
+
+// follow reads the ops added to a space since the last look.
+func (l *statLog) follow(v *store.View, space string, shared bool, user string, loc *time.Location) error {
+	return v.EachOp(space, l.seq, func(seq uint64, raw []byte) error {
+		l.seq = seq
+		var op core.Op
+		if json.Unmarshal(raw, &op) != nil || op.Item == "" && op.Type != core.OpCreate {
+			return nil
+		}
+		id := op.Item
+		it, known := l.items[id]
+		switch op.Type {
+		case core.OpCreate:
+			var p struct {
+				ID string `json:"id"`
+				statLite
+			}
+			if json.Unmarshal(op.Payload, &p) != nil {
+				return nil
+			}
+			id, it, known = p.ID, p.statLite, true
+		case core.OpPatch, core.OpTransition:
+			if !known {
+				return nil
+			}
+			touched := false
+			for _, c := range op.Changes {
+				var to string
+				json.Unmarshal(c.New, &to) // a cleared field has no new value
+				switch c.Field {
+				case "kind":
+					it.Kind, touched = to, true
+				case "state":
+					it.State, touched = to, true
+				case "owner":
+					it.Owner, touched = to, true
+				case "defer_until":
+					it.DeferUntil, touched = to, true
+				case "defer_time":
+					it.DeferTime, touched = to, true
+				}
+			}
+			if !touched {
+				return nil
+			}
+		case core.OpMove:
+			var m struct {
+				To   string    `json:"to"`
+				Item *statLite `json:"item"`
+			}
+			if json.Unmarshal(op.Payload, &m) != nil {
+				return nil
+			}
+			if known = m.To == "" && m.Item != nil; known {
+				it = *m.Item
+			}
+		case core.OpExpunge:
+			known = false
+		default:
+			return nil // thread entries and files do not move an action
+		}
+		if known {
+			l.items[id] = it
+		} else {
+			delete(l.items, id)
+		}
+		is := known && it.Kind == core.KindAction && it.State == core.StNext && (it.Owner == user || shared && it.Owner == "") &&
+			!(it.DeferUntil > op.TS.In(loc).Format(time.DateOnly) || it.DeferUntil == op.TS.In(loc).Format(time.DateOnly) && it.DeferTime != "")
+		from, was := l.in[id]
+		switch {
+		case is && !was:
+			l.in[id] = op.TS
+			l.changes = append(l.changes, statChange{op.TS, 1})
+		case !is && was:
+			delete(l.in, id)
+			l.changes = append(l.changes, statChange{op.TS, -1})
+			l.stays = append(l.stays, statStay{op.TS, op.TS.Sub(from).Hours() / 24})
+		}
+		return nil
+	})
+}
+
 // stats answers GET /stats?days=90.
 func (s *Server) stats(w http.ResponseWriter, r *http.Request, a actor) error {
 	days, _ := strconv.Atoi(r.URL.Query().Get("days"))
@@ -51,46 +166,36 @@ func (s *Server) stats(w http.ResponseWriter, r *http.Request, a actor) error {
 	}
 	now := s.st.Now()
 	loc := now.Location()
-	type change struct {
-		at time.Time
-		d  int
-	}
-	var changes []change
-	var stays, open []float64 // days an action stayed (ended in the range), and the ages of those there now
 	since := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc).AddDate(0, 0, -(days - 1))
+	var changes []statChange
+	var stays, open []float64 // days an action stayed (ended in the range), and the ages of those there now
+	s.statMu.Lock()
+	if s.statLogs == nil {
+		s.statLogs = map[string]*statLog{}
+	}
 	for _, sp := range v.Spaces() {
-		ops, err := v.Ops(sp.ID, math.MaxInt32)
-		if err != nil {
+		key := a.user + "\x00" + sp.ID
+		l := s.statLogs[key]
+		if l == nil {
+			l = &statLog{items: map[string]statLite{}, in: map[string]time.Time{}}
+			s.statLogs[key] = l
+		}
+		if err := l.follow(v, sp.ID, sp.Kind == core.SpaceShared, a.user, loc); err != nil {
+			s.statMu.Unlock()
 			return err
 		}
-		items, comments := map[string]*core.Item{}, map[string]*core.Comment{}
-		in := map[string]time.Time{} // since when each action is in Engage
-		shared := sp.Kind == core.SpaceShared
-		for _, op := range ops {
-			if core.Replay(items, comments, op) != nil || op.Item == "" {
-				continue
-			}
-			it := items[op.Item]
-			is := it != nil && it.Kind == core.KindAction && it.State == core.StNext &&
-				(it.Owner == a.user || shared && it.Owner == "") && !core.Deferred(it, op.TS.In(loc).Format(time.DateOnly))
-			from, was := in[op.Item]
-			switch {
-			case is && !was:
-				in[op.Item] = op.TS
-				changes = append(changes, change{op.TS, 1})
-			case !is && was:
-				delete(in, op.Item)
-				changes = append(changes, change{op.TS, -1})
-				if !op.TS.Before(since) {
-					stays = append(stays, op.TS.Sub(from).Hours()/24)
-				}
+		changes = append(changes, l.changes...)
+		for _, st := range l.stays {
+			if !st.end.Before(since) {
+				stays = append(stays, st.days)
 			}
 		}
-		for _, from := range in {
+		for _, from := range l.in {
 			open = append(open, now.Sub(from).Hours()/24)
 		}
 	}
-	sort.Slice(changes, func(i, j int) bool { return changes[i].at.Before(changes[j].at) })
+	s.statMu.Unlock()
+	sort.SliceStable(changes, func(i, j int) bool { return changes[i].at.Before(changes[j].at) })
 
 	// Day by day: what was there when the day began, and what the day did.
 	out := make([]statDay, 0, days)
