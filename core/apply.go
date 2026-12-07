@@ -442,6 +442,13 @@ func prepareTransition(ws *State, cur *Item, op *Op) error {
 		return err
 	}
 	if kind != cur.Kind {
+		// An open action that turned out to be more than one step becomes
+		// the project itself (grow.go, BecomeProject): its text, thread and
+		// files are the project's from then on.
+		if cur.Kind == KindAction && kind == KindProject && !resolved(cur.State) && cur.State != StTrashed && (state == StActive || state == StSomeday) {
+			becomeProject(ws, cur, op)
+			return nil
+		}
 		if cur.Kind != KindCapture || cur.State != StInbox || !CanClarify(kind, state) {
 			return fmt.Errorf("%w: item %s: %s/%s cannot become %s/%s", ErrConflict, cur.ID, cur.Kind, cur.State, kind, state)
 		}

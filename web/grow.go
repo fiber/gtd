@@ -60,7 +60,8 @@ func (s *Server) stepBeside(w http.ResponseWriter, r *http.Request, a actor) err
 	return reply(w, map[string]string{"id": ops[0].Item})
 }
 
-// projectAround makes a project of this action and what is tied to it.
+// projectAround makes this action a project: the action itself becomes
+// the project, and what is tied to it becomes its steps.
 //
 //	POST /items/{id}/project {} → {id, moved}
 func (s *Server) projectAround(w http.ResponseWriter, r *http.Request, a actor) error {
@@ -68,14 +69,14 @@ func (s *Server) projectAround(w http.ResponseWriter, r *http.Request, a actor) 
 	if err != nil {
 		return err
 	}
-	ops, err := core.ProjectAround(st, it, s.st.NewID())
+	ops, err := core.BecomeProject(st, it)
 	if err != nil {
 		return err
 	}
 	if err := apply(ops...); err != nil {
 		return err
 	}
-	return reply(w, map[string]any{"id": ops[0].Item, "moved": len(ops) - 1})
+	return reply(w, map[string]any{"id": it.ID, "moved": len(ops) - 1})
 }
 
 // delegate gives this action to someone. A member of its shared space, by

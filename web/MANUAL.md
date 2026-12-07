@@ -360,9 +360,14 @@ Four buttons under the action's text:
   it" if it is only an earlier step.
 - **+ After this**: the follow-up. It waits until this one is done. It also works on
   an action that is already done.
-- **Make it a project** (behind **⋯** at the top right): a new project gets the action's title, and the action moves
-  in together with the steps tied to it. Reword the title as the result. Inside a
-  project this makes a sub-project.
+- **Make it a project** (behind **⋯** at the top right): the action itself
+  becomes the project. Its text, thread, files, dates and who it is shared with
+  stay on it, as the project's; what only an action has (context, who it waits
+  for, time, energy, repeat) is taken off. If it was in a project, it is now a
+  sub-project of that. Actions tied to it by "waits for" become its steps, and
+  the ones that waited for it are free. You land on its plan: reword the title
+  as the finished result and add the steps. A project does not turn back into
+  an action.
 - **Delegate…**: see *Delegating*.
 
 ### Repeating actions

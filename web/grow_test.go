@@ -32,17 +32,19 @@ func TestGrow(t *testing.T) {
 		!slices.Equal(y.BlockedBy, []string{before}) || !slices.Equal(z.BlockedBy, []string{a}) || x.Owner != "robin" {
 		t.Errorf("steps: before %s, the action %s %v, after %s %v", x.State, y.State, y.BlockedBy, z.State, z.BlockedBy)
 	}
+	// The action itself becomes the project: same item, with its notes;
+	// what came before it and what waited for it are its steps.
 	robin.ok("POST", "/api/v1/items/"+a+"/project", map[string]any{}, &made)
-	if p := get(robin, made.ID); made.Moved != 3 || p.Kind != core.KindProject || p.Title != "Fix the gate" ||
-		get(robin, before).Project != made.ID || get(robin, a).Project != made.ID || get(robin, after).Project != made.ID {
-		t.Errorf("project: moved %d, %s %q", made.Moved, p.Kind, p.Title)
+	if p := get(robin, a); made.ID != a || made.Moved != 2 || p.Kind != core.KindProject || p.State != core.StActive || p.Title != "Fix the gate" || p.Body != "Notes so far." ||
+		get(robin, before).Project != a || get(robin, after).Project != a || len(get(robin, after).BlockedBy) != 0 {
+		t.Errorf("project: moved %d, %s/%s %q body %q", made.Moved, p.Kind, p.State, p.Title, p.Body)
 	}
-	// A step added now is in the project too.
-	robin.ok("POST", "/api/v1/items/"+a+"/step", map[string]any{"title": "Measure", "where": "before", "link": false}, &made)
-	if x := get(robin, made.ID); x.Project != get(robin, a).Project || len(get(robin, a).BlockedBy) != 1 {
+	// A step added beside one of its steps is in the project too.
+	robin.ok("POST", "/api/v1/items/"+after+"/step", map[string]any{"title": "Measure", "where": "before", "link": false}, &made)
+	if x := get(robin, made.ID); x.Project != a || len(get(robin, after).BlockedBy) != 0 {
 		t.Errorf("unlinked step: project %q", x.Project)
 	}
-	if code, _ := robin.do("POST", "/api/v1/items/"+a+"/step", map[string]any{"title": "x", "where": "beside"}, nil); code != 400 {
+	if code, _ := robin.do("POST", "/api/v1/items/"+after+"/step", map[string]any{"title": "x", "where": "beside"}, nil); code != 400 {
 		t.Errorf("where=beside: %d", code)
 	}
 

@@ -703,7 +703,7 @@ class Note extends View {
     const res = await this.run(() => store.projectAround(this.item.id));
     if (!res) return;
     toast(t('grow.project_made', { n: res.moved }));
-    go('/i/' + res.id);
+    go('/p/' + res.id); // the plan: what it says is there, and the steps are added there
   }
 
   async delegate(e) {

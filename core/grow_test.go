@@ -87,7 +87,7 @@ func TestStepBeside(t *testing.T) {
 	}
 }
 
-func TestProjectAround(t *testing.T) {
+func TestBecomeProject(t *testing.T) {
 	w := personal(t)
 	w.must(w.create("robin", Item{ID: "home", Kind: KindProject, Title: "Home"}))
 	mk := func(id, project string, by ...string) {
@@ -100,26 +100,41 @@ func TestProjectAround(t *testing.T) {
 	mk("gone", "")
 	w.must(w.move("robin", "gone", StDone))
 	mk("alone", "")
-	ops, err := ProjectAround(w.st, w.st.Items["b"], "P")
+	// b carries what an action has and a project has not, and what both have.
+	for field, v := range map[string]any{"context": "calls", "energy": "low", "time": "15m", "body": "The plan so far.", "target": "2027-01-15"} {
+		w.must(w.patch("robin", "b", field, v))
+	}
+	ops, err := BecomeProject(w.st, w.st.Items["b"])
 	w.run(t, "robin", ops, err)
-	if got, want := w.shape(), "a/next@P< alone/next@< b/planned@P<a c/planned@P<b gone/done@<"; got != want {
-		t.Errorf("got  %s\nwant %s", got, want)
+	// b is the project now; what came before it and what waited for it are
+	// its steps, and c no longer waits for anything.
+	b := w.st.Items["b"]
+	if b.Kind != KindProject || b.State != StActive || b.Body != "The plan so far." || b.Target != "2027-01-15" ||
+		b.Context != "" || b.Energy != "" || b.Time != "" || len(b.BlockedBy) != 0 || b.Owner != "" || b.Project != "" {
+		t.Errorf("the project: %+v", b)
 	}
-	if p := w.st.Items["P"]; p.Title != "b" || p.State != StActive || p.Parent != "" {
-		t.Errorf("project %+v", p)
+	if a, c := w.st.Items["a"], w.st.Items["c"]; a.Project != "b" || a.State != StNext || c.Project != "b" || c.State != StNext || len(c.BlockedBy) != 0 {
+		t.Errorf("its steps: a %+v, c %+v", a, c)
 	}
-	// Inside a project it becomes a sub-project and takes its chain there,
+	if x := w.st.Items["alone"]; x.Project != "" {
+		t.Errorf("a bystander moved in: %+v", x)
+	}
+	// Inside a project it becomes a sub-project and takes its chain along,
 	// not what is in another project.
 	mk("x", "home")
 	mk("y", "home", "x")
 	mk("z", "", "x")
-	ops, err = ProjectAround(w.st, w.st.Items["x"], "S")
+	ops, err = BecomeProject(w.st, w.st.Items["x"])
 	w.run(t, "robin", ops, err)
-	if p := w.st.Items["S"]; p.Parent != "home" || w.st.Items["x"].Project != "S" || w.st.Items["y"].Project != "S" || w.st.Items["z"].Project != "" {
-		t.Errorf("sub-project: parent %q, %s", p.Parent, w.shape())
+	if x := w.st.Items["x"]; x.Kind != KindProject || x.Parent != "home" || x.Project != "" || w.st.Items["y"].Project != "x" || w.st.Items["z"].Project != "" {
+		t.Errorf("sub-project: %+v, %s", x, w.shape())
 	}
-	if _, err := ProjectAround(w.st, w.st.Items["gone"], "Q"); err == nil {
-		t.Error("a project around a finished action is accepted")
+	if _, err := BecomeProject(w.st, w.st.Items["gone"]); err == nil {
+		t.Error("a finished action became a project")
+	}
+	// Nothing else changes its kind, and a project does not go back.
+	if _, err := w.apply(Op{Actor: "robin", Type: OpTransition, Item: "b", BaseRev: b.Rev, Changes: []FieldChange{{Field: "kind", New: mustJSON(KindAction)}, {Field: "state", New: mustJSON(StNext)}}}); err == nil {
+		t.Error("a project became an action")
 	}
 }
 

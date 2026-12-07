@@ -66,25 +66,67 @@ func Chain(st *State, of *Item) []*Item {
 	return out
 }
 
-// ProjectAround returns the ops that make a project of an open action: a
-// new active project with the action's title and areas, and the action with
-// its chain (Chain) moved into it. If the action was in a project, the new
-// one is a sub-project of that.
-func ProjectAround(st *State, of *Item, id string) ([]Op, error) {
-	if of == nil || of.Kind != KindAction || resolved(of.State) {
+// BecomeProject returns the ops that turn an open action into a project:
+// the action itself becomes the project (owner, 2026-12-07: a project made
+// around it left the description, the thread and the files on one of its
+// steps). What it says, its thread, its files, its dates and who it is
+// shared with stay on it; what only an action has (context, who it waits
+// for, what blocks it, how long it takes, its repeat) is taken off by the
+// transition (becomeProject). If the action was in a project, it is now a
+// sub-project of that. Its chain (Chain) becomes its steps: they move in,
+// and the ones that waited for it are free to be done.
+func BecomeProject(st *State, of *Item) ([]Op, error) {
+	if of == nil || of.Kind != KindAction || resolved(of.State) || of.State == StTrashed {
 		return nil, fmt.Errorf("%w: a project is made of an open action", ErrInvalid)
 	}
-	p := Item{ID: id, Kind: KindProject, State: StActive, Title: of.Title, Parent: of.Project,
-		Area: of.Area, MoreAreas: live(st, of.MoreAreas, KindArea)}
-	ops := []Op{{Via: "web", Type: OpCreate, Item: p.ID, Payload: mustJSON(p)}}
-	for _, x := range Chain(st, of) {
-		c := FieldChange{Field: "project", New: mustJSON(p.ID)}
+	state := StActive
+	if of.State == StSomeday {
+		state = StSomeday
+	}
+	ops := []Op{{Via: "web", Type: OpTransition, Item: of.ID, BaseRev: of.Rev, Changes: []FieldChange{
+		{Field: "kind", New: mustJSON(KindProject)}, {Field: "state", New: mustJSON(state)}}}}
+	for _, x := range Chain(st, of)[1:] {
+		c := FieldChange{Field: "project", New: mustJSON(of.ID)}
 		if x.Project != "" {
 			c.Old = mustJSON(x.Project)
 		}
-		ops = append(ops, Op{Via: "web", Type: OpPatch, Item: x.ID, BaseRev: x.Rev, Changes: []FieldChange{c}})
+		changes := []FieldChange{c}
+		if slices.Contains(x.BlockedBy, of.ID) {
+			// It waited for the action; a project is not something to wait for.
+			b := FieldChange{Field: "blocked_by", Old: mustJSON(x.BlockedBy)}
+			if left := slices.DeleteFunc(slices.Clone(x.BlockedBy), func(id string) bool { return id == of.ID }); len(left) > 0 {
+				b.New = mustJSON(left)
+			}
+			changes = append(changes, b)
+		}
+		ops = append(ops, Op{Via: "web", Type: OpPatch, Item: x.ID, BaseRev: x.Rev, Changes: changes})
 	}
 	return ops, nil
+}
+
+// becomeProject adds to a transition that makes an action a project the
+// changes that take off what only an action has, and puts it under the
+// project it was in.
+func becomeProject(ws *State, cur *Item, op *Op) {
+	off := func(field string, old any, has bool) {
+		if has {
+			op.Changes = append(op.Changes, FieldChange{Field: field, Old: mustJSON(old)})
+		}
+	}
+	if cur.Project != "" {
+		op.Changes = append(op.Changes, FieldChange{Field: "parent", New: mustJSON(cur.Project)})
+	}
+	off("project", cur.Project, cur.Project != "")
+	off("also_for", cur.AlsoFor, len(cur.AlsoFor) > 0)
+	off("context", cur.Context, cur.Context != "")
+	off("waiting_on", cur.WaitingOn, cur.WaitingOn != "")
+	off("contact", cur.Contact, cur.Contact != "")
+	off("blocked_by", cur.BlockedBy, len(cur.BlockedBy) > 0)
+	off("energy", cur.Energy, cur.Energy != "")
+	off("time", cur.Time, cur.Time != "")
+	off("repeat", cur.Repeat, cur.Repeat != "")
+	off("delegated_by", cur.DelegatedBy, cur.DelegatedBy != "")
+	off("owner", cur.Owner, cur.Owner != "" && ws.Space.Kind == SpacePersonal)
 }
 
 // Delegate returns the ops that give an open action to someone, and says

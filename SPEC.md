@@ -13,7 +13,10 @@
 - `planned` = action has open blockers (`blocked_by`). It's set and cleared only by
   the dependency rule (§6.2), plus explicitly when the user adds follow-up steps.
 - A capture becomes an action, project or note through a `transition` op that also
-  changes `kind`. That is the only kind change that exists.
+  changes `kind`. One other kind change exists (owner, 2026-12-07): an open action
+  becomes a project (**Make it a project**, `core.BecomeProject`), keeping its text,
+  thread and files and losing what only an action has. A project never becomes an
+  action again.
 - `trashed` is not for ever: 30 days after its last change a trashed item is removed
   for good, with its thread, its history and its files (STORAGE §3, `expunge`). One
   that something outside the trash still refers to (a trashed project with an action
