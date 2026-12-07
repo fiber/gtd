@@ -97,3 +97,47 @@ func (s *Server) followUp(w http.ResponseWriter, r *http.Request, a actor) error
 	}
 	return reply(w, out)
 }
+
+// newProjectFor makes a project for an action or note that has none and
+// puts the item into it, in one batch: the project is named on the spot,
+// where the item is looked at.
+//
+//	POST /items/{id}/new-project {title} → {id}
+func (s *Server) newProjectFor(w http.ResponseWriter, r *http.Request, a actor) error {
+	var in struct {
+		Title string `json:"title"`
+	}
+	if err := body(r, &in); err != nil {
+		return err
+	}
+	v, err := s.st.View(a.user)
+	if err != nil {
+		return err
+	}
+	it, err := v.Find(r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	title := strings.Join(strings.Fields(in.Title), " ")
+	if title == "" || len([]rune(title)) > 200 {
+		return fmt.Errorf("%w: a project needs a title of up to 200 characters", core.ErrInvalid)
+	}
+	if it.Kind != core.KindAction && it.Kind != core.KindNote {
+		return fmt.Errorf("%w: item %s is a %s: an action or a note goes into a project", core.ErrInvalid, it.ID, it.Kind)
+	}
+	if s.veiled(r, v, it) {
+		return errNoteLocked
+	}
+	project := core.Item{ID: s.st.NewID(), Kind: core.KindProject, State: core.StActive, Title: title, Area: it.Area,
+		Restrict: it.Restrict, Source: core.Source{Via: "web"}}
+	c := core.FieldChange{Field: "project", New: jsonOf(project.ID)}
+	if it.Project != "" {
+		c.Old = jsonOf(it.Project)
+	}
+	if _, err := v.Apply(it.Space,
+		core.Op{Via: "web", Type: core.OpCreate, Item: project.ID, Payload: mustJSON(project)},
+		core.Op{Via: "web", Type: core.OpPatch, Item: it.ID, BaseRev: it.Rev, Changes: []core.FieldChange{c}}); err != nil {
+		return err
+	}
+	return reply(w, map[string]string{"id": project.ID})
+}

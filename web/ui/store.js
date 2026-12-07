@@ -426,6 +426,11 @@ export const store = {
   done: (filter) => get('/done?' + new URLSearchParams(Object.entries(filter).filter(([, v]) => v !== '' && v != null))),
   wording: (id) => post(`/items/${encodeURIComponent(id)}/wording`, {}),
   showToAgents: (id, comment, off) => post(`/items/${encodeURIComponent(id)}/comments/${encodeURIComponent(comment)}/release`, { off: !!off }),
+  async newProjectFor(id, title) {
+    const res = await post(`/items/${encodeURIComponent(id)}/new-project`, { title });
+    changed({});
+    return res;
+  },
   followUp: (id) => post(`/items/${encodeURIComponent(id)}/followup`, {}),
   share: (id, user, off) => post(`/items/${encodeURIComponent(id)}/share`, { user, off: !!off }),
   transcribe: (id, sha256) => post(`/items/${encodeURIComponent(id)}/transcribe`, { sha256 }),

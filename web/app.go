@@ -219,6 +219,7 @@ func (s *Server) initApp() {
 	m.HandleFunc("POST /api/v1/items/{id}/transcribe", s.user(s.transcribe))
 	m.HandleFunc("POST /api/v1/items/{id}/share", s.user(s.shareItem))
 	m.HandleFunc("POST /api/v1/items/{id}/followup", s.user(s.followUp))
+	m.HandleFunc("POST /api/v1/items/{id}/new-project", s.user(s.newProjectFor))
 	m.HandleFunc("POST /api/v1/items/{id}/comments/{comment}/release", s.user(s.releaseEntry))
 	m.HandleFunc("POST /api/v1/items/{id}/merge", s.user(s.mergeArea))
 	m.HandleFunc("POST /api/v1/items/{id}/default-area", s.user(s.setDefaultArea))

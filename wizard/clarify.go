@@ -293,6 +293,11 @@ func (c Clarify) Step(env Env) Step {
 			projects := refOptions("option.no_project", env.Projects)
 			add(Field{Key: "project", Type: "select", Label: "field.project", Value: among(v["project"], projects, ""), Options: projects, Suggest: env.suggest()})
 		}
+		if kind != "project" {
+			// Or a project that does not exist yet: named here, it is made
+			// with the action as its first step.
+			add(Field{Key: "new_project", Type: "text", Label: "field.new_project", Value: v["new_project"]})
+		}
 		add(Field{Key: "area", Type: "select", Label: "field.area", Value: among(v["area"], areas, ""), Options: areas},
 			Field{Key: "who", Type: "chips", Label: "field.who", Value: among(v["who"], who, "me"), Options: who, Live: true})
 		if v["who"] == "person" {
@@ -609,6 +614,11 @@ func (c Clarify) Next(env Env, in Input, newID func() string) (next Clarify, ops
 		if c.Area == "" && c.Project == "" && len(env.Areas) > 0 {
 			return fail(placeless())
 		}
+		if t := val("new_project"); t != "" {
+			// A project made for this action: the action is its first step.
+			// (Not Multi: the capture stays the action.)
+			c.Project, c.NewProject = "", &NewProject{Title: t, Area: c.Area}
+		}
 	}
 	if in.Choice == "complete" {
 		// The project is finished with what was done in two minutes.
@@ -793,8 +803,14 @@ func (c Clarify) ops(env Env, newID func() string) []core.Op {
 		state = core.StWaiting
 	}
 	project := c.Project
-	firstIsCapture := c.NewProject == nil
-	if c.NewProject != nil {
+	firstIsCapture := c.NewProject == nil || !c.Multi
+	if c.NewProject != nil && !c.Multi {
+		// A project of its own for the action, made beside it.
+		project = newID()
+		ops = append(ops, core.Op{Via: "web", Type: core.OpCreate, Payload: mustJSON(core.Item{
+			ID: project, Kind: core.KindProject, Title: c.NewProject.Title, Area: c.NewProject.Area,
+			Source: core.Source{Via: "web"}, DerivedFrom: []string{c.Item}, Restrict: c.Restrict})})
+	} else if c.NewProject != nil {
 		project = c.Item
 		ch := change(title(c.NewProject.Title), "parent", "", c.NewProject.Parent)
 		ch = change(ch, "area", "", c.NewProject.Area)

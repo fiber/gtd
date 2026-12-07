@@ -726,6 +726,19 @@ class Note extends View {
     return !['trashed', 'done', 'dropped'].includes(it.state) && (state === 'someday' || (state === 'trashed' && ['action', 'project'].includes(it.kind)));
   }
 
+  // A project that does not exist yet, named where the item is looked at:
+  // it is made, and the item goes into it.
+  async newProject(e) {
+    e.preventDefault();
+    const title = e.target.title.value.trim();
+    if (!title) return;
+    const res = await this.run(() => store.newProjectFor(this.item.id, title));
+    if (!res) return;
+    this.naming = false;
+    toast(t('item.new_project_made'), false, { label: t('followup.open'), run: () => go('/p/' + res.id) });
+    this.reload();
+  }
+
   // What the agent asks here becomes an action of the user's own.
   async followUp() {
     const res = await this.run(() => store.followUp(this.item.id));
@@ -1093,7 +1106,12 @@ class Note extends View {
     const groups = [[], [], [], [], []];
     const [belongs, doing, who, when, extra] = groups;
     if ((it.kind === 'action' || it.kind === 'note') && !it.docs) {
-      belongs.push(f('project', select(o.projects, it.project, (v) => this.set('project', v), t('option.no_project'))));
+      belongs.push(f('project', html`${select(o.projects, it.project, (v) => this.set('project', v), t('option.no_project'))}
+        ${this.naming ? html`<form class="inline new-project" @submit=${(e) => this.newProject(e)}>
+          <input type="text" name="title" maxlength="200" placeholder=${t('item.new_project_name')} aria-label=${t('item.new_project_name')}
+            @keydown=${(e) => { if (e.key === 'Escape') { this.naming = false; this.requestUpdate(); } }}>
+          <button>${t('action.add')}</button></form>`
+        : html`<button class="link" title=${t('item.new_project_hint')} @click=${async () => { this.naming = true; this.requestUpdate(); await this.updateComplete; this.querySelector('.new-project input')?.focus(); }}>${t('item.new_project')}</button>`}`));
     }
     if ((it.kind === 'action' || it.kind === 'note') && it.project) {
       // One action, done once, that is a next action for other projects
