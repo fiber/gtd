@@ -1221,6 +1221,9 @@ class Note extends View {
       const taken = (x) => x.id === it.id || (it.blocked_by || []).includes(x.id) || x.id === it.project;
       const candidates = !q ? [] : [...o.actions.map((x) => ({ ...x, kind: 'action' })), ...o.projects.map((x) => ({ ...x, kind: 'project' }))]
         .filter((x) => !taken(x) && (x.title || '').toLowerCase().includes(q)).slice(0, 8);
+      // One line of what was found: the title, and what kind of thing it is.
+      const pickRow = (x) => html`<button type="button" @click=${async () => { this.blockFind = ''; await this.set('blocked_by', [...(it.blocked_by || []), x.id]); }}>
+        <span><span class="kind">${t('kind.' + x.kind)}</span>${x.title}</span></button>`;
       // … and what the search finds by meaning, for when the words are not
       // the title's: open actions and projects of this space only.
       const alike = !q || this.blockAlike?.q !== q ? [] : this.blockAlike.hits
@@ -1228,20 +1231,19 @@ class Note extends View {
       who.push(html`<div class="field stack"><label>${t('field.blocked_by')}</label>
         ${it.blockers.length ? html`<div class="chips">${it.blockers.map((b) => html`
           <span class="chip ${['done', 'dropped', 'trashed'].includes(b.state) ? 'finished' : 'waits'}">
-            ${b.kind === 'project' ? html`<small>${t('kind.project')}</small> ` : nothing}<a href=${(b.kind === 'project' ? 'p/' : 'i/') + b.id}>${b.title}</a>${b.owner ? ` (${b.owner})` : ''}
+            ${b.kind === 'project' ? html`<span class="kind">${t('kind.project')}</span> ` : nothing}<a href=${(b.kind === 'project' ? 'p/' : 'i/') + b.id}>${b.title}</a>${b.owner ? ` (${b.owner})` : ''}
             <button class="x" aria-label=${t('action.remove')}
               @click=${() => this.set('blocked_by', it.blocked_by.filter((x) => x !== b.id))}>×</button></span>`)}</div>` : nothing}
-        <input type="text" class="block-find" autocomplete="off" placeholder=${t('option.add_blocker')} aria-label=${t('option.add_blocker')} .value=${this.blockFind || ''}
-          @input=${(e) => { this.blockFind = e.target.value; this.requestUpdate(); this.findAlike(); }}
-          @keydown=${(e) => { if (e.key === 'Escape') { this.blockFind = ''; this.requestUpdate(); } }}>
-        ${candidates.length ? html`<div class="picker block-picks">${candidates.map((x) => html`
-          <button type="button" class="pick" @click=${async () => { this.blockFind = ''; await this.set('blocked_by', [...(it.blocked_by || []), x.id]); }}>
-            <small>${t('kind.' + x.kind)}</small> ${x.title}</button>`)}</div>`
-          : nothing}
-        ${alike.length ? html`<div class="picker block-picks alike"><small>${t('item.block_alike')}</small>${alike.map((x) => html`
-          <button type="button" class="pick" @click=${async () => { this.blockFind = ''; await this.set('blocked_by', [...(it.blocked_by || []), x.id]); }}>
-            <small>${t('kind.' + x.kind)}</small> ${x.title}</button>`)}</div>` : nothing}
-        ${q && !candidates.length && !alike.length ? html`<small class="empty">${t(this.blockAlike?.q === q ? 'picker.empty' : 'item.block_searching')}</small>` : nothing}</div>`);
+        <div class="block-wrap">
+          <input type="text" class="block-find" autocomplete="off" placeholder=${t('option.add_blocker')} aria-label=${t('option.add_blocker')} .value=${this.blockFind || ''}
+            @input=${(e) => { this.blockFind = e.target.value; this.requestUpdate(); this.findAlike(); }}
+            @keydown=${(e) => { if (e.key === 'Escape') { this.blockFind = ''; this.requestUpdate(); } }}>
+          ${q ? html`<div class="picker block-picks">
+            ${candidates.map((x) => pickRow(x))}
+            ${alike.length ? html`<span class="sep">${t('item.block_alike')}</span>${alike.map((x) => pickRow(x))}` : nothing}
+            ${!candidates.length && !alike.length ? html`<span class="empty">${t(this.blockAlike?.q === q ? 'picker.empty' : 'item.block_searching')}</span>` : nothing}
+          </div>` : nothing}
+        </div></div>`);
     }
     if (['action', 'project', 'note'].includes(it.kind)) {
       when.push(f('defer_until', html`${dateField(it.defer_until, (v) => this.set('defer_until', v))}
