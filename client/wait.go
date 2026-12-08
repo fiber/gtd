@@ -19,7 +19,9 @@ import (
 //   - an action that waits for the name and was not handed out yet,
 //   - a line of the user's in the thread of such an action,
 //   - on a task of the agent's own (Report, Ask): a verdict on a decision, a
-//     question back, or a line of the user's.
+//     question back, or a line of the user's,
+//   - a question the user put to the agent by name in the thread of any
+//     other item: to be answered there with Comment, and no work.
 //
 // What the agent itself writes is no news, and the same state of an item is
 // handed out once. The token must be one for an assistant or agent.
@@ -48,6 +50,7 @@ const (
 	DecidedIt = "decided"    // the user gave a verdict (Key)
 	AskedBack = "asked_back" // the user asked back about a decision (Key)
 	Changed   = "changed"    // the action itself changed
+	Asked     = "asked"      // the user asked the agent by name in the thread of an item that is not its work
 )
 
 // News is one item with something the agent has not been handed yet.
@@ -79,6 +82,8 @@ func (n News) String() string {
 		return fmt.Sprintf("%s asked back about %q", by, n.Key)
 	case Wrote:
 		return by + " wrote in the thread"
+	case Asked:
+		return by + " asks you in the thread"
 	}
 	return n.What
 }
@@ -120,8 +125,9 @@ func (w *Waiter) Look(ctx context.Context) ([]News, error) {
 		return nil, err
 	}
 	type entry struct {
-		id  string
-		own bool
+		id    string
+		own   bool
+		asked string // a question on an item that is not the agent's work: when it was put
 	}
 	// A task of the agent's own stays its own when the user files it as
 	// waiting for the agent: that is where it belongs on their lists, and no
@@ -133,11 +139,23 @@ func (w *Waiter) Look(ctx context.Context) ([]News, error) {
 	var all []entry
 	listed := map[string]bool{}
 	for _, it := range waiting {
-		all, listed[it.ID] = append(all, entry{it.ID, own[it.ID]}), true
+		all, listed[it.ID] = append(all, entry{id: it.ID, own: own[it.ID]}), true
 	}
 	for _, t := range work {
 		if own[t.ID] && !listed[t.ID] {
-			all, listed[t.ID] = append(all, entry{t.ID, true}), true
+			all, listed[t.ID] = append(all, entry{id: t.ID, own: true}), true
+		}
+	}
+	// What the user asks the agent by name elsewhere. On its own work such
+	// a line is news already. A server that does not know the tool yet has
+	// no questions.
+	asked, err := w.Client.Questions(ctx, w.Name)
+	if Refused(err) {
+		return nil, err
+	}
+	for _, it := range asked {
+		if n := len(it.Asked); n > 0 && !listed[it.ID] {
+			all, listed[it.ID] = append(all, entry{id: it.ID, asked: it.Asked[n-1].At.UTC().Format(time.RFC3339Nano)}), true
 		}
 	}
 	seen := w.seen
@@ -155,6 +173,13 @@ func (w *Waiter) Look(ctx context.Context) ([]News, error) {
 		it, err := w.Client.GetItem(ctx, e.id)
 		if err != nil {
 			return nil, err
+		}
+		if e.asked != "" {
+			// Not the agent's to hold: handed out once per question.
+			if now[it.ID] = "asked " + e.asked; seen[it.ID] != now[it.ID] {
+				news = append(news, News{Item: *it, What: Asked})
+			}
+			continue
 		}
 		held = append(held, *it)
 		said := it.Earlier + len(it.Thread)

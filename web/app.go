@@ -705,6 +705,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request, a actor) error {
 		"recent":   s.recentTo(a.user),                             // whom they last captured for: chips on the capture page
 		"users":    s.colleagues(a.user),                           // who else is on this server: an action can be given to them
 		"names":    s.names(a.user),                                // … and what each is called, by ID
+		"agents":   s.agentNames(a.user, nil, nil),                 // the user's assistants by name: "@" in a thread asks one
 	})
 }
 

@@ -91,7 +91,14 @@ func TestWaiter(t *testing.T) {
 	items := map[string]*Item{}
 	var waiting []Item
 	var work []Work
+	var asked []Item
 	f := &fake{t: t, tools: map[string]func(map[string]any) (any, string){
+		"list_questions": func(a map[string]any) (any, string) {
+			if a["agent"] != "Nuro" {
+				t.Errorf("questions for %v", a["agent"])
+			}
+			return map[string]any{"questions": asked}, ""
+		},
 		"list_waiting_for": func(a map[string]any) (any, string) {
 			if a["on"] != "Nuro" {
 				t.Errorf("asked for %v", a["on"])
@@ -113,10 +120,27 @@ func TestWaiter(t *testing.T) {
 			}
 			return news
 		}
-		waiting, work = nil, nil
+		waiting, work, asked = nil, nil, nil
 		if n := look(); len(n) != 0 {
 			t.Fatalf("nothing waits: %v", n)
 		}
+		// A question on an item that is not the agent's work: handed out
+		// once per question, and never held as work.
+		at := time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)
+		items["q"] = &Item{ID: "q", Title: "Export for the tax office", Thread: []Comment{{By: "Robin", Text: "@[agent:Nuro] which format?", At: at}}}
+		asked = []Item{{ID: "q", Asked: items["q"].Thread}}
+		if n := look(); len(n) != 1 || n[0].What != Asked || n[0].Own || n[0].String() != "Robin asks you in the thread" || len(w.Held()) != 0 {
+			t.Fatalf("a question: %+v, held %v", n, w.Held())
+		}
+		if n := look(); len(n) != 0 {
+			t.Fatalf("a question handed out twice: %v", n)
+		}
+		items["q"].Thread = append(items["q"].Thread, Comment{By: "Robin", Text: "@[agent:Nuro] and by when?", At: at.Add(time.Minute)})
+		asked = []Item{{ID: "q", Asked: items["q"].Thread}}
+		if n := look(); len(n) != 1 || n[0].Last().Text != "@[agent:Nuro] and by when?" {
+			t.Fatalf("a second question: %+v", n)
+		}
+		asked = nil
 		// An action handed over; somebody else's task is not this agent's.
 		items["a"] = &Item{ID: "a", Title: "Check the margin", Rev: 3}
 		items["t"] = &Item{ID: "t", Title: "Weekly brief", Rev: 1, Thread: []Comment{{By: "nuro", Agent: true, Status: "question", Key: "day"}}}

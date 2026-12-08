@@ -48,7 +48,8 @@ and buttons are the English ones; German is in Settings.
 | have an agent answer the code review of its change | `gtdtool wait -gerrit …`; the agent names the change in the thread. See *Code review with an agent*. |
 | wait for a code change to merge | Set **Waiting for** to `gerrit:1234`. See *Signals and flags*. |
 | see what I finished lately | **Review › What got done**. See *Done*. |
-| ask my agent something and get told when it answers | Write the question in the action's thread, press the agent's button, tick **Tell me when an answer comes**. See *The action page*. |
+| ask my agent something without giving it the work | Type `@` and its name in the item's thread, then the question. It answers there; you find the answer under **From others**. See *The action page*. |
+| ask the AI model or my notes from a thread | Begin the entry with `@ai` or `@notes`. See *The action page*. |
 | let an AI agent work for me | A token for it, limited to an area. See *Agents*. |
 | open the file an agent names in a thread | Its path is a link once the file is synced. See *Documents that live elsewhere*. |
 | have an agent's Markdown files as notes | `gtdtool docs sync`. See *Documents that live elsewhere*. |
@@ -347,8 +348,25 @@ Open any action to see and change everything about it.
   next line from somebody else your browser shows a notification (it asks once
   whether it may) and gtd shows a line with **Open**, on whatever page of gtd
   you are by then. It tells you once and is then off again. It works while gtd is
-  open in that browser tab; with the tab closed nothing is sent anywhere. With an AI model, **✦ Ask AI** beside Add (or
-  a line that begins with `@ai`) puts your question to the model. It is given this
+  open in that browser tab; with the tab closed nothing is sent anywhere.
+- **`@` in the thread field** addresses the entry to someone. Type `@` and a
+  list offers who there is; go on typing to narrow it, press Tab for the first, or
+  click one. A name you write out in full works without picking.
+  - **A person** with an account here is told, if they can see the item.
+  - **An assistant of yours**, by the label of its token (`@Claude Code`), is
+    asked. It finds the question, answers in the thread under its name, and you get
+    a line under **From others**. A question gives it no work: the item stays
+    yours, need not wait for the agent, and may be parked, put off or closed. Only
+    your own entries ask your assistants; what someone else writes in the thread
+    does not. An agent that runs `gtdtool wait` is woken by the question; any other
+    assistant sees it the next time it looks (`list_questions`).
+  - **`@ai`** at the beginning of an entry, with an AI model set up, puts your
+    question to the model, as described next.
+  - **`@notes`** at the beginning of an entry asks your notes: the model gets the
+    question and the passages of the closest notes of this item's space, not the
+    item, and the answer names its notes as links. Only the notes of that space are
+    asked, because everyone who reads the thread reads the answer.
+- A line that begins with `@ai` puts your question to the model. It is given this
   item, its project's text, the thread and up to five related notes, each only if
   its restriction allows that model; an item that may not go to the model is
   refused before anything is written. The item's own text goes in full up to about
@@ -1080,6 +1098,9 @@ Claude Desktop and other MCP clients take the same three things.
 - Reading: `list_inbox`, `list_next_actions`, `list_waiting_for`, `list_projects`,
   `list_notes`, `list_events`, `get_item`, `get_project`, `search`,
   `list_agent_work`.
+- `list_questions`: what you asked it by name in a thread (`@` and its name) and
+  it has not answered. It answers with `comment` on that item; a question is not
+  work and changes nothing.
 
 Revoke a token in Settings and that agent is out; what it wrote stays, marked with
 its name.
@@ -1197,6 +1218,11 @@ under its name (*Agents*). When you decide one of its questions, ask back under
 one, or write in the task's thread, it returns and says which task and what you
 did, so you need not set Waiting for on such a task. Filing or renaming the task
 wakes nobody, and neither does closing it.
+
+It also returns for a **question**: an entry in the thread of any item in which
+you address the agent with `@` and its name. The command says that it is a
+question and not work; the agent answers with a comment on that item and goes
+back to waiting. Each question wakes it once.
 
 | Option | Meaning |
 |---|---|

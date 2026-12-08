@@ -30,6 +30,9 @@ type Item struct {
 	Rev     uint64    `json:"rev"`
 	Thread  []Comment `json:"thread"`           // oldest first; the latest 50
 	Earlier int       `json:"earlier_comments"` // older ones, not in Thread
+
+	// Set by Questions only: the user's entries that ask the agent.
+	Asked []Comment `json:"asked"`
 }
 
 // Comment is one line of an item's thread.
@@ -90,6 +93,18 @@ func (c *Client) WaitingFor(ctx context.Context, on string) ([]Item, error) {
 	}
 	err := c.Call(ctx, "list_waiting_for", args, &out)
 	return out.Items, err
+}
+
+// Questions lists the items in whose thread the user put a question to the
+// agent by name ("@" and its name) that it has not answered, each with
+// those entries in Asked. A question is answered with Comment on that item
+// under the agent's name; it hands over no work.
+func (c *Client) Questions(ctx context.Context, agent string) ([]Item, error) {
+	var out struct {
+		Questions []Item `json:"questions"`
+	}
+	err := c.Call(ctx, "list_questions", map[string]any{"agent": agent, "limit": 50}, &out)
+	return out.Questions, err
 }
 
 // Hit is one result of a search.

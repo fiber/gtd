@@ -234,7 +234,9 @@ poll every list yourself. News is:
 - an action whose **Waiting for** is your agent's name (that is how the user
   hands you work),
 - a line of the user's in the thread of such an action,
-- on a task of your own: a verdict, a question back, or a line of the user's.
+- on a task of your own: a verdict, a question back, or a line of the user's,
+- a question the user put to your agent by name (`@name`) in the thread of any
+  other item. It is no work: answer with `Comment` on that item.
 
 What your program writes itself is no news, and the same state is handed out
 once.
@@ -257,10 +259,15 @@ for {
 		case client.Wrote:     // n.Last() is what the user wrote
 		case client.DecidedIt: // n.Key was decided; the next Ask or Report has the verdict
 		case client.AskedBack: // n.Key: answer with Ask
+		case client.Asked:     // a question in the thread of n.Item, which is not your work: answer with Comment
 		}
 	}
 }
 ```
+
+`c.Questions(ctx, name)` lists the open questions without a `Waiter`: the items,
+each with the user's entries in `Asked`. A question is open until your agent
+writes in that thread.
 
 `w.Look(ctx)` looks once instead, for a program that has its own schedule.
 While the server cannot be reached `Wait` keeps trying and calls `w.Failing`

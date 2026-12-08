@@ -135,7 +135,7 @@ func (n *tokenNode) Dump(source []byte, level int) {
 	ast.DumpHelper(n, source, level, map[string]string{"html": n.html}, nil)
 }
 
-var reTokenAt = regexp.MustCompile(`^(?:(!)?\[\[att:([0-9a-f]{64})\]\]|\[\[([0-9A-Za-z_-]{1,40})(?:\|([^\]\n]*))?\]\]|@\[user:([a-z0-9-]{1,64})\])`)
+var reTokenAt = regexp.MustCompile(`^(?:(!)?\[\[att:([0-9a-f]{64})\]\]|\[\[([0-9A-Za-z_-]{1,40})(?:\|([^\]\n]*))?\]\]|@\[user:([a-z0-9-]{1,64})\]|@\[agent:([^\]\n:]{1,60})\])`)
 
 // reTokenIn is reTokenAt anywhere in a text.
 var reTokenIn = regexp.MustCompile(reTokenAt.String()[1:])
@@ -165,6 +165,9 @@ func portable(src string, tk tokens) string {
 				}
 			}
 			return tk.unavailable
+		}
+		if m[6] != "" {
+			return "@" + m[6] // an agent goes by the name written
 		}
 		if tk.user != nil {
 			if name, ok := tk.user(m[5]); ok {
@@ -234,6 +237,8 @@ func (tokenParser) Parse(parent ast.Node, block text.Reader, pc parser.Context) 
 			title = string(m[4])
 		}
 		out = `<a class="chip link" data-state="` + esc(state) + `" href="i/` + esc(id) + `">` + esc(title) + `</a>`
+	case len(m[6]) > 0: // a question to an agent
+		out = `<span class="chip mention agent">` + esc(string(m[6])) + `</span>`
 	default: // mention
 		if tk.user == nil {
 			return nil

@@ -73,6 +73,9 @@ func linkComment(c *Comment, via string) bool {
 	if via != ViaLink {
 		c.Agent = "" // only a linked server says who wrote a line over there
 	}
+	if via != ViaMCP {
+		c.Answers = false // only an agent answers a question put to an agent
+	}
 	if via == ViaMCP {
 		c.Outcome = ""
 		return agentComment(c) // From names the agent (agent.go)

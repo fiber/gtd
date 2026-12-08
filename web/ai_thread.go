@@ -9,15 +9,22 @@ import (
 
 	"github.com/fiber/gtd/ai"
 	"github.com/fiber/gtd/core"
+	"github.com/fiber/gtd/embed"
 	"github.com/fiber/gtd/store"
 )
 
 // A question to the model in an item's thread ("@ai", COLLAB §5). The user
-// asks by pressing the button or by beginning a comment with "@ai"; the
-// question is their comment, and the answer arrives as a comment marked as
-// the model's, with a line under "From others". The answer is text: it
-// changes nothing, and the model is given only what the item's restriction
-// and those of the related notes allow (the gate, as for every AI button).
+// asks by beginning a thread entry with "@ai"; the question is their
+// comment, and the answer arrives as a comment marked as the model's, with
+// a line under "From others". The answer is text: it changes nothing, and
+// the model is given only what the item's restriction and those of the
+// related notes allow (the gate, as for every AI button).
+//
+// An entry that begins with "@notes" asks the notes instead (ai_ask.go):
+// the model is given the question and the passages found for it, not the
+// item, and the answer names the notes it was taken from. Only notes of the
+// item's own space are asked, since everyone who reads the thread reads the
+// answer.
 
 const (
 	threadBody    = 48000 // characters of the item's own text that are sent: the item is what the question is about
@@ -37,9 +44,14 @@ func (s *Server) askInThread(w http.ResponseWriter, r *http.Request, a actor) er
 	if err := body(r, &in); err != nil {
 		return err
 	}
-	q := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(in.Question), "@ai"))
-	if q == "" || len(q) > 4000 {
-		return fmt.Errorf("%w: a question of 1 to 4000 characters", core.ErrInvalid)
+	q, notes := strings.TrimSpace(in.Question), false
+	if rest, ok := cutAt(q, "@notes"); ok {
+		q, notes = rest, true
+	} else if rest, ok := cutAt(q, "@ai"); ok {
+		q = rest
+	}
+	if limit := map[bool]int{false: 4000, true: 1000}[notes]; q == "" || len(q) > limit {
+		return fmt.Errorf("%w: a question of 1 to %d characters", core.ErrInvalid, limit)
 	}
 	v, err := s.st.View(a.user)
 	if err != nil {
@@ -57,6 +69,14 @@ func (s *Server) askInThread(w http.ResponseWriter, r *http.Request, a actor) er
 	if err != nil {
 		return err
 	}
+	if notes {
+		// The item is not sent, so its restriction does not stand in the way.
+		if _, err := v.Apply(it.Space, core.Op{Via: "web", Type: core.OpComment, Item: it.ID, Payload: mustJSON(core.Comment{Body: "@notes " + q})}); err != nil {
+			return err
+		}
+		go s.notesInThread(a.user, it.Space, it.ID, q, p)
+		return reply(w, map[string]string{"model": p.Name()})
+	}
 	if err := gate(st, it, core.ExitAI(p.Local())); err != nil {
 		return err // said before anything is written: the question would get no answer
 	}
@@ -65,6 +85,56 @@ func (s *Server) askInThread(w http.ResponseWriter, r *http.Request, a actor) er
 	}
 	go s.replyInThread(a.user, it.Space, it.ID, q, p)
 	return reply(w, map[string]string{"model": p.Name()})
+}
+
+// cutAt takes a word like "@ai" off the beginning of a text, whatever its
+// case: "@ai what…" yes, "@aino what…" no.
+func cutAt(text, word string) (string, bool) {
+	if len(text) < len(word) || !strings.EqualFold(text[:len(word)], word) {
+		return text, false
+	}
+	rest := text[len(word):]
+	if rest != "" && !strings.ContainsAny(rest[:1], " \t\n,:") {
+		return text, false
+	}
+	return strings.TrimSpace(strings.TrimLeft(rest, ",:")), true
+}
+
+// notesInThread asks the notes of the item's space and writes the answer,
+// with the notes it names, into the thread.
+func (s *Server) notesInThread(user, space, id, q string, p ai.Provider) {
+	v, err := s.st.View(user)
+	if err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	ans, err := s.askNotes(ctx, v, user, p, q, space)
+	text := ans.text
+	switch {
+	case err != nil:
+		fmt.Fprintf(errLog, "gtd: ai: asked by %s about the notes in the thread of %s: %v\n", user, id, err)
+		text = "No answer: the model could not be asked (" + err.Error() + ")."
+	case ans.state != embed.StateOK:
+		text = "No answer: the notes cannot be searched by meaning right now (" + ans.state + ")."
+	case text == "":
+		text = "No answer: the notes of this space say nothing about it."
+	default:
+		// The numbers in the answer, as links to the notes they stand for.
+		var b strings.Builder
+		b.WriteString(text + "\n")
+		for _, src := range ans.sources {
+			fmt.Fprintf(&b, "\n[%d] [[%s]] (%s)", src.N, src.ID, src.Written)
+		}
+		text = b.String()
+	}
+	if len(text) > maxNoteText {
+		text = text[:maxNoteText]
+	}
+	if _, err := v.Apply(space, core.Op{Via: core.ViaLink, Type: core.OpComment, Item: id,
+		Payload: mustJSON(core.Comment{Body: text, From: "✦ " + p.Name(), AI: true})}); err != nil {
+		fmt.Fprintf(errLog, "gtd: ai: the answer for %s in the thread of %s could not be written: %v\n", user, id, err)
+	}
 }
 
 // replyInThread asks the model and writes its answer, or why there is none,

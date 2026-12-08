@@ -17,7 +17,7 @@ class Note extends View {
   static properties = {
     itemId: {}, item: { state: true }, comments: { state: true }, editing: { state: true },
     preview: { state: true }, picks: { state: true }, showOriginal: { state: true }, more: { state: true },
-    showPreview: { state: true }, saveState: { state: true }, saved: { state: true }, moving: { state: true }, proposals: { state: true }, asking: { state: true }, grow: { state: true }, wording: { state: true }, taking: { state: true }, aiWait: { state: true }, areaSettings: { state: true }, noteFind: { state: true }, adding: { state: true }, joining: { state: true }, cpicks: { state: true }, moreMenu: { state: true },
+    showPreview: { state: true }, saveState: { state: true }, saved: { state: true }, moving: { state: true }, proposals: { state: true }, asking: { state: true }, grow: { state: true }, wording: { state: true }, taking: { state: true }, aiWait: { state: true }, areaSettings: { state: true }, noteFind: { state: true }, adding: { state: true }, joining: { state: true }, cpicks: { state: true }, apicks: { state: true }, moreMenu: { state: true },
   };
 
   willUpdate(changed) {
@@ -404,6 +404,7 @@ class Note extends View {
   // The same in the thread: "[[" or the button opens the picker, the line
   // shows the title, and what is sent names the item.
   async onCommentInput(a) {
+    this.apicks = this.atPicks(a);
     const before = a.value.slice(0, a.selectionStart);
     const m = before.match(/\[\[([^[\]\n]{0,60})$/);
     if (!m) {
@@ -423,6 +424,32 @@ class Note extends View {
     a.setRangeText(lbl + ' ', this.cpicks.from, a.selectionStart, 'end');
     a.focus();
     this.cpicks = null;
+  }
+
+  // "@" in the thread field offers whom the entry can address: a person
+  // (they are told), an assistant of the user's (it is asked and answers in
+  // the thread) and, at the beginning of an entry, the model ("@ai") and
+  // the notes ("@notes"). A name written out without picking does the same.
+  atPicks(a) {
+    const before = a.value.slice(0, a.selectionStart);
+    const m = before.match(/(^|[\s(])@([^\s@[]{0,30})$/);
+    if (!m) return null;
+    const q = m[2].toLowerCase();
+    const from = before.length - m[2].length - 1;
+    const list = [];
+    if (store.me.ai?.on && !before.slice(0, from).trim()) {
+      list.push({ name: 'ai', hint: t('thread.at_ai', { model: store.me.ai.name }) }, { name: 'notes', hint: t('thread.at_notes') });
+    }
+    for (const name of store.me.agents || []) list.push({ name, hint: t('thread.at_agent') });
+    for (const [id, name] of Object.entries(store.me.names || {})) if (id !== store.me.user.id) list.push({ name, hint: t('thread.at_person') });
+    const found = list.filter((x) => x.name.toLowerCase().split(/\s+/).some((w, i, all) => all.slice(i).join(' ').startsWith(q)));
+    return found.length ? { from, list: found.slice(0, 8) } : null;
+  }
+
+  atPick(a, x) {
+    a.setRangeText('@' + x.name + ' ', this.apicks.from, a.selectionStart, 'end');
+    a.focus();
+    this.apicks = null;
   }
 
   commentText(input) {
@@ -448,23 +475,29 @@ class Note extends View {
 
   // "@Name" written out for someone with an account here becomes that
   // person's token, as if picked: their full name, their first name where
-  // only one person has it, or their id. The server says who is told.
+  // only one has it, or their id. The server says who is told. The same for
+  // an assistant of the user's by its name: the entry is then a question
+  // to it.
   withMentions(text) {
-    const people = Object.entries(store.me?.names || {}).filter(([id]) => id !== store.me.user.id);
+    const people = Object.entries(store.me?.names || {}).filter(([id]) => id !== store.me.user.id).map(([id, name]) => [name, `@[user:${id}]`, id]);
+    const all = [...people, ...(store.me?.agents || []).map((name) => [name, `@[agent:${name}]`])];
     const firsts = {};
-    for (const [, name] of people) { const f = name.split(/\s+/)[0].toLowerCase(); firsts[f] = (firsts[f] || 0) + 1; }
+    for (const [name] of all) { const f = name.split(/\s+/)[0].toLowerCase(); firsts[f] = (firsts[f] || 0) + 1; }
     const forms = [];
-    for (const [id, name] of people) {
-      forms.push([name, id], [id, id]);
+    for (const [name, token, id] of all) {
+      forms.push([name, token]);
+      if (id) forms.push([id, token]);
       const f = name.split(/\s+/)[0];
-      if (firsts[f.toLowerCase()] === 1) forms.push([f, id]);
+      if (firsts[f.toLowerCase()] === 1) forms.push([f, token]);
     }
     forms.sort((x, y) => y[0].length - x[0].length);
-    return text.replace(/(^|[\s(])@([^\s@\[][^@\n]*)/g, (all, pre, rest) => {
+    // Looking behind, not taking the space before the "@": the name before
+    // it may have taken it, and a second name in one entry would be missed.
+    return text.replace(/(?<=^|[\s(])@([^\s@\[][^@\n]*)/g, (all, rest) => {
       const low = rest.toLowerCase();
-      for (const [form, id] of forms) {
+      for (const [form, token] of forms) {
         const f = form.toLowerCase();
-        if (low.startsWith(f) && !/[\p{L}\p{N}_-]/u.test(rest.charAt(f.length))) return `${pre}@[user:${id}]${rest.slice(f.length)}`;
+        if (low.startsWith(f) && !/[\p{L}\p{N}_-]/u.test(rest.charAt(f.length))) return `${token}${rest.slice(f.length)}`;
       }
       return all;
     });
@@ -1053,9 +1086,10 @@ class Note extends View {
     }
   }
 
-  // A question to the model, in the thread: by the ✦ button, or by a comment
-  // that begins with "@ai". The question is stored at once; the answer comes
-  // when the model has it, and the page looks for it meanwhile.
+  // A question to the model, in the thread: an entry that begins with "@ai",
+  // or with "@notes" for an answer from the notes. The question is stored at
+  // once; the answer comes when the model has it, and the page looks for it
+  // meanwhile.
   async askAI(input) {
     const text = input.value.trim();
     if (!text || this.aiWait) return;
@@ -1078,7 +1112,7 @@ class Note extends View {
     e.preventDefault();
     const input = e.target.querySelector('textarea');
     if (!input.value.trim()) return;
-    if (/^@ai\b/i.test(input.value.trim()) && store.me.ai?.on) return this.askAI(input);
+    if (/^@(ai|notes)(?![\p{L}\p{N}_-])/iu.test(input.value.trim()) && store.me.ai?.on) return this.askAI(input);
     // One entry is written once: a second Enter while the first is on its
     // way does nothing, and the same text sent again after a failure whose
     // answer was lost goes under the same id, which the server knows.
@@ -1667,9 +1701,9 @@ class Note extends View {
           <h2>${t('thread.title')}</h2>
           ${(this.comments || []).filter((c) => !c.in_decision).map((c) => this.comment(c))}
           <form class="inline linking" @submit=${(e) => this.addComment(e)}>
-            <textarea rows="1" placeholder=${t('thread.add')} @input=${(e) => this.onCommentInput(e.target)}
+            <textarea rows="1" placeholder=${t('thread.add')} title=${t('thread.add_hint')} @input=${(e) => this.onCommentInput(e.target)}
               @keydown=${(e) => {
-                if (e.key === 'Escape' && this.cpicks) { e.stopPropagation(); this.cpicks = null; } else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.target.form.requestSubmit(); }
+                if (e.key === 'Escape' && (this.cpicks || this.apicks)) { e.stopPropagation(); this.cpicks = this.apicks = null; } else if (e.key === 'Tab' && this.apicks) { e.preventDefault(); this.atPick(e.target, this.apicks.list[0]); } else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.apicks = null; e.target.form.requestSubmit(); }
               }}></textarea>
             <button>${t('action.add')}</button>
             <button type="button" title=${t('note.link_hint')} @click=${(e) => {
@@ -1682,8 +1716,9 @@ class Note extends View {
               ${this.cpicks.list.length ? this.cpicks.list.map((x) => html`
                 <button type="button" @click=${(e) => this.commentPick(e.target.closest('form').querySelector('textarea'), x)}>${x.title} <small>${t('kind.' + x.kind)}</small></button>`)
                 : html`<span class="empty">${t('picker.empty')}</span>`}</div>` : nothing}
-            ${store.me.ai?.on ? html`<button type="button" ?disabled=${!!this.aiWait} title=${t('thread.ask_ai_hint', { model: store.me.ai.name })}
-              @click=${(e) => this.askAI(e.target.form.querySelector('textarea'))}>✦ ${t('thread.ask_ai')}</button>` : nothing}
+            ${this.apicks && !this.cpicks ? html`<div class="picker">
+              ${this.apicks.list.map((x) => html`
+                <button type="button" @click=${(e) => this.atPick(e.target.closest('form').querySelector('textarea'), x)}>@${x.name} <small>${x.hint}</small></button>`)}</div>` : nothing}
           </form>
           ${this.aiWait ? html`<p class="ai-wait"><small>✦ ${t('thread.ai_wait', { model: this.aiWait })}</small></p>` : nothing}
           <label class="check watch" title=${t('watch.hint')}><input type="checkbox" .checked=${watching(it.id)} @change=${(e) => this.setWatch(e.target.checked)}>

@@ -10,6 +10,7 @@ import (
 	"github.com/fiber/gtd/ai"
 	"github.com/fiber/gtd/core"
 	"github.com/fiber/gtd/embed"
+	"github.com/fiber/gtd/store"
 )
 
 // Ask your notes: a question answered from the user's own notes, with the
@@ -97,16 +98,46 @@ func (s *Server) ask(w http.ResponseWriter, r *http.Request, a actor) error {
 	if p == nil {
 		return &keyError{http.StatusBadRequest, "ai.off", ""}
 	}
-	sem := s.Embed.Search(r.Context(), v, q, 60, nil)
-	res := map[string]any{"state": sem.State, "html": "", "sources": []askSource{}, "skipped": 0}
-	if sem.State != embed.StateOK {
+	ans, err := s.askNotes(r.Context(), v, a.user, p, q, "")
+	res := map[string]any{"state": ans.state, "html": "", "sources": []askSource{}, "skipped": ans.skipped, "same": ans.same}
+	if err != nil {
+		return s.aiFailed(a.user, err)
+	}
+	if ans.text == "" {
 		return reply(w, res)
+	}
+	text, sources := ans.text, ans.sources
+	res["html"], res["sources"] = renderMarkdown(text, s.tokensFor(v, nil, s.lang(r, a.user))), sources
+	return reply(w, res)
+}
+
+// notesAnswer is what the notes say to a question: the model's text, which
+// names its passages by number, and the notes those numbers stand for.
+// state is the similarity index's; anything but "ok" and nothing was sent.
+// An empty text with state "ok": the notes do not answer the question.
+type notesAnswer struct {
+	state         string
+	text          string
+	sources       []askSource
+	skipped, same int
+}
+
+// askNotes answers a question from the user's notes. With a space, only from
+// the notes of that space: an answer written where others read (a thread)
+// must not carry what another space holds.
+func (s *Server) askNotes(ctx context.Context, v *store.View, user string, p ai.Provider, q, space string) (notesAnswer, error) {
+	sem := s.Embed.Search(ctx, v, q, 60, nil)
+	res := notesAnswer{state: sem.State, sources: []askSource{}}
+	if sem.State != embed.StateOK {
+		return res, nil
 	}
 	var passages []ai.Passage
 	var notes []askSource
-	skipped, same := 0, 0
 	seen := map[string]bool{} // passages taken, whatever their case and spacing
 	for _, h := range sem.Hits {
+		if space != "" && h.Space != space {
+			continue
+		}
 		st, err := v.State(h.Space)
 		if err != nil {
 			continue
@@ -115,8 +146,8 @@ func (s *Server) ask(w http.ResponseWriter, r *http.Request, a actor) error {
 		if it == nil || it.Kind != core.KindNote || it.State == core.StTrashed || it.State == core.StArchived || it.Confidential {
 			continue // what was put away is not asked: it is history, not how things stand
 		}
-		if _, err := s.aiFor(a.user, st.Space); err != nil || !mayAI(st, it, p) {
-			skipped++ // this space's text, or this note's, stays where it is
+		if _, err := s.aiFor(user, st.Space); err != nil || !mayAI(st, it, p) {
+			res.skipped++ // this space's text, or this note's, stays where it is
 			continue
 		}
 		text := passage(it.Body, q)
@@ -127,7 +158,7 @@ func (s *Server) ask(w http.ResponseWriter, r *http.Request, a actor) error {
 		// twice) tells the model nothing new and would take the place of
 		// another note: the closest one stands for both.
 		if k := strings.ToLower(strings.Join(strings.Fields(text), " ")); seen[k] {
-			same++
+			res.same++
 			continue
 		} else {
 			seen[k] = true
@@ -140,25 +171,20 @@ func (s *Server) ask(w http.ResponseWriter, r *http.Request, a actor) error {
 			break
 		}
 	}
-	res["skipped"], res["same"] = skipped, same
 	if len(passages) == 0 {
-		return reply(w, res) // nothing found: the model is not asked
+		return res, nil // nothing found: the model is not asked
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
 	text, cited, err := ai.Answer(ctx, p, q, passages)
 	if err != nil {
-		return s.aiFailed(a.user, err)
+		return res, err
 	}
-	if text == "" {
-		return reply(w, res)
-	}
-	sources := []askSource{}
+	res.text = text
 	for _, n := range cited {
 		src := notes[n-1]
 		src.N = n
-		sources = append(sources, src)
+		res.sources = append(res.sources, src)
 	}
-	res["html"], res["sources"] = renderMarkdown(text, s.tokensFor(v, nil, s.lang(r, a.user))), sources
-	return reply(w, res)
+	return res, nil
 }

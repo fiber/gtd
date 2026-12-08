@@ -1,6 +1,7 @@
 package core
 
 import (
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -119,6 +120,7 @@ const (
 	NoteAgentNeedsYou = "agent_needs_you"
 	NoteAgentDone     = "agent_done"
 	NoteAgentFailed   = "agent_failed"
+	NoteAgentAnswered = "agent_answered" // an agent answered a question put to it by name
 )
 
 const maxAgentName = 60
@@ -226,6 +228,9 @@ func agentComment(c *Comment) bool {
 	if c.From != "" && !ValidAgentName(c.From) {
 		return false
 	}
+	if c.Answers && c.From == "" {
+		return false
+	}
 	if c.Topic != "" && !ValidTopic(c.Topic) {
 		return false
 	}
@@ -244,6 +249,9 @@ func agentComment(c *Comment) bool {
 // them, is done or failed. That it works is no news.
 func notifyAgent(res *Result, c *Comment, op Op) {
 	typ := map[string]string{AgentNeedsYou: NoteAgentNeedsYou, AgentAsks: NoteAgentNeedsYou, AgentDone: NoteAgentDone, AgentFailed: NoteAgentFailed}[c.Status]
+	if typ == "" && c.Answers {
+		typ = NoteAgentAnswered // an answer with a status is told as that status
+	}
 	if op.Via != ViaMCP || typ == "" {
 		return
 	}
@@ -448,4 +456,47 @@ func AgentGiven(it *Item, thread []*Comment, agent string) AgentRun {
 		}
 	}
 	return run
+}
+
+// reAsked is the token for an agent in a thread entry: the user typed or
+// picked "@" and the agent's name.
+var reAsked = regexp.MustCompile(`@\[agent:([^\]\n:]{1,60})\]`)
+
+// AgentToken is the token that addresses an agent in a thread entry.
+func AgentToken(name string) string { return "@[agent:" + name + "]" }
+
+// AgentsNamed lists the agents a text addresses by token, in order.
+func AgentsNamed(text string) []string {
+	var out []string
+	for _, m := range reAsked.FindAllStringSubmatch(text, -1) {
+		if !slices.Contains(out, m[1]) {
+			out = append(out, m[1])
+		}
+	}
+	return out
+}
+
+// Asked returns the questions the user has put to an agent in a thread
+// (oldest first) that it has not answered: the user's own entries that name
+// the agent since the agent last wrote there. Such an entry asks for an
+// answer in the thread and hands over nothing: the item need not wait for
+// the agent, and may be parked, put off or closed. What someone else wrote
+// (another member, someone the item is shared with) is no question of the
+// user's.
+func Asked(thread []*Comment, user, agent string) []*Comment {
+	var open []*Comment
+	for _, c := range thread {
+		switch {
+		case c.Deleted:
+		case c.From != "":
+			if SameAgent(c.From, agent) && c.Outcome == "" {
+				open = nil
+			}
+		case c.Author == user && !c.Viewer && !c.AI:
+			if slices.ContainsFunc(AgentsNamed(c.Body), func(n string) bool { return SameAgent(n, agent) }) {
+				open = append(open, c)
+			}
+		}
+	}
+	return open
 }

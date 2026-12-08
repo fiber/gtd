@@ -265,7 +265,11 @@ type Comment struct {
 	// Viewer: written by someone the item is shared with, who is not in its
 	// space (share.go). Set by Apply, never by the sender. Such an entry is
 	// for the people of the space: it answers no agent and decides nothing.
-	Viewer  bool `json:"viewer,omitempty"`
+	Viewer bool `json:"viewer,omitempty"`
+	// Answers: an agent's entry that answers a question the user put to it
+	// by name in this thread (agent.go, Asked). Set by the MCP door, which
+	// reads the thread; no other sender can set it.
+	Answers bool `json:"answers,omitempty"`
 	Deleted bool `json:"deleted,omitempty"`
 }
 

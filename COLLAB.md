@@ -105,6 +105,15 @@ change them."
 
 ## 5. Service users
 - `service: true` users have no password and no web login. They act only via tokens.
+- **`@name` of one of the user's assistants** (the label of an assistant token),
+  stored as `@[agent:name]`: a question to that agent. It is open from the
+  user's own entry until the agent writes in the thread (`core.Asked`); the agent
+  reads it with the MCP tool `list_questions` and answers with `comment`, and the
+  user gets the notice `agent_answered`. It hands over nothing: no state, no
+  Waiting for, and the agent may not report on the item.
+- **`@notes`** at the beginning of an entry: the notes of the item's space are
+  asked (as on the Notes page) and the answer, with its notes as links, is written
+  into the thread.
 - **`@ai` (built-in, one per server):** a member of every space by default (it's
   removable per space). When a comment mentions `@ai`:
   1. A job is enqueued with context: the item, its thread, its project subtree

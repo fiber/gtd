@@ -22,7 +22,9 @@ import (
 // an action it has not handed out yet, or one whose thread the user (or
 // anyone but an agent) wrote in since. The same goes for the agent's own
 // tasks (what it reports and asks under its name): a verdict on a decision,
-// a question back or an answer of the user's is news. It prints what is new
+// a question back or an answer of the user's is news. So is a question the
+// user put to the agent by name ("@name") in the thread of any other item:
+// that asks for an answer there and is no work. It prints what is new
 // and exits; an
 // interactive session that started it in the background is woken by that. With
 // -once it looks once: exit status 0 with news, 3 with none, for a cron line
@@ -131,11 +133,14 @@ func cmdWait(args []string, stdout, stderr io.Writer) error {
 		fmt.Fprintln(stdout)
 	}
 	fmt.Fprintf(stdout, "%d waiting for %s in gtd:\n", len(news), w.Name)
-	own := false
+	own, asked := false, false
 	for _, n := range news {
 		kind := ""
 		if n.Own {
 			kind, own = "your task: ", true
+		}
+		if n.What == client.Asked {
+			kind, asked = "a question to you, not your work: ", true
 		}
 		fmt.Fprintf(stdout, "\n- %s%s  (id %s, %s)\n", kind, n.Item.Title, n.Item.ID, n)
 		if c := n.Last(); c != nil {
@@ -143,6 +148,9 @@ func cmdWait(args []string, stdout, stderr io.Writer) error {
 		}
 	}
 	fmt.Fprintln(stdout, "\nRead each with the gtd tool get_item before you start.")
+	if asked {
+		fmt.Fprintln(stdout, "A question is answered with the gtd tool comment on that item, under your agent name. It hands you no work: change nothing there.")
+	}
 	if own {
 		fmt.Fprintln(stdout, "For a task of yours, the next ask or report with its agent and session says where each decision stands.")
 	}

@@ -70,7 +70,7 @@ func TestCatalogs(t *testing.T) {
 		"back.":                {"done", "failed", "needs_you"},
 		"back_note.":           {"done", "failed", "needs_you"},
 		"time.":                {"5m", "15m", "30m", "1h", "2h+"},
-		"notification.":        {"unblocked", "blocker_dropped", "delegated", "handed_back", "link_comment", "link_done", "link_dropped", "link_reopened", "agent_needs_you", "agent_done", "agent_failed", "its_time", "shared", "shared_comment", "mention", "shared_update"},
+		"notification.":        {"unblocked", "blocker_dropped", "delegated", "handed_back", "link_comment", "link_done", "link_dropped", "link_reopened", "agent_needs_you", "agent_done", "agent_failed", "agent_answered", "its_time", "shared", "shared_comment", "mention", "shared_update"},
 		"agents.status.":       {"working", "needs_you", "done", "failed", "question", "decided", "blocked", "queued"},
 		"agents.group.":        {"working", "needs_you", "done", "failed", "blocked", "queued"},
 		"link.outcome.":        {"done", "dropped", "handed_back", "reopened"},

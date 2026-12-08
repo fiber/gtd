@@ -67,6 +67,18 @@ func TestWait(t *testing.T) {
 	if err != nil || !strings.Contains(out, "Robin wrote in the thread") || !strings.Contains(out, "last in the thread, by Robin: Which clock?") {
 		t.Errorf("the user's answer: %q %v", out, err)
 	}
+	// A question by name on an item that was not given to it: handed out
+	// once, as a question.
+	other := s.action("Plan the offsite")
+	s.say(other, "@[agent:nis-agent] is the van free that week?")
+	out, err = wait()
+	if err != nil || !strings.Contains(out, "a question to you, not your work: Plan the offsite  (id "+other+", Robin asks you in the thread)") ||
+		!strings.Contains(out, "It hands you no work") {
+		t.Errorf("a question: %q %v", out, err)
+	}
+	if out, err := wait(); !errors.Is(err, errNothing) {
+		t.Errorf("a question handed out twice: %q %v", out, err)
+	}
 	// A task of the agent's own: asking wakes nobody, the user's verdict, a
 	// question back and a plain answer do, each once; filing the task does not.
 	mcpCall := func(tool string, args map[string]any) string {

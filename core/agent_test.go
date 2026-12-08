@@ -281,3 +281,36 @@ func TestDecisionComments(t *testing.T) {
 		t.Error("an agent's verdict is accepted")
 	}
 }
+
+// TestAsked: a question to an agent is the user's own thread entry that
+// names it, open until that agent writes there.
+func TestAsked(t *testing.T) {
+	q := func(author, body string) *Comment { return &Comment{Author: author, Body: body} }
+	by := func(agent, body string) *Comment { return &Comment{Author: "robin", From: agent, Body: body} }
+	tok := AgentToken("Claude Code")
+	for _, tc := range []struct {
+		name   string
+		thread []*Comment
+		want   int
+	}{
+		{"nothing said", nil, 0},
+		{"a plain line", []*Comment{q("robin", "Claude Code should look at this")}, 0},
+		{"asked", []*Comment{q("robin", tok+" what does this mean?")}, 1},
+		{"asked twice", []*Comment{q("robin", tok+" what?"), q("robin", "and "+tok+" why?")}, 2},
+		{"answered", []*Comment{q("robin", tok+" what?"), by("claude-code", "This.")}, 0},
+		{"asked again after the answer", []*Comment{q("robin", tok+" what?"), by("claude_code", "This."), q("robin", tok+" sure?")}, 1},
+		{"another agent wrote", []*Comment{q("robin", tok+" what?"), by("builder", "Not mine.")}, 1},
+		{"another agent asked", []*Comment{q("robin", AgentToken("builder")+" what?")}, 0},
+		{"someone else's line", []*Comment{q("dana", tok+" what?")}, 0},
+		{"a viewer's line", []*Comment{{Author: "robin", Body: tok + " what?", Viewer: true}}, 0},
+		{"a deleted line", []*Comment{{Author: "robin", Body: tok + " what?", Deleted: true}}, 0},
+		{"a deleted answer", []*Comment{q("robin", tok+" what?"), {Author: "robin", From: "Claude Code", Deleted: true}}, 1},
+	} {
+		if got := Asked(tc.thread, "robin", "claude code"); len(got) != tc.want {
+			t.Errorf("%s: %d open, want %d", tc.name, len(got), tc.want)
+		}
+	}
+	if got := AgentsNamed("x " + tok + " y " + tok + " " + AgentToken("b:c") + " " + AgentToken("nuro")); len(got) != 2 || got[0] != "Claude Code" || got[1] != "nuro" {
+		t.Errorf("agents named: %q", got)
+	}
+}
