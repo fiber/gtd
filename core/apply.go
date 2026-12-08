@@ -906,7 +906,11 @@ func validate(ws *State, it *Item) error {
 		// An action waits for another action, or for a whole project to be
 		// finished; not for a project it is itself a step of.
 		if x := ws.Item(b); x != nil && x.Kind == KindProject && it.Kind == KindAction {
-			if b == it.Project || slices.Contains(it.AlsoFor, b) || it.Project != "" && reaches(ws, []string{it.Project}, b, func(p *Item) []string { return []string{p.Parent} }) {
+			// Its home project, one it also counts for, or any project above
+			// either of them.
+			homes := append([]string{it.Project}, it.AlsoFor...)
+			homes = slices.DeleteFunc(homes, func(id string) bool { return id == "" })
+			if slices.Contains(homes, b) || reaches(ws, homes, b, func(p *Item) []string { return []string{p.Parent} }) {
 				return bad("blocked_by %s is a project this action is a step of: it cannot wait for its own project to finish", b)
 			}
 		} else if err := ref("blocked_by", b, KindAction, KindAction); err != nil {

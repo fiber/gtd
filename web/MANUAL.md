@@ -14,6 +14,8 @@ and buttons are the English ones; German is in Settings.
 | paste a note or a capture into another program | The **copy** button (two sheets): on the captured text in Clarify, and beside Edit on an item's page. |
 | put off an agent's question that needs thought | **Follow up later** on its line under From others, or on the task. It becomes an action of yours under Engage. |
 | let a colleague read one task and answer in its thread | **⋯ › Share with…** on the task. See *Sharing one item*. |
+| keep collected work (feature requests, ideas) off my lists until I start it | Put it into a project and set the project to **Someday**. See *Parking a project*. |
+| give an agent a whole set of features at once | The agent's button on the project's page. See *Parking a project*. |
 | see how my pile of work developed | **Statistics**, the button at the top of Engage. See *Statistics*. |
 | see what I threw away, or get it back | **Trash**, the bin in the title bar. See *The trash*. |
 | get rid of something for good | **Trash** it. After 30 days in the trash it is removed with its thread, history and files. See *Clarify*. |
@@ -120,7 +122,8 @@ renovated" is a project. "Home" is an area.
 - **Waiting for**: a person's name, or a signal such as `gerrit:1234`.
 - **Waits for**: what must be done first: other actions, or a whole project
   that has to be finished. Type a few letters of its title and pick it from what
-  is found; the × takes it off. While one of them is open the action is planned
+  is found; below the titles that match, the search adds what it finds in the
+  text or by meaning, for when you do not remember the words. The × takes it off. While one of them is open the action is planned
   and not among your next actions; when the last is done it comes back. An
   action cannot wait for the project it is a step of.
 - **Repeat**: see *Repeating actions*.
@@ -840,6 +843,24 @@ older than two days. **✦ Propose decisions** adds a proposal to each.
   finished it, and optionally what was dropped.
 - The day shown is the day it was finished, even if it was edited later.
 - **Copy as text** gives a status report.
+
+### Parking a project
+
+Work you have collected and will not start yet (feature requests for a product,
+ideas for the house) does not belong among your next actions. Put it into a
+project and set the project to **Someday** (behind **⋯** on its page): the
+project is then **parked**. Everything in it, in its sub-projects too, stays as
+it is and is off Engage and off what your assistants are shown as next actions.
+New requests go into it in Clarify like into any project.
+
+The **Projects** page lists parked projects in a section of their own, with
+**Activate** on each. That is the list to go through at the weekly review:
+activate what is next, and leave the rest.
+
+An active project can be given to one of your agents as one piece of work: the
+button with the agent's name on the project's page makes an action in the
+project that waits for the agent and tells it to work through everything the
+project holds. The agent then has the whole set in front of it at once.
 
 ### Statistics
 

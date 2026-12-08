@@ -49,6 +49,11 @@ class Projects extends View {
     });
   }
 
+  // A parked project comes back among the work that is on, with all it holds.
+  async activate(p) {
+    if (await this.run(async () => { await store.transition(p, 'active'); return true; })) this.reload();
+  }
+
   render() {
     if (!this.list) return nothing;
     const open = (p) => this.finished || !['done', 'dropped'].includes(p.state);
@@ -65,13 +70,23 @@ class Projects extends View {
         <button>${t('action.add')}</button>
       </form>
       ${store.me.spaces.map((sp) => {
-        const mine = this.list.filter((p) => p.space === sp.id && open(p));
+        const mine = this.list.filter((p) => p.space === sp.id && open(p) && !p.parked);
         if (!mine.length) return nothing;
         return html`
           ${store.me.spaces.length > 1 ? html`<h2>${sp.name}</h2>` : nothing}
           ${tree(mine).map(([p, depth]) => html`
             <div class="indent" style=${`--depth:${depth}`}>${row(p, { href: '/p/' + p.id, state: p.state !== 'active', area: true })}</div>`)}`;
       })}
+      ${this.list.some((p) => p.parked && open(p)) ? html`
+        <h2 class="parked-head">${t('projects.parked')} <span class="count">${this.list.filter((p) => p.parked && p.state === 'someday').length}</span></h2>
+        <p class="hint">${t('projects.parked_hint')}</p>
+        ${store.me.spaces.map((sp) => {
+          const lot = this.list.filter((p) => p.space === sp.id && open(p) && p.parked);
+          if (!lot.length) return nothing;
+          return html`${tree(lot).map(([p, depth]) => html`
+            <div class="indent" style=${`--depth:${depth}`}>${row(p, { href: '/p/' + p.id, area: true,
+              actions: p.state === 'someday' ? html`<button @click=${(e) => { e.preventDefault(); e.stopPropagation(); this.activate(p); }}>${t('transition.active')}</button>` : nothing })}</div>`)}`;
+        })}` : nothing}
       ${this.list.length ? nothing : html`<p class="empty">${t('projects.empty')}</p>`}`;
   }
 }

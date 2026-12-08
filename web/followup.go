@@ -141,3 +141,54 @@ func (s *Server) newProjectFor(w http.ResponseWriter, r *http.Request, a actor) 
 	}
 	return reply(w, map[string]string{"id": project.ID})
 }
+
+// projectToAgent gives a whole project to one of the user's agents as one
+// piece of work: an action in the project that waits for the agent and
+// tells it to work through what the project holds, so that it has all of
+// it in one go. The project and its items stay the user's; the agent reads
+// them with get_project.
+//
+//	POST /items/{id}/to-agent {agent} → {id}
+func (s *Server) projectToAgent(w http.ResponseWriter, r *http.Request, a actor) error {
+	var in struct {
+		Agent string `json:"agent"`
+	}
+	if err := body(r, &in); err != nil {
+		return err
+	}
+	v, err := s.st.View(a.user)
+	if err != nil {
+		return err
+	}
+	it, err := v.Find(r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	st, err := v.State(it.Space)
+	if err != nil {
+		return err
+	}
+	if it.Kind != core.KindProject || it.State != core.StActive {
+		return fmt.Errorf("%w: item %s is a %s/%s: an active project is given to an agent (activate it first)", core.ErrInvalid, it.ID, it.Kind, it.State)
+	}
+	name := ""
+	for _, n := range s.agentNames(a.user, st, it) {
+		if core.SameAgent(n, in.Agent) {
+			name = n
+		}
+	}
+	if name == "" {
+		return fmt.Errorf("%w: %q is none of your agents", core.ErrInvalid, in.Agent)
+	}
+	lang := s.lang(r, a.user)
+	title := strings.ReplaceAll(s.t(lang, "item.project_for_agent"), "{title}", it.Title)
+	if r := []rune(title); len(r) > 200 {
+		title = string(r[:199]) + "…"
+	}
+	made := core.Item{ID: s.st.NewID(), Kind: core.KindAction, State: core.StWaiting, Title: title, Owner: a.user, WaitingOn: name,
+		Project: it.ID, Body: "[[" + it.ID + "]]\n\n" + s.t(lang, "item.project_for_agent_body"), Source: core.Source{Via: "web"}}
+	if _, err := v.Apply(it.Space, core.Op{Via: "web", Type: core.OpCreate, Item: made.ID, Payload: mustJSON(made)}); err != nil {
+		return err
+	}
+	return reply(w, map[string]string{"id": made.ID, "agent": name})
+}

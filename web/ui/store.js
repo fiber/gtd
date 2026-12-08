@@ -432,6 +432,11 @@ export const store = {
     changed({});
     return res;
   },
+  async projectToAgent(id, agent) {
+    const res = await post(`/items/${encodeURIComponent(id)}/to-agent`, { agent });
+    changed({});
+    return res;
+  },
   followUp: (id) => post(`/items/${encodeURIComponent(id)}/followup`, {}),
   share: (id, user, off) => post(`/items/${encodeURIComponent(id)}/share`, { user, off: !!off }),
   transcribe: (id, sha256) => post(`/items/${encodeURIComponent(id)}/transcribe`, { sha256 }),

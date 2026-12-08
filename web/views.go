@@ -73,18 +73,21 @@ type Brief struct {
 	// is merely the space's default); and Veil: "not for other eyes", which
 	// is what the Privacy switch hides (every tier but the open one, and
 	// confidential notes).
-	Tier        string       `json:"tier,omitempty"`
-	TierWhy     string       `json:"tier_why,omitempty"`
-	TierChip    bool         `json:"tier_chip,omitempty"`
-	Veil        bool         `json:"veil,omitempty"`
-	DeferUntil  string       `json:"defer_until,omitempty"`
-	DeferTime   string       `json:"defer_time,omitempty"`
-	Target      string       `json:"target,omitempty"`
-	Due         string       `json:"due,omitempty"`
-	Energy      string       `json:"energy,omitempty"`
-	Time        string       `json:"time,omitempty"`
-	Repeat      string       `json:"repeat,omitempty"`
-	Deferred    bool         `json:"deferred,omitempty"`
+	Tier       string `json:"tier,omitempty"`
+	TierWhy    string `json:"tier_why,omitempty"`
+	TierChip   bool   `json:"tier_chip,omitempty"`
+	Veil       bool   `json:"veil,omitempty"`
+	DeferUntil string `json:"defer_until,omitempty"`
+	DeferTime  string `json:"defer_time,omitempty"`
+	Target     string `json:"target,omitempty"`
+	Due        string `json:"due,omitempty"`
+	Energy     string `json:"energy,omitempty"`
+	Time       string `json:"time,omitempty"`
+	Repeat     string `json:"repeat,omitempty"`
+	Deferred   bool   `json:"deferred,omitempty"`
+	// Parked: it is set aside, or lies in a project that is (core.Parked):
+	// not offered as something to do now.
+	Parked      bool         `json:"parked,omitempty"`
 	Slipping    bool         `json:"slipping,omitempty"`
 	Unblocked   bool         `json:"unblocked,omitempty"`  // the dependency rule made it next, in the last 3 days
 	Resurfaced  bool         `json:"resurfaced,omitempty"` // the tickler brought it back, in the last 3 days
@@ -140,6 +143,7 @@ func brief(st *core.State, it *core.Item, today string, roll map[string]core.Rol
 		Context: it.Context, Owner: it.Owner, DelegatedBy: it.DelegatedBy, WaitingOn: it.WaitingOn, DeferUntil: it.DeferUntil, DeferTime: it.DeferTime, Target: it.Target, Due: it.Due,
 		Energy: it.Energy, Time: it.Time, Repeat: it.Repeat, Attachments: len(it.Attachments), Created: it.Created, Updated: it.Updated,
 		Deferred:   core.Deferred(it, today),
+		Parked:     it.Kind == core.KindProject && it.State == core.StSomeday || core.Parked(st, it),
 		Slipping:   it.Target != "" && it.Target < today && !finished(it.State),
 		Unblocked:  core.Unblocked(it, recent(today)),
 		Resurfaced: core.Resurfaced(it, recent(today)),
@@ -379,6 +383,9 @@ type ItemView struct {
 	// The user's assistants this open action could be given to by setting
 	// Waiting for to their name (agentNames).
 	GiveAgents []string `json:"give_agents,omitempty"`
+	// ProjectAgents: the user's agents an active project can be given to as
+	// one piece of work (projectToAgent).
+	ProjectAgents []string `json:"project_agents,omitempty"`
 	// Joining (join.go). CanJoin: this open copy could be joined with an
 	// item of the user's own. JoinedWith: it was, with that item. SharedWith:
 	// this item stands in for copies from these links, so its thread and
@@ -762,6 +769,9 @@ func (s *Server) itemView(v *store.View, it *core.Item, lang, today string, open
 			iv.NeededFor = &Named{x.ID, x.Title, x.State, x.Owner, x.Kind}
 			iv.NeededBy = core.AgentOf(x.Source)
 		}
+	}
+	if it.Kind == core.KindProject && it.State == core.StActive && !locked {
+		iv.ProjectAgents = s.agentNames(v.User(), st, it)
 	}
 	if at := core.ExpungeAt(it); !at.IsZero() {
 		iv.Expunges = at.In(s.st.Now().Location()).Format(time.DateOnly)

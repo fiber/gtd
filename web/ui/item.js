@@ -881,6 +881,30 @@ class Note extends View {
 
   // Hand an action to the person on a linked server. It stays here, waiting.
   // An assistant takes what waits for its name.
+  // What the typed words mean, not only what they spell: the search, a
+  // moment after the typing stops.
+  findAlike() {
+    clearTimeout(this.alikeTimer);
+    const q = (this.blockFind || '').trim().toLowerCase();
+    if (q.length < 3) { this.blockAlike = null; return; }
+    this.alikeTimer = setTimeout(async () => {
+      let res;
+      try { res = await store.search(q); } catch { res = null; }
+      if ((this.blockFind || '').trim().toLowerCase() !== q) return;
+      const open = (h) => !['done', 'dropped', 'trashed'].includes(h.state);
+      this.blockAlike = { q, hits: (res?.hits || []).filter((h) => h.space === this.item.space && (h.kind === 'action' || h.kind === 'project') && open(h)) };
+      this.requestUpdate();
+    }, 350);
+  }
+
+  // A whole project as one piece of work for an agent.
+  async projectToAgent(name) {
+    const res = await this.run(() => store.projectToAgent(this.item.id, name));
+    if (!res) return;
+    toast(t('item.project_given', { name: res.agent }), false, { label: t('followup.open'), run: () => go('/i/' + res.id) });
+    this.reload();
+  }
+
   async giveAgent(name) {
     if (!await this.set('waiting_on', name)) return;
     toast(t('item.given_agent', { name }));
@@ -1197,6 +1221,10 @@ class Note extends View {
       const taken = (x) => x.id === it.id || (it.blocked_by || []).includes(x.id) || x.id === it.project;
       const candidates = !q ? [] : [...o.actions.map((x) => ({ ...x, kind: 'action' })), ...o.projects.map((x) => ({ ...x, kind: 'project' }))]
         .filter((x) => !taken(x) && (x.title || '').toLowerCase().includes(q)).slice(0, 8);
+      // … and what the search finds by meaning, for when the words are not
+      // the title's: open actions and projects of this space only.
+      const alike = !q || this.blockAlike?.q !== q ? [] : this.blockAlike.hits
+        .filter((x) => !taken(x) && !candidates.some((c) => c.id === x.id)).slice(0, 8 - Math.min(candidates.length, 5));
       who.push(html`<div class="field stack"><label>${t('field.blocked_by')}</label>
         ${it.blockers.length ? html`<div class="chips">${it.blockers.map((b) => html`
           <span class="chip ${['done', 'dropped', 'trashed'].includes(b.state) ? 'finished' : 'waits'}">
@@ -1204,12 +1232,16 @@ class Note extends View {
             <button class="x" aria-label=${t('action.remove')}
               @click=${() => this.set('blocked_by', it.blocked_by.filter((x) => x !== b.id))}>×</button></span>`)}</div>` : nothing}
         <input type="text" class="block-find" autocomplete="off" placeholder=${t('option.add_blocker')} aria-label=${t('option.add_blocker')} .value=${this.blockFind || ''}
-          @input=${(e) => { this.blockFind = e.target.value; this.requestUpdate(); }}
+          @input=${(e) => { this.blockFind = e.target.value; this.requestUpdate(); this.findAlike(); }}
           @keydown=${(e) => { if (e.key === 'Escape') { this.blockFind = ''; this.requestUpdate(); } }}>
         ${candidates.length ? html`<div class="picker block-picks">${candidates.map((x) => html`
           <button type="button" class="pick" @click=${async () => { this.blockFind = ''; await this.set('blocked_by', [...(it.blocked_by || []), x.id]); }}>
             <small>${t('kind.' + x.kind)}</small> ${x.title}</button>`)}</div>`
-          : q ? html`<small class="empty">${t('picker.empty')}</small>` : nothing}</div>`);
+          : nothing}
+        ${alike.length ? html`<div class="picker block-picks alike"><small>${t('item.block_alike')}</small>${alike.map((x) => html`
+          <button type="button" class="pick" @click=${async () => { this.blockFind = ''; await this.set('blocked_by', [...(it.blocked_by || []), x.id]); }}>
+            <small>${t('kind.' + x.kind)}</small> ${x.title}</button>`)}</div>` : nothing}
+        ${q && !candidates.length && !alike.length ? html`<small class="empty">${t(this.blockAlike?.q === q ? 'picker.empty' : 'item.block_searching')}</small>` : nothing}</div>`);
     }
     if (['action', 'project', 'note'].includes(it.kind)) {
       when.push(f('defer_until', html`${dateField(it.defer_until, (v) => this.set('defer_until', v))}
@@ -1433,6 +1465,7 @@ class Note extends View {
               aria-expanded=${this.areaSettings ? 'true' : 'false'} @click=${() => { this.areaSettings = !this.areaSettings; }}>${t('nav.settings')}</button>` : nothing}
             ${it.kind === 'area' && it.default_area ? html`<span class="chip">${t('area.default_chip')}</span>` : nothing}
             ${(it.give_agents || []).map((name) => html`<button title=${t('item.give_agent_hint', { name })} @click=${() => this.giveAgent(name)}>${t('item.give_agent', { name })}</button>`)}
+            ${(it.project_agents || []).map((name) => html`<button title=${t('item.project_agent_hint', { name })} @click=${() => this.projectToAgent(name)}>${t('item.give_agent', { name })}</button>`)}
           </div>
         </header>
         ${it.state === 'trashed' ? html`<p class="notice">${t('item.in_trash')}${it.expunges ? ' ' + t('item.expunges', { date: fmtDate(it.expunges) }) : ''}</p>` : nothing}

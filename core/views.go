@@ -28,6 +28,31 @@ func Deferred(it *Item, today string) bool {
 	return it.DeferUntil > today || it.DeferUntil == today && it.DeferTime != ""
 }
 
+// Parked says whether an item lies in a project that is set aside: its home
+// project, or any project above that, is someday. What is parked is not
+// offered as something to do now, whatever its own state: a parked project
+// is a list to choose from at the review, not work that is on (owner,
+// 2026-12-08: feature requests collected per project "clutter up my Engage
+// list"). Nothing changes state for this: activating the project brings
+// everything back as it was.
+func Parked(st *State, it *Item) bool {
+	id := it.Project
+	if it.Kind == KindProject {
+		id = it.Parent
+	}
+	for seen := 0; id != "" && seen < 64; seen++ {
+		p := st.Item(id)
+		if p == nil {
+			return false
+		}
+		if p.State == StSomeday {
+			return true
+		}
+		id = p.Parent
+	}
+	return false
+}
+
 // Engage returns the actions user can do now in one space (SPEC §5.3): `next`,
 // owned by user or unassigned in a shared space, not deferred, matching the
 // filter. Order: due, then target, then recently unblocked or resurfaced
@@ -35,7 +60,7 @@ func Deferred(it *Item, today string) bool {
 func Engage(st *State, user, today string, f EngageFilter) []*Item {
 	var out []*Item
 	st.Each(func(it *Item) {
-		if it.Kind != KindAction || it.State != StNext || Deferred(it, today) {
+		if it.Kind != KindAction || it.State != StNext || Deferred(it, today) || Parked(st, it) {
 			return
 		}
 		if it.Owner != user && !(it.Owner == "" && st.Space.Kind == SpaceShared) {

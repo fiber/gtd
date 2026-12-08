@@ -1,6 +1,7 @@
 package web
 
 import (
+	"github.com/fiber/gtd/store"
 	"slices"
 	"strings"
 	"testing"
@@ -316,5 +317,77 @@ func TestStats(t *testing.T) {
 	s.login("dana").ok("GET", "/api/v1/stats", nil, &other)
 	if other.Now != 0 {
 		t.Errorf("dana's pile: %d", other.Now)
+	}
+}
+
+// TestParkingLot: a project that is set aside takes everything in it off the
+// list of what to do now, without changing any of it; activated, it is all
+// back. And an active project is given to an agent as one piece of work.
+func TestParkingLot(t *testing.T) {
+	s := newSite(t)
+	anyAI(t, s, "robin")
+	robin := s.login("robin")
+	s.mcp("robin", store.ScopeMCP) // an assistant, labelled "assistant"
+	proj := robin.create("robin", map[string]any{"kind": "project", "title": "Atlas: user admin features"})
+	sub := robin.create("robin", map[string]any{"kind": "project", "title": "Groups", "parent": proj})
+	a := robin.create("robin", map[string]any{"kind": "action", "title": "Add user starts with read access", "project": proj})
+	b := robin.create("robin", map[string]any{"kind": "action", "title": "Groups can be nested", "project": sub})
+	free := robin.create("robin", map[string]any{"kind": "action", "title": "Call the harbour office"})
+	engage := func() string {
+		var out struct{ Items []struct{ ID string } }
+		robin.ok("GET", "/api/v1/engage?all=1", nil, &out)
+		ids := ""
+		for _, x := range out.Items {
+			ids += x.ID + " "
+		}
+		return ids
+	}
+	move := func(id, state string) {
+		t.Helper()
+		var iv ItemView
+		robin.ok("GET", "/api/v1/items/"+id, nil, &iv)
+		robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{
+			{"type": "transition", "item": id, "base_rev": iv.Rev, "changes": []map[string]any{{"field": "state", "new": state}}}}}, nil)
+	}
+	if got := engage(); !strings.Contains(got, a) || !strings.Contains(got, b) || !strings.Contains(got, free) {
+		t.Fatalf("before parking: %s", got)
+	}
+	move(proj, "someday")
+	if got := engage(); strings.Contains(got, a) || strings.Contains(got, b) || !strings.Contains(got, free) {
+		t.Errorf("parked, and still on the list (or the free one gone): %s", got)
+	}
+	var iv ItemView
+	robin.ok("GET", "/api/v1/items/"+b, nil, &iv)
+	if iv.State != core.StNext {
+		t.Errorf("parking changed the action: %s", iv.State)
+	}
+	var list []struct {
+		ID     string
+		Parked bool
+	}
+	robin.ok("GET", "/api/v1/projects", nil, &list)
+	for _, p := range list {
+		if !p.Parked {
+			t.Errorf("project %s is not marked as parked", p.ID)
+		}
+	}
+	// Parked, it is not given to an agent; activated, it is: one action in it
+	// that waits for the agent.
+	if code, _ := robin.do("POST", "/api/v1/items/"+proj+"/to-agent", map[string]string{"agent": "assistant"}, nil); code != 400 {
+		t.Errorf("a parked project was given to an agent: %d", code)
+	}
+	move(proj, "active")
+	if got := engage(); !strings.Contains(got, a) || !strings.Contains(got, b) {
+		t.Errorf("activated: %s", got)
+	}
+	if code, _ := robin.do("POST", "/api/v1/items/"+proj+"/to-agent", map[string]string{"agent": "nobody"}, nil); code != 400 {
+		t.Errorf("given to an agent that is none: %d", code)
+	}
+	var made struct{ ID, Agent string }
+	robin.ok("POST", "/api/v1/items/"+proj+"/to-agent", map[string]string{"agent": "Assistant"}, &made)
+	robin.ok("GET", "/api/v1/items/"+made.ID, nil, &iv)
+	if iv.Kind != core.KindAction || iv.State != core.StWaiting || iv.WaitingOn != "assistant" || iv.Project != proj ||
+		iv.Title != "Work through: Atlas: user admin features" || !strings.Contains(iv.Body, "[["+proj+"]]") {
+		t.Errorf("the piece of work: %+v %q", iv.Item, iv.Body)
 	}
 }
