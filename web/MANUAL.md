@@ -118,7 +118,11 @@ renovated" is a project. "Home" is an area.
   clock.
 - **Target**: when you would like it done. **Due**: a hard deadline. Use it rarely.
 - **Waiting for**: a person's name, or a signal such as `gerrit:1234`.
-- **Waits for**: the actions that must be done first.
+- **Waits for**: what must be done first: other actions, or a whole project
+  that has to be finished. Type a few letters of its title and pick it from what
+  is found; the × takes it off. While one of them is open the action is planned
+  and not among your next actions; when the last is done it comes back. An
+  action cannot wait for the project it is a step of.
 - **Repeat**: see *Repeating actions*.
 - **Restriction**: see *What may leave*.
 

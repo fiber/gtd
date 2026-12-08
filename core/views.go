@@ -259,7 +259,9 @@ func Whom(st *State, it *Item, user string) string {
 
 func blockedByOthers(st *State, it *Item) bool {
 	for _, b := range it.BlockedBy {
-		if x := st.Item(b); x != nil && !resolved(x.State) && x.Owner != it.Owner {
+		// A project it waits for is nobody's to chase: only another
+		// person's action puts it on the Waiting for list.
+		if x := st.Item(b); x != nil && x.Kind == KindAction && !resolved(x.State) && x.Owner != it.Owner {
 			return true
 		}
 	}

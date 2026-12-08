@@ -389,6 +389,8 @@ A table per kind of allowed `state` transitions. Invalid → error (409 at the A
 - `blocked_by` only references actions in the same space. Adding an edge that
   creates a cycle → error.
 - An action with any blocker not in {`done`, `dropped`, `trashed`} must be `planned`.
+  A blocker is an action or (owner, 2026-12-08) a project of the same space; not a
+  project the action is itself a step of.
   This includes `waiting` and `someday` actions: once unblocked they come back as
   `next`, and the notification prompts a fresh look.
   When the last open blocker completes, the dependent action becomes `next` in the

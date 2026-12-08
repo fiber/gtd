@@ -946,7 +946,7 @@
  "offline.what": "Dieses Gerät speichert die App und was deine Listen zuletzt gezeigt haben: Eingang, Erledigen, Projekte und ihre Pläne, den Kalender, Personen, deine offenen Aktionen und die Notizen, die du in den letzten {days} Tagen geändert hast oder die zu einem aktiven Projekt gehören (höchstens {max}), mit ihren Verläufen. Was du sonst öffnest, wird ebenfalls gespeichert. Nie gespeichert: was hinter der PIN liegt oder als „Nicht teilen“ markiert ist, und Dateien. Ohne Verbindung kannst du lesen, erfassen, Aktionen erledigen und Aktionen zu einem Plan hinzufügen; alles andere braucht eine Verbindung.",
  "option.add_also_for": "Projekt hinzufügen, für das sie auch zählt…",
  "option.add_area": "Bereich hinzufügen…",
- "option.add_blocker": "Schritt hinzufügen, auf den dieser wartet…",
+ "option.add_blocker": "Einen Schritt oder ein Projekt suchen, worauf das wartet…",
  "option.add_builds_on": "Projekt hinzufügen, auf dem es aufbaut…",
  "option.anyone": "Wer zuerst kommt",
  "option.default_area": "Standard",

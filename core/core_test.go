@@ -434,10 +434,36 @@ func TestDependencies(t *testing.T) {
 				return w.create("robin", Item{ID: "b", Kind: KindAction, BlockedBy: []string{"elsewhere"}})
 			},
 			err: ErrInvalid},
-		{name: "blocker must be an action",
+		{name: "a blocker is an action or a project, nothing else",
 			run: func(w *world) error {
-				w.must(w.create("robin", Item{ID: "p", Kind: KindProject}))
-				return w.create("robin", Item{ID: "b", Kind: KindAction, BlockedBy: []string{"p"}})
+				w.must(w.create("robin", Item{ID: "n", Kind: KindNote, Title: "n"}))
+				return w.create("robin", Item{ID: "b", Kind: KindAction, BlockedBy: []string{"n"}})
+			},
+			err: ErrInvalid},
+		{name: "waiting for a project: planned until the project is finished",
+			run: func(w *world) error {
+				w.must(w.create("robin", Item{ID: "p", Kind: KindProject, Title: "p"}))
+				w.must(w.create("robin", Item{ID: "b", Kind: KindAction, Title: "b", BlockedBy: []string{"p"}}))
+				if got := w.st.Items["b"].State; got != StPlanned {
+					return fmt.Errorf("while the project is open: %s", got)
+				}
+				return w.move("robin", "p", StDone)
+			},
+			state: map[string]string{"p": StDone, "b": StNext},
+			notes: []string{"unblocked:b>dana", "unblocked:b>robin"}},
+		{name: "a project that is opened again blocks again",
+			run: func(w *world) error {
+				w.must(w.create("robin", Item{ID: "p", Kind: KindProject, Title: "p"}))
+				w.must(w.create("robin", Item{ID: "b", Kind: KindAction, Title: "b", BlockedBy: []string{"p"}}))
+				w.must(w.move("robin", "p", StDone))
+				return w.move("robin", "p", StActive)
+			},
+			state: map[string]string{"p": StActive, "b": StPlanned},
+			notes: []string{"unblocked:b>dana", "unblocked:b>robin"}},
+		{name: "an action does not wait for the project it is a step of",
+			run: func(w *world) error {
+				w.must(w.create("robin", Item{ID: "p", Kind: KindProject, Title: "p"}))
+				return w.create("robin", Item{ID: "b", Kind: KindAction, Title: "b", Project: "p", BlockedBy: []string{"p"}})
 			},
 			err: ErrInvalid},
 		{name: "blocker listed twice",

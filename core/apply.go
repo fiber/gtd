@@ -656,11 +656,16 @@ func defaultOwner(sp *Space, kind, owner string) string {
 // an open blocker is `planned`, and a `planned` action without one is `next`.
 // Each correction is its own system op. It returns the IDs of the items it changed.
 func settle(ws *State, op Op, before, after *Item, newID func() string, res *Result) []string {
-	if after.Kind != KindAction {
+	// An action waits for actions and for projects: when one of either is
+	// finished, dropped or opened again, what waits for it is looked at.
+	if after.Kind != KindAction && after.Kind != KindProject {
 		return nil
 	}
-	check := []string{after.ID}
-	wasResolved := before != nil && before.Kind == KindAction && resolved(before.State)
+	var check []string
+	if after.Kind == KindAction {
+		check = []string{after.ID}
+	}
+	wasResolved := before != nil && before.Kind == after.Kind && resolved(before.State)
 	stateChanged := before != nil && before.State != after.State
 	var deps []string
 	if stateChanged && wasResolved != resolved(after.State) {
@@ -898,7 +903,13 @@ func validate(ws *State, it *Item) error {
 		return err
 	}
 	for i, b := range it.BlockedBy {
-		if err := ref("blocked_by", b, KindAction, KindAction); err != nil {
+		// An action waits for another action, or for a whole project to be
+		// finished; not for a project it is itself a step of.
+		if x := ws.Item(b); x != nil && x.Kind == KindProject && it.Kind == KindAction {
+			if b == it.Project || slices.Contains(it.AlsoFor, b) || it.Project != "" && reaches(ws, []string{it.Project}, b, func(p *Item) []string { return []string{p.Parent} }) {
+				return bad("blocked_by %s is a project this action is a step of: it cannot wait for its own project to finish", b)
+			}
+		} else if err := ref("blocked_by", b, KindAction, KindAction); err != nil {
 			return err
 		}
 		if slices.Contains(it.BlockedBy[:i], b) {

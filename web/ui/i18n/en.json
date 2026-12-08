@@ -946,7 +946,7 @@
  "offline.what": "This device keeps the app and what your lists last showed: inbox, Engage, projects and their plans, the calendar, people, your open actions, and the notes you changed in the last {days} days or that belong to an active project (at most {max}), with their threads. Anything else you open is kept as well. Never kept: what is behind the PIN or marked \"No sharing\", and files. Without a connection you can read, capture, mark actions done and add actions to a plan; everything else needs a connection.",
  "option.add_also_for": "Add a project it also counts for…",
  "option.add_area": "Add an area…",
- "option.add_blocker": "Add an action this waits for…",
+ "option.add_blocker": "Find an action or a project this waits for…",
  "option.add_builds_on": "Add a project it builds on…",
  "option.anyone": "Anyone",
  "option.default_area": "Default",

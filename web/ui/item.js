@@ -1191,14 +1191,25 @@ class Note extends View {
       // Whom it is done with or at: the supplier to call, the office to write to.
       who.push(html`<div class="field" title=${t('contact.field_hint')}><label>${t('contact.field')}</label>
         <gtd-contact-pick .value=${it.contact || ''} @pick=${(e) => this.set('contact', e.detail)}></gtd-contact-pick></div>`);
-      const candidates = o.actions.filter((a) => a.id !== it.id && !(it.blocked_by || []).includes(a.id));
+      // What it could wait for: the open actions and the projects of its
+      // space, found by typing, since a list of all of them is too long.
+      const q = (this.blockFind || '').trim().toLowerCase();
+      const taken = (x) => x.id === it.id || (it.blocked_by || []).includes(x.id) || x.id === it.project;
+      const candidates = !q ? [] : [...o.actions.map((x) => ({ ...x, kind: 'action' })), ...o.projects.map((x) => ({ ...x, kind: 'project' }))]
+        .filter((x) => !taken(x) && (x.title || '').toLowerCase().includes(q)).slice(0, 8);
       who.push(html`<div class="field stack"><label>${t('field.blocked_by')}</label>
         ${it.blockers.length ? html`<div class="chips">${it.blockers.map((b) => html`
           <span class="chip ${['done', 'dropped', 'trashed'].includes(b.state) ? 'finished' : 'waits'}">
-            <a href=${'i/' + b.id}>${b.title}</a>${b.owner ? ` (${b.owner})` : ''}
+            ${b.kind === 'project' ? html`<small>${t('kind.project')}</small> ` : nothing}<a href=${(b.kind === 'project' ? 'p/' : 'i/') + b.id}>${b.title}</a>${b.owner ? ` (${b.owner})` : ''}
             <button class="x" aria-label=${t('action.remove')}
               @click=${() => this.set('blocked_by', it.blocked_by.filter((x) => x !== b.id))}>×</button></span>`)}</div>` : nothing}
-        ${select(candidates, '', (v) => v && this.set('blocked_by', [...(it.blocked_by || []), v]), t('option.add_blocker'))}</div>`);
+        <input type="text" class="block-find" autocomplete="off" placeholder=${t('option.add_blocker')} aria-label=${t('option.add_blocker')} .value=${this.blockFind || ''}
+          @input=${(e) => { this.blockFind = e.target.value; this.requestUpdate(); }}
+          @keydown=${(e) => { if (e.key === 'Escape') { this.blockFind = ''; this.requestUpdate(); } }}>
+        ${candidates.length ? html`<div class="picker block-picks">${candidates.map((x) => html`
+          <button type="button" class="pick" @click=${async () => { this.blockFind = ''; await this.set('blocked_by', [...(it.blocked_by || []), x.id]); }}>
+            <small>${t('kind.' + x.kind)}</small> ${x.title}</button>`)}</div>`
+          : q ? html`<small class="empty">${t('picker.empty')}</small>` : nothing}</div>`);
     }
     if (['action', 'project', 'note'].includes(it.kind)) {
       when.push(f('defer_until', html`${dateField(it.defer_until, (v) => this.set('defer_until', v))}
