@@ -522,9 +522,12 @@ export const store = {
   },
   // extra: { topic } for a comment under a decision of an agent's work, and
   // { topic, status: 'decided' } for the verdict.
-  comment(item, body, extra) {
-    return this.ops(item.space, [{ type: 'comment', item: item.id, payload: { body, ...(extra || {}) } }]);
+  // id, if given, is the op's id: the same entry sent again under it is
+  // written once (newOpID).
+  comment(item, body, extra, id) {
+    return this.ops(item.space, [{ ...(id ? { id } : {}), type: 'comment', item: item.id, payload: { body, ...(extra || {}) } }]);
   },
+  newOpID: () => opID(),
   // to says where it belongs, if not simply here: { link } sends it on to a
   // linked server, { space } is what Clarify will propose.
   // Without a connection the capture is kept on this device and sent later

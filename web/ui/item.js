@@ -774,8 +774,11 @@ class Note extends View {
           <form class="inline" @submit=${async (e) => {
             e.preventDefault();
             const input = e.target.querySelector('textarea');
-            if (!input.value.trim()) return;
-            if (await this.run(async () => { await store.comment(this.item, this.withMentions(input.value.trim())); return true; })) { input.value = ''; this.reload(); }
+            if (!input.value.trim() || this.sending) return;
+            this.sending = true;
+            try {
+              if (await this.run(async () => { await store.comment(this.item, this.withMentions(input.value.trim())); return true; })) { input.value = ''; this.reload(); }
+            } finally { this.sending = false; }
           }}>
             <textarea rows="1" placeholder=${t('thread.add')} @keydown=${(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.target.form.requestSubmit(); } }}></textarea>
             <button>${t('action.add')}</button>
@@ -1014,10 +1017,16 @@ class Note extends View {
     const input = e.target.form.querySelector('textarea');
     const text = input.value.trim();
     if (!text) { input.focus(); return; }
-    await this.run(async () => {
-      this.afterComment(await store.comment(this.item, this.withMentions(text), verdict ? { topic: key, status: 'decided' } : { topic: key }));
-      input.value = '';
-    });
+    if (this.sending) return;
+    this.sending = true;
+    try {
+      await this.run(async () => {
+        this.afterComment(await store.comment(this.item, this.withMentions(text), verdict ? { topic: key, status: 'decided' } : { topic: key }));
+        input.value = '';
+      });
+    } finally {
+      this.sending = false;
+    }
   }
 
   // A question to the model, in the thread: by the ✦ button, or by a comment
@@ -1046,14 +1055,26 @@ class Note extends View {
     const input = e.target.querySelector('textarea');
     if (!input.value.trim()) return;
     if (/^@ai\b/i.test(input.value.trim()) && store.me.ai?.on) return this.askAI(input);
-    await this.run(async () => {
-      // What was picked belongs to this entry: taken now, so that a link
-      // picked for the next one while this is on its way is not lost.
-      const text = await this.linked(this.commentText(input));
-      this.crefs = null;
-      this.afterComment(await store.comment(this.item, text));
-      input.value = '';
-    });
+    // One entry is written once: a second Enter while the first is on its
+    // way does nothing, and the same text sent again after a failure whose
+    // answer was lost goes under the same id, which the server knows.
+    if (this.sending) return;
+    this.sending = true;
+    try {
+      await this.run(async () => {
+        // What was picked belongs to this entry: taken now, so that a link
+        // picked for the next one while this is on its way is not lost.
+        const text = await this.linked(this.commentText(input));
+        this.crefs = null;
+        const key = this.item.id + '\n' + text;
+        if (this.unsent?.key !== key) this.unsent = { key, id: store.newOpID() };
+        this.afterComment(await store.comment(this.item, text, null, this.unsent.id));
+        this.unsent = null;
+        input.value = '';
+      });
+    } finally {
+      this.sending = false;
+    }
   }
 
   async makeAction(c) {
