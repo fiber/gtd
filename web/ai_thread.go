@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -22,9 +23,11 @@ import (
 //
 // An entry that begins with "@notes" asks the notes instead (ai_ask.go):
 // the model is given the question and the passages found for it, not the
-// item, and the answer names the notes it was taken from. Only notes of the
-// item's own space are asked, since everyone who reads the thread reads the
-// answer.
+// item, and the answer names the notes it was taken from. Everyone who reads
+// the thread reads the answer, so a note is asked only if all of them could
+// read it: the members of the item's space and whoever the item is shared
+// with must all be members of the note's space. On an item only the user
+// sees, that is every note they have.
 
 const (
 	threadBody    = 48000 // characters of the item's own text that are sent: the item is what the question is about
@@ -100,8 +103,8 @@ func cutAt(text, word string) (string, bool) {
 	return strings.TrimSpace(strings.TrimLeft(rest, ",:")), true
 }
 
-// notesInThread asks the notes of the item's space and writes the answer,
-// with the notes it names, into the thread.
+// notesInThread asks the notes that every reader of the item's thread can
+// read and writes the answer, with the notes it names, into the thread.
 func (s *Server) notesInThread(user, space, id, q string, p ai.Provider) {
 	v, err := s.st.View(user)
 	if err != nil {
@@ -109,7 +112,18 @@ func (s *Server) notesInThread(user, space, id, q string, p ai.Provider) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
-	ans, err := s.askNotes(ctx, v, user, p, q, space)
+	var readers []string
+	if st, err := v.State(space); err == nil {
+		readers = slices.Clone(st.Space.Members)
+		if it := st.Item(id); it != nil {
+			readers = append(readers, it.Viewers...)
+		}
+	}
+	open := map[string]bool{}
+	for _, sp := range v.Spaces() {
+		open[sp.ID] = len(readers) > 0 && !slices.ContainsFunc(readers, func(u string) bool { return !sp.HasMember(u) })
+	}
+	ans, err := s.askNotes(ctx, v, user, p, q, func(space string) bool { return open[space] })
 	text := ans.text
 	switch {
 	case err != nil:
@@ -118,7 +132,7 @@ func (s *Server) notesInThread(user, space, id, q string, p ai.Provider) {
 	case ans.state != embed.StateOK:
 		text = "No answer: the notes cannot be searched by meaning right now (" + ans.state + ")."
 	case text == "":
-		text = "No answer: the notes of this space say nothing about it."
+		text = "No answer: the notes that everyone reading this thread can see say nothing about it."
 	default:
 		// The numbers in the answer, as links to the notes they stand for.
 		var b strings.Builder

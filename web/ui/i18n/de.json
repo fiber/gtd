@@ -1443,7 +1443,7 @@
  "thread.ai_wait": "{model} antwortet. Du kannst die Seite verlassen: Die Antwort steht dann im Verlauf und unter „Von anderen“.",
  "thread.at_agent": "Dein Assistent: Er wird gefragt, antwortet hier und ändert nichts.",
  "thread.at_ai": "{model} zu diesem Eintrag fragen. Es antwortet hier und ändert nichts.",
- "thread.at_notes": "Die Notizen dieses Bereichs fragen. Die Antwort nennt ihre Notizen.",
+ "thread.at_notes": "Deine Notizen fragen. Die Antwort nennt ihre Notizen.",
  "thread.at_person": "Wird benachrichtigt",
  "thread.deleted": "gelöscht",
  "thread.make_action": "Daraus einen Schritt machen",

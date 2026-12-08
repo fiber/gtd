@@ -119,13 +119,16 @@ func TestAskAgent(t *testing.T) {
 }
 
 // TestAskNotesInThread: an entry that begins with "@notes" is answered from
-// the notes of the item's space, with the notes named as links.
+// the notes that everyone who reads the thread can read, with the notes
+// named as links: all of the user's on an item only they see, and once the
+// item is shared with someone, only those of spaces that person is in.
 func TestAskNotesInThread(t *testing.T) {
 	s := newSite(t)
 	robin := s.login("robin")
-	m := &script{answers: []string{"The long ladder is in the shed [1]."}}
+	m := &script{answers: []string{"The long ladder is in the shed [1].", "It is in the van [1]."}}
 	s.srv.AI = m
 	robin.ok("PUT", "/api/v1/spaces/robin/ai", map[string]string{"policy": "any"}, nil)
+	robin.ok("PUT", "/api/v1/spaces/net/ai", map[string]string{"policy": "any"}, nil)
 	a := robin.create("robin", map[string]any{"kind": "action", "title": "Clean the north gutter", "restrict": "no_ai"})
 	note := robin.create("robin", map[string]any{"kind": "note", "title": "Ladders", "body": "The long ladder for the gutter is in the shed."})
 	robin.create("net", map[string]any{"kind": "note", "title": "Team ladders", "body": "The team's gutter ladder is in the van."})
@@ -143,8 +146,18 @@ func TestAskNotesInThread(t *testing.T) {
 		!strings.Contains(thread[1].Body, "in the shed [1].") || !strings.Contains(thread[1].Body, "[1] [["+note+"]]") {
 		t.Fatalf("thread: %+v", thread)
 	}
-	if sent := m.asked[0]; !strings.Contains(sent, `From the note "Ladders"`) || strings.Contains(sent, "Team ladders") || strings.Contains(sent, "north gutter") {
+	if sent := m.asked[0]; !strings.Contains(sent, `From the note "Ladders"`) || !strings.Contains(sent, `From the note "Team ladders"`) || strings.Contains(sent, "north gutter") {
 		t.Errorf("what the model was given: %s", sent)
+	}
+	// Shared with Dana, who is in NET and not in Robin's own space.
+	robin.ok("POST", "/api/v1/items/"+a+"/share", map[string]any{"user": "dana"}, nil)
+	robin.ok("POST", "/api/v1/items/"+a+"/ai", map[string]string{"question": "@notes where is the ladder for the gutter?"}, nil)
+	for deadline := time.Now().Add(5 * time.Second); len(thread) < 4 && time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		thread = nil
+		robin.ok("GET", "/api/v1/items/"+a+"/comments", nil, &thread)
+	}
+	if len(m.asked) != 2 || strings.Contains(m.asked[1], `From the note "Ladders"`) || !strings.Contains(m.asked[1], `From the note "Team ladders"`) {
+		t.Errorf("what the model was given for a shared item: %v", m.asked[1:])
 	}
 	for _, tc := range []struct {
 		text, rest string

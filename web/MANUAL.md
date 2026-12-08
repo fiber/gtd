@@ -363,9 +363,11 @@ Open any action to see and change everything about it.
   - **`@ai`** at the beginning of an entry, with an AI model set up, puts your
     question to the model, as described next.
   - **`@notes`** at the beginning of an entry asks your notes: the model gets the
-    question and the passages of the closest notes of this item's space, not the
-    item, and the answer names its notes as links. Only the notes of that space are
-    asked, because everyone who reads the thread reads the answer.
+    question and the passages of the closest notes, not the item, and the answer
+    names its notes as links. On an item only you see, all your notes are asked,
+    whichever space they are in. Everyone who reads the thread reads the answer, so
+    on an item of a shared space, or one you shared with someone, only notes that
+    all of those people can read are asked.
 - A line that begins with `@ai` puts your question to the model. It is given this
   item, its project's text, the thread and up to five related notes, each only if
   its restriction allows that model; an item that may not go to the model is

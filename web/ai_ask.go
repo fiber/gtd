@@ -98,7 +98,7 @@ func (s *Server) ask(w http.ResponseWriter, r *http.Request, a actor) error {
 	if p == nil {
 		return &keyError{http.StatusBadRequest, "ai.off", ""}
 	}
-	ans, err := s.askNotes(r.Context(), v, a.user, p, q, "")
+	ans, err := s.askNotes(r.Context(), v, a.user, p, q, nil)
 	res := map[string]any{"state": ans.state, "html": "", "sources": []askSource{}, "skipped": ans.skipped, "same": ans.same}
 	if err != nil {
 		return s.aiFailed(a.user, err)
@@ -122,10 +122,10 @@ type notesAnswer struct {
 	skipped, same int
 }
 
-// askNotes answers a question from the user's notes. With a space, only from
-// the notes of that space: an answer written where others read (a thread)
-// must not carry what another space holds.
-func (s *Server) askNotes(ctx context.Context, v *store.View, user string, p ai.Provider, q, space string) (notesAnswer, error) {
+// askNotes answers a question from the user's notes. With from, only from
+// the notes of the spaces it allows: an answer written where others read (a
+// thread) must not carry what they cannot read.
+func (s *Server) askNotes(ctx context.Context, v *store.View, user string, p ai.Provider, q string, from func(space string) bool) (notesAnswer, error) {
 	sem := s.Embed.Search(ctx, v, q, 60, nil)
 	res := notesAnswer{state: sem.State, sources: []askSource{}}
 	if sem.State != embed.StateOK {
@@ -135,7 +135,7 @@ func (s *Server) askNotes(ctx context.Context, v *store.View, user string, p ai.
 	var notes []askSource
 	seen := map[string]bool{} // passages taken, whatever their case and spacing
 	for _, h := range sem.Hits {
-		if space != "" && h.Space != space {
+		if from != nil && !from(h.Space) {
 			continue
 		}
 		st, err := v.State(h.Space)

@@ -1443,7 +1443,7 @@
  "thread.ai_wait": "{model} is answering. You can leave the page: the answer will be in the thread and under From others.",
  "thread.at_agent": "Your assistant: asked, it answers here and changes nothing.",
  "thread.at_ai": "Ask {model} about this item. It answers here and changes nothing.",
- "thread.at_notes": "Ask the notes of this space. The answer names its notes.",
+ "thread.at_notes": "Ask your notes. The answer names its notes.",
  "thread.at_person": "Is told",
  "thread.deleted": "deleted",
  "thread.make_action": "Make this an action",
