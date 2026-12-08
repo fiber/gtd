@@ -74,11 +74,39 @@ func TestSharing(t *testing.T) {
 	// Dana is told, finds it in her list, and reads it: the item alone.
 	var in struct {
 		Notifications []struct{ Item, Type, From string }
-		Shared        []struct{ ID, Title, By string }
+		Shared        int
 	}
 	dana.ok("GET", "/api/v1/inbox", nil, &in)
-	if len(in.Notifications) != 1 || in.Notifications[0].Type != core.NoteShared || in.Notifications[0].From != "@robin" || len(in.Shared) != 1 || in.Shared[0].ID != task || in.Shared[0].By != "robin" {
+	if len(in.Notifications) != 1 || in.Notifications[0].Type != core.NoteShared || in.Notifications[0].From != "@robin" || in.Shared != 1 {
 		t.Errorf("Dana's inbox: %+v", in)
+	}
+	// The inbox only tells of it; the list is a page of its own.
+	var all struct {
+		Items []struct{ ID, Title, By string }
+	}
+	dana.ok("GET", "/api/v1/shared", nil, &all)
+	if len(all.Items) != 1 || all.Items[0].ID != task || all.Items[0].By != "robin" {
+		t.Errorf("what is shared with Dana: %+v", all.Items)
+	}
+	// When Robin changes its text, she is told; not when he changes something else.
+	if code, body := ops(robin, map[string]any{"type": "patch", "item": task, "base_rev": rev(task), "changes": []map[string]any{{"field": "body", "new": "Twenty-three bugs, see [[" + other.ID + "]]. Three are urgent."}}}); code != 200 {
+		t.Fatal(body)
+	}
+	if code, body := ops(robin, map[string]any{"type": "patch", "item": task, "base_rev": rev(task), "changes": []map[string]any{{"field": "target", "new": "2027-01-15"}}}); code != 200 {
+		t.Fatal(body)
+	}
+	in.Notifications = nil
+	dana.ok("GET", "/api/v1/inbox", nil, &in)
+	updates := 0
+	var note struct{ N int }
+	for _, n := range in.Notifications {
+		if n.Type == core.NoteSharedUpdate {
+			updates++
+		}
+	}
+	_ = note
+	if updates != 1 {
+		t.Errorf("Dana's notices after the text changed: %+v", in.Notifications)
 	}
 	code, page := dana.do("GET", "/api/v1/items/"+task, nil, nil)
 	var sv map[string]any

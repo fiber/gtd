@@ -232,6 +232,7 @@ func (s *Server) initApp() {
 	m.HandleFunc("GET /api/v1/recent", s.user(s.recent))
 	m.HandleFunc("GET /api/v1/trash", s.user(s.trash))
 	m.HandleFunc("GET /api/v1/stats", s.user(s.stats))
+	m.HandleFunc("GET /api/v1/shared", s.user(s.sharedList))
 	m.HandleFunc("POST /api/v1/recent/{id}/undo", s.user(s.undoRecent))
 	m.HandleFunc("POST /api/v1/items/{id}/hold", s.user(s.hold))
 	m.HandleFunc("DELETE /api/v1/items/{id}/hold", s.user(s.release))
@@ -1179,7 +1180,7 @@ func (s *Server) inbox(w http.ResponseWriter, r *http.Request, a actor) error {
 	}
 	// Which captures have the model's proposals waiting (the fast lane, ai_inbox.go).
 	ready, unasked := s.inboxReady(v, a.user, caps)
-	out := map[string]any{"captures": briefs(st, caps, s.today(), nil), "notifications": notes, "shared": s.sharedWith(v), "proposed": ready, "unasked": unasked, "reading": s.reading(a.user)}
+	out := map[string]any{"captures": briefs(st, caps, s.today(), nil), "notifications": notes, "shared": len(v.SharedItems()), "proposed": ready, "unasked": unasked, "reading": s.reading(a.user)}
 	if n := s.inboxNote(v, a.user, s.lang(r, a.user)); n != nil {
 		out["note"] = n
 	}

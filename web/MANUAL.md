@@ -634,7 +634,9 @@ before.
 
 **Sharing one item.** When someone should only read along and have a say, not
 take the work: **Share with…** behind **⋯** on an action, a project or a note, and
-pick the person. They are told, find it under **Shared with you** in their inbox,
+pick the person. They are told in their inbox (when it is shared, when its title or text
+changes, and when you write in its thread), find everything shared with them
+under **Everything shared with you** there,
 and can read the item, its files and its thread and write in the thread.
 Under a decision an agent asked you for they can **propose** an answer or a
 question back. A proposal is for you: it is marked as theirs, the decision

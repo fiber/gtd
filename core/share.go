@@ -21,6 +21,7 @@ const (
 	NoteShared        = "shared"         // an item was shared with the user
 	NoteSharedComment = "shared_comment" // someone wrote in the thread of a shared item
 	NoteMention       = "mention"        // someone named the user in a thread entry they can see
+	NoteSharedUpdate  = "shared_update"  // the title or text of an item shared with the user was changed
 )
 
 // Shareable says whether an item is of a kind that can be shared: something
@@ -84,6 +85,21 @@ func notifyShared(res *Result, before, after *Item, op Op) {
 	for _, u := range after.Viewers {
 		if !slices.Contains(before.Viewers, u) && u != op.Actor {
 			res.Notifications = append(res.Notifications, Notification{V: Version, User: u, Type: NoteShared,
+				Space: op.Space, Item: after.ID, From: "@" + op.Actor, TS: op.TS})
+		}
+	}
+}
+
+// notifySharedUpdate tells the people an item is shared with that its title
+// or its text was changed. Not those it was only just shared with: they are
+// told that.
+func notifySharedUpdate(res *Result, before, after *Item, op Op) {
+	if before == nil || len(after.Viewers) == 0 || before.Title == after.Title && before.Body == after.Body {
+		return
+	}
+	for _, u := range after.Viewers {
+		if u != op.Actor && slices.Contains(before.Viewers, u) {
+			res.Notifications = append(res.Notifications, Notification{V: Version, User: u, Type: NoteSharedUpdate,
 				Space: op.Space, Item: after.ID, From: "@" + op.Actor, TS: op.TS})
 		}
 	}

@@ -208,6 +208,7 @@ func Apply(st *State, op Op, newID func() string) (*Result, error) {
 	res.Ops = []Op{op}
 	notifyDelegation(ws, res, before, after, op)
 	notifyShared(res, before, after, op)
+	notifySharedUpdate(res, before, after, op)
 	if op.Via == System && before != nil && before.DeferTime != "" && after.DeferTime == "" {
 		notify(ws, res, NoteTime, after, op) // the tickler: its time has come
 	}

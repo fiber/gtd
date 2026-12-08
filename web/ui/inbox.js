@@ -109,13 +109,7 @@ class Inbox extends View {
           </a>
           <span class="row-actions">${n.holds ? html`<button title=${t('followup.hint')} @click=${() => this.followUp(n)}>${t('followup.make')}</button>` : html`<button @click=${() => this.run(async () => { for (const seq of n.seqs || [n.seq]) await store.dismiss(seq); })}>${t('action.dismiss')}</button>`}</span>
         </div>`) : html`<p class="empty">${t('inbox.nothing_from_others')}</p>`}
-      ${(d.shared || []).length ? html`<h2>${t('share.list')}</h2>
-        ${d.shared.map((x) => html`
-          <div class="row">
-            <span class="mark" data-kind=${x.kind} data-state=${x.state}></span>
-            <a class="row-main" href=${'i/' + x.id}><span class="title">${x.title}</span>
-              <span class="meta"><span class="chip">${who('@' + x.by)}</span><span class="chip">${fmtTime(x.updated)}</span></span></a>
-          </div>`)}` : nothing}`;
+      ${d.shared ? html`<p class="hint"><a href="shared">${t('share.all', { n: d.shared })}</a></p>` : nothing}`;
   }
 }
 customElements.define('gtd-inbox', Inbox);

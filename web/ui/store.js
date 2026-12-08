@@ -422,6 +422,7 @@ export const store = {
   pushTest: () => post('/push/test', {}),
   recent: () => request('GET', '/recent', undefined, false, { fresh: true }),
   trash: () => request('GET', '/trash', undefined, false, { fresh: true }),
+  shared: () => request('GET', '/shared', undefined, false, { fresh: true }),
   stats: (days) => request('GET', '/stats' + query({ days }), undefined, false, { fresh: true }),
   undoRecent: (id) => post(`/recent/${encodeURIComponent(id)}/undo`, {}),
   done: (filter) => get('/done?' + new URLSearchParams(Object.entries(filter).filter(([, v]) => v !== '' && v != null))),

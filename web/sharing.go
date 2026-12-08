@@ -210,6 +210,16 @@ type sharedBrief struct {
 	Updated time.Time `json:"updated"`
 }
 
+// sharedList answers GET /shared: everything that is shared with the user,
+// the last changed first. The inbox only tells of what is new.
+func (s *Server) sharedList(w http.ResponseWriter, r *http.Request, a actor) error {
+	v, err := s.st.View(a.user)
+	if err != nil {
+		return err
+	}
+	return reply(w, map[string]any{"items": s.sharedWith(v)})
+}
+
 func (s *Server) sharedWith(v *store.View) []sharedBrief {
 	out := []sharedBrief{}
 	for _, it := range v.SharedItems() {

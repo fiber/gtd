@@ -753,7 +753,7 @@ class Note extends View {
   sharedPage(it) {
     return html`
       <article class="item kind-${it.kind} shared-item">
-        <div class="backline"><button class="back" @click=${() => back('/inbox')}>‹ ${t('action.back')}</button></div>
+        <div class="backline"><button class="back" @click=${() => back('/shared')}>‹ ${t('action.back')}</button></div>
         <header>
           <span class="meta"><span class="chip">${t('kind.' + it.kind)}</span>${stateChip(it.state)}<span class="chip">${t('share.by', { name: who('@' + it.shared_by) })}</span></span>
           <h1>${it.title}</h1>
