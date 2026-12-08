@@ -1177,6 +1177,8 @@ button.chip.agent-sees.on { border-style: solid; border-color: var(--accent); ba
 .block-picks .pick:hover { background: var(--accent-soft); }
 .block-picks.alike > small { color: var(--muted); margin: 4px 2px 0; }
 .block-picks .pick small { color: var(--muted); font-weight: 600; margin-right: 4px; }
+.notes-find { display: flex; gap: 6px; flex: 1 1 320px; min-width: 0; }
+.notes-find input { flex: 1; min-width: 0; }
 section.needs { margin: 18px 0; }
 section.needs h2 .count { font-weight: 500; color: var(--muted); font-size: .85em; margin-left: 6px; }
 .comment-head .iconbtn.copy.small { width: 26px; height: 26px; min-height: 0; padding: 0; border: 0; background: none; vertical-align: middle; }

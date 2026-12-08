@@ -110,7 +110,12 @@ class Notes extends View {
     const total = Object.values(d.counts).reduce((a, b) => a + b, 0);
     return html`
       <div class="filters notes-filters">
-        <input type="search" .value=${this.q || ''} placeholder=${t('notes.filter')} @input=${(e) => this.search(e)} @keydown=${(e) => this.byMeaning(e)}>
+        <span class="notes-find">
+          <input type="search" .value=${this.q || ''} placeholder=${t('notes.filter')} @input=${(e) => this.search(e)} @keydown=${(e) => this.byMeaning(e)}>
+          <button class="primary" title=${t('notes.search_hint')} @click=${() => { clearTimeout(this._wait); this.set('meaning', !!(this.q || '').trim()); }}>${t('nav.search')}</button>
+          ${store.me.ai?.on ? html`<button ?disabled=${!(this.q || '').trim()} title=${t('ask.hint', { model: store.me.ai.name })}
+            @click=${() => this.querySelector('gtd-ask')?.askText((this.q || '').trim())}>✦ ${t('ask.ask')}</button>` : nothing}
+        </span>
         <div class="tabs">${STATES.map((s) => html`
           <button class=${this.state === s ? 'on' : ''} @click=${() => this.set('state', s)}>
             ${s ? t('state.' + s) : t('notes.all')} <span class="n">${s ? d.counts[s] || 0 : total}</span></button>`)}</div>
@@ -122,8 +127,8 @@ class Notes extends View {
         <a class="button" href="notes/map">${t('map.title')}</a>
         <a class="button" href="notes/links">${t('suggest.title')}</a>
         <a class="button" href="notes/thin">${t('thin.title')}</a>
-        <gtd-ask></gtd-ask>
       </div>
+      <gtd-ask></gtd-ask>
       ${d.similar ? html`<p class="notice similar-to">
         <span>${t('notes.similar_to', { title: d.similar.title })}${d.similar.state === 'ok' ? '' : ' · ' + t('ai.state.' + d.similar.state)}</span>
         <button @click=${() => this.set('similar', '')}>${t('notes.similar_clear')}</button></p>` : nothing}

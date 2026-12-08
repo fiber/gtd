@@ -464,12 +464,11 @@ Archived. The box at the top filters by words; Enter also finds notes that say t
 same in other words. Notes with your words in their title come first, then those
 that have them in the text, each most recently changed first.
 
-With an AI model, **✦ Ask your notes…** among the buttons below the tabs opens a
-second box (Esc or × closes it). It is not a search: it takes the passages closest in meaning to your
-question, sends them with the question to the model, and shows an answer with its
-sources numbered. Nothing is sent by typing or by Enter alone: Enter moves to the
-**✦ Ask** button and says where the question would go; pressing the button (or
-Enter again) sends it. At most six notes are used, one passage of each. Notes whose tier does not allow the
+The same field also asks your notes. With an AI model there is **✦ Ask**
+beside **Search**: it takes what you typed as a question, finds the passages
+closest in meaning, sends them with the question to the model, and shows an
+answer with its sources numbered. Search is the default: typing and Enter only
+ever search, and nothing goes to a model until you press **✦ Ask**. At most six notes are used, one passage of each. Notes whose tier does not allow the
 model are left out, and so is a note with the same text as one already used; the
 answer says how many of each. It needs the similarity index.
 
