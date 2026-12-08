@@ -371,6 +371,30 @@ func TestParkingLot(t *testing.T) {
 			t.Errorf("project %s is not marked as parked", p.ID)
 		}
 	}
+	// "Not before" on a project holds for what is in it, sub-projects too,
+	// and changes none of it.
+	move(proj, "active")
+	robin.ok("GET", "/api/v1/items/"+proj, nil, &iv)
+	patch := func(field string, value any) {
+		t.Helper()
+		var pv ItemView
+		robin.ok("GET", "/api/v1/items/"+proj, nil, &pv)
+		robin.ok("POST", "/api/v1/ops", map[string]any{"space": "robin", "ops": []map[string]any{
+			{"type": "patch", "item": proj, "base_rev": pv.Rev, "changes": []map[string]any{{"field": field, "new": value}}}}}, nil)
+	}
+	patch("defer_until", "2099-01-01")
+	if got := engage(); strings.Contains(got, a) || strings.Contains(got, b) || !strings.Contains(got, free) {
+		t.Errorf("the project is put off, and its actions are on the list: %s", got)
+	}
+	robin.ok("GET", "/api/v1/items/"+a, nil, &iv)
+	if iv.DeferUntil != "" || iv.State != core.StNext {
+		t.Errorf("putting the project off changed its action: %+v", iv.Item)
+	}
+	patch("defer_until", nil)
+	if got := engage(); !strings.Contains(got, a) || !strings.Contains(got, b) {
+		t.Errorf("the project's date taken off: %s", got)
+	}
+	move(proj, "someday")
 	// Parked, it is not given to an agent; activated, it is: one action in it
 	// that waits for the agent.
 	if code, _ := robin.do("POST", "/api/v1/items/"+proj+"/to-agent", map[string]string{"agent": "assistant"}, nil); code != 400 {

@@ -28,6 +28,32 @@ func Deferred(it *Item, today string) bool {
 	return it.DeferUntil > today || it.DeferUntil == today && it.DeferTime != ""
 }
 
+// PutOff says whether an item is hidden from working views today: it is
+// deferred itself (Deferred), or it lies in a project that is, at any depth.
+// "Not before" on a project holds for everything in it (owner, 2026-12-08):
+// nothing in it changes, and when the project's day comes the tickler takes
+// its date off and all of it is back.
+func PutOff(st *State, it *Item, today string) bool {
+	if Deferred(it, today) {
+		return true
+	}
+	id := it.Project
+	if it.Kind == KindProject {
+		id = it.Parent
+	}
+	for seen := 0; id != "" && seen < 64; seen++ {
+		p := st.Item(id)
+		if p == nil {
+			return false
+		}
+		if Deferred(p, today) {
+			return true
+		}
+		id = p.Parent
+	}
+	return false
+}
+
 // Parked says whether an item lies in a project that is set aside: its home
 // project, or any project above that, is someday. What is parked is not
 // offered as something to do now, whatever its own state: a parked project
@@ -60,7 +86,7 @@ func Parked(st *State, it *Item) bool {
 func Engage(st *State, user, today string, f EngageFilter) []*Item {
 	var out []*Item
 	st.Each(func(it *Item) {
-		if it.Kind != KindAction || it.State != StNext || Deferred(it, today) || Parked(st, it) {
+		if it.Kind != KindAction || it.State != StNext || PutOff(st, it, today) || Parked(st, it) {
 			return
 		}
 		if it.Owner != user && !(it.Owner == "" && st.Space.Kind == SpaceShared) {
@@ -175,7 +201,7 @@ func EngageActive(items []*Item, f EngageFilter, into *Active) {
 func Today(st *State, user, today string) []*Item {
 	var out []*Item
 	st.Each(func(it *Item) {
-		if it.Kind != KindAction || (it.State != StNext && it.State != StWaiting) || Deferred(it, today) {
+		if it.Kind != KindAction || (it.State != StNext && it.State != StWaiting) || PutOff(st, it, today) {
 			return
 		}
 		if it.Owner != user && !(it.Owner == "" && st.Space.Kind == SpaceShared) {

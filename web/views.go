@@ -142,7 +142,7 @@ func brief(st *core.State, it *core.Item, today string, roll map[string]core.Rol
 		Project: it.Project, ProjectTitle: title(st, it.Project), Parent: it.Parent, Area: it.Area, AreaTitle: title(st, it.Area),
 		Context: it.Context, Owner: it.Owner, DelegatedBy: it.DelegatedBy, WaitingOn: it.WaitingOn, DeferUntil: it.DeferUntil, DeferTime: it.DeferTime, Target: it.Target, Due: it.Due,
 		Energy: it.Energy, Time: it.Time, Repeat: it.Repeat, Attachments: len(it.Attachments), Created: it.Created, Updated: it.Updated,
-		Deferred:   core.Deferred(it, today),
+		Deferred:   core.PutOff(st, it, today), // itself, or with the project it is in
 		Parked:     it.Kind == core.KindProject && it.State == core.StSomeday || core.Parked(st, it),
 		Slipping:   it.Target != "" && it.Target < today && !finished(it.State),
 		Unblocked:  core.Unblocked(it, recent(today)),
@@ -1062,7 +1062,7 @@ func plan(st *core.State, root *core.Item, today string) *Plan {
 		fd := Foundation{Brief: brief(st, f, today, roll), Next: []Brief{}}
 		var next []*core.Item
 		st.Each(func(it *core.Item) {
-			if it.Kind == core.KindAction && it.ForProject(f.ID) && (it.State == core.StNext || it.State == core.StWaiting) && !core.Deferred(it, today) {
+			if it.Kind == core.KindAction && it.ForProject(f.ID) && (it.State == core.StNext || it.State == core.StWaiting) && !core.PutOff(st, it, today) {
 				next = append(next, it)
 			}
 		})

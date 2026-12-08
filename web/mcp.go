@@ -651,7 +651,7 @@ func (s *Server) mcpToolsFor(user string, local bool, area, name string) []mcp.T
 						switch {
 						case it.Kind == core.KindProject && it.State == core.StActive:
 							projects = append(projects, it)
-						case it.Kind == core.KindAction && it.State == core.StNext && !core.Deferred(it, today):
+						case it.Kind == core.KindAction && it.State == core.StNext && !core.PutOff(st, it, today):
 							next = append(next, it)
 						}
 					})

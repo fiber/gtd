@@ -858,6 +858,10 @@ The **Projects** page lists parked projects in a section of their own, with
 **Activate** on each. That is the list to go through at the weekly review:
 activate what is next, and leave the rest.
 
+**Not before** on a project does the same for a time: everything in the
+project, its sub-projects included, is off Engage and off what agents are given
+until that day, and comes back with the project. Nothing in it is changed.
+
 An active project can be given to one of your agents as one piece of work: the
 button with the agent's name on the project's page makes an action in the
 project that waits for the agent and tells it to work through everything the
